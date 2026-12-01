@@ -1,0 +1,9 @@
+{
+  "project": "qi-hustle",
+  "version": "1.8.1",
+  "currentGate": "GATE_1_SANDBOX",
+  "batchUnlocked": false,
+  "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
+  "approvedByHuman": false,
+  "notes": "嚴禁在 batchUnlocked 為 true 前批量生成正式美術資產，請先於 /art-sandbox 提交 Gate 1 最小樣板。"
+}
