@@ -1,0 +1,4 @@
+pillow
+numpy
+rembg[cpu]
+pydub
