@@ -1,54 +1,100 @@
 import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { ITEMS, ITEMS_BY_ID } from '../../data';
+import { ITEMS_BY_ID } from '../../data';
+import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { audioManager } from '../../audio/audioManager';
 import type { ItemLine } from '../../types/board';
+import { BoardItemSvg } from '../board/BoardItemSvg';
 import { CustomerAvatarSvg } from './CustomerAvatarSvg';
 
-function getLineVisuals(line: ItemLine | undefined): {
-  icon: string;
-  spawnerId: 'spawner_tea' | 'spawner_alchemy' | null;
-  spawnerLabel: string;
-} {
-  if (line === 'alchemy') {
-    return {
-      icon: '🔥',
-      spawnerId: 'spawner_alchemy',
-      spawnerLabel: '丹爐',
-    };
-  }
-  if (line === 'dark_cuisine') {
-    return {
-      icon: '💀',
-      spawnerId: null,
-      spawnerLabel: '茶灶+丹爐',
-    };
-  }
-  return {
-    icon: '🫖',
-    spawnerId: 'spawner_tea',
-    spawnerLabel: '茶灶',
-  };
+function getSpawnerIdForLine(line: ItemLine | undefined): 'spawner_tea' | 'spawner_alchemy' | null {
+  if (line === 'alchemy') return 'spawner_alchemy';
+  if (line === 'dark_cuisine') return null;
+  return 'spawner_tea';
 }
 
-function buildCompactReqText(
-  reqs: { itemId: string; count: number }[],
-  discoveredSet: Set<string>
-): string {
-  const first = reqs[0];
-  if (!first) return '';
-  const def = ITEMS_BY_ID[first.itemId];
-  if (!def) return first.itemId;
-  const visuals = getLineVisuals(def.line);
-  if (def.line === 'dark_cuisine') {
-    return `${visuals.spawnerLabel} → ${discoveredSet.has(def.id) ? def.shortLabel : '???'}${first.count > 1 ? ` ×${first.count}` : ''}`;
-  }
-  const chain = ITEMS.filter((it) => it.line === def.line && it.level <= def.level)
-    .sort((a, b) => a.level - b.level)
-    .map((it) => `${it.shortLabel} Lv.${it.level}`);
-  const suffix = first.count > 1 ? ` ×${first.count}` : '';
-  const extra = reqs.length > 1 ? ` +${reqs.length - 1}項` : '';
-  return `${visuals.spawnerLabel} → ${chain.join(' → ')}${suffix}${extra}`;
+interface OrderReqChipProps {
+  itemId: string;
+  need: number;
+  have: number;
+  discovered: boolean;
+  compact?: boolean;
+}
+
+function OrderReqChip({ itemId, need, have, discovered, compact = false }: OrderReqChipProps) {
+  const def = ITEMS_BY_ID[itemId];
+  if (!def) return null;
+
+  const isMysteryDark = def.line === 'dark_cuisine' && !discovered;
+  const isFulfilled = have >= need;
+  const assetEntry = getAssetEntry(def.assetKey);
+  const showRealAsset = !isMysteryDark && shouldRenderRealAsset(assetEntry);
+
+  const lineTint =
+    def.line === 'alchemy'
+      ? 'bg-[#FCEBD9]'
+      : def.line === 'dark_cuisine'
+        ? 'bg-[#EFE3F7]'
+        : 'bg-[#E8F4DC]';
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-lg border border-[#4A3525] ${
+        isFulfilled ? 'bg-[#FFF3C4]' : lineTint
+      } ${compact ? 'px-1 py-0.5' : 'px-1.5 py-0.5'}`}
+    >
+      <span
+        className={`flex shrink-0 items-center justify-center rounded border border-[#4A3525] bg-[#FFF8EE] ${
+          compact ? 'h-4 w-4 text-[10px]' : 'h-6 w-6 text-xs lg:h-7 lg:w-7'
+        }`}
+      >
+        {isMysteryDark ? (
+          <span className="font-black text-[#7B4B94]">❓</span>
+        ) : showRealAsset ? (
+          <img
+            src={assetEntry.path}
+            alt={def.shortLabel}
+            className="h-full w-full rounded object-contain p-0.5"
+          />
+        ) : (
+          <BoardItemSvg
+            assetKey={def.assetKey}
+            className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4 lg:h-5 lg:w-5'}
+          />
+        )}
+      </span>
+
+      {!isMysteryDark && (
+        <span
+          className={`rounded border border-[#4A3525] bg-[#FFF8EE] px-1 font-mono font-bold tabular-nums text-[#4A3525] ${
+            compact ? 'text-[9px] leading-tight' : 'text-[10px]'
+          }`}
+        >
+          Lv.{def.level}
+        </span>
+      )}
+
+      <span
+        className={`font-black text-[#4A3525] ${
+          compact ? 'text-[10px]' : 'text-xs'
+        }`}
+      >
+        {isMysteryDark ? (compact ? '神秘料理' : '神秘暗黑料理') : def.shortLabel}
+      </span>
+
+      <span
+        className={`rounded px-1 font-mono font-bold tabular-nums ${
+          compact ? 'text-[9px] leading-tight' : 'text-[10px]'
+        } ${
+          isFulfilled
+            ? 'bg-[#2F6B3D] text-[#FFF8EE]'
+            : 'border border-[#4A3525]/35 bg-[#FFF8EE] text-[#8C5E35]'
+        }`}
+      >
+        {Math.min(have, need)}/{need}
+      </span>
+    </span>
+  );
 }
 
 export function OrderCards() {
@@ -79,7 +125,7 @@ export function OrderCards() {
       return;
     }
     const def = primaryItemId ? ITEMS_BY_ID[primaryItemId] : undefined;
-    setHighlightedSpawnerId(getLineVisuals(def?.line).spawnerId);
+    setHighlightedSpawnerId(getSpawnerIdForLine(def?.line));
   };
 
   // 手機版：選定主力顯示卡（優先已選中 > 可交單 > 急單 > 第一張）
@@ -114,7 +160,6 @@ export function OrderCards() {
           const isSelected = selectedOrderId === order.id;
           const hasRush = (order.rushStepsLeft ?? 0) > 0;
           const primaryReq = order.requirements[0];
-          const pathText = buildCompactReqText(order.requirements, discoveredSet);
 
           return (
             <article
@@ -150,7 +195,17 @@ export function OrderCards() {
                       +{order.bonusChips} 靈石
                     </span>
                   </div>
-                  <p className="truncate text-xs font-bold text-[#8C5E35]">{pathText}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {order.requirements.map((req) => (
+                      <OrderReqChip
+                        key={req.itemId}
+                        itemId={req.itemId}
+                        need={req.count}
+                        have={counts[req.itemId] ?? 0}
+                        discovered={discoveredSet.has(req.itemId)}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -178,13 +233,12 @@ export function OrderCards() {
         })}
       </div>
 
-      {/* 手機端（<1024px）：1:1 Stitch（上方 1 張主力掛單 ＋ 下方 2 欄精簡卡） */}
+      {/* 手機端（<1024px）：上方 1 張主力掛單 ＋ 下方 2 欄精簡卡 */}
       <div className="flex flex-col gap-1 lg:hidden">
         {mobilePrimaryOrder && (() => {
           const ready = isOrderReady(mobilePrimaryOrder.requirements);
           const hasRush = (mobilePrimaryOrder.rushStepsLeft ?? 0) > 0;
           const primaryReq = mobilePrimaryOrder.requirements[0];
-          const pathText = buildCompactReqText(mobilePrimaryOrder.requirements, discoveredSet);
 
           return (
             <article
@@ -211,7 +265,18 @@ export function OrderCards() {
                       +{mobilePrimaryOrder.bonusChips}
                     </span>
                   </div>
-                  <p className="truncate text-[11px] font-bold text-[#8C5E35]">{pathText}</p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                    {mobilePrimaryOrder.requirements.map((req) => (
+                      <OrderReqChip
+                        key={req.itemId}
+                        itemId={req.itemId}
+                        need={req.count}
+                        have={counts[req.itemId] ?? 0}
+                        discovered={discoveredSet.has(req.itemId)}
+                        compact
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -242,6 +307,11 @@ export function OrderCards() {
               const ready = isOrderReady(order.requirements);
               const primaryReq = order.requirements[0];
               const def = primaryReq ? ITEMS_BY_ID[primaryReq.itemId] : undefined;
+              const isMysteryDark =
+                def?.line === 'dark_cuisine' && !discoveredSet.has(def.id);
+              const have = primaryReq ? counts[primaryReq.itemId] ?? 0 : 0;
+              const need = primaryReq?.count ?? 1;
+              const extraReqs = order.requirements.length - 1;
 
               return (
                 <button
@@ -262,8 +332,28 @@ export function OrderCards() {
                         +{order.bonusChips}
                       </span>
                     </p>
-                    <p className="truncate text-[10px] font-bold text-[#8C5E35]">
-                      {ready ? '✅ 可交單' : `Lv.${def?.level ?? '?'} ${def?.shortLabel ?? ''}`}
+                    <p className="flex items-center gap-1 truncate text-[10px] font-bold text-[#8C5E35]">
+                      {ready ? (
+                        <span className="text-[#2F6B3D]">✅ 可交單</span>
+                      ) : isMysteryDark ? (
+                        <span className="text-[#7B4B94]">❓ 神秘料理</span>
+                      ) : (
+                        <>
+                          {def && (
+                            <BoardItemSvg
+                              assetKey={def.assetKey}
+                              className="h-3.5 w-3.5 shrink-0"
+                            />
+                          )}
+                          <span className="truncate text-[#4A3525]">
+                            Lv.{def?.level ?? '?'} {def?.shortLabel ?? ''}
+                          </span>
+                          <span className="shrink-0 font-mono tabular-nums">
+                            {Math.min(have, need)}/{need}
+                            {extraReqs > 0 ? `+${extraReqs}` : ''}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </button>
