@@ -51,6 +51,18 @@ function getCategoryTagColor(tag?: string): string {
 }
 
 function JokerStickerIcon({ def }: { def: JokerDefinition }) {
+  const [imgError, setImgError] = useState(false);
+  const asset = getAssetEntry(def.assetKey);
+  if (shouldRenderRealAsset(asset) && !imgError) {
+    return (
+      <img
+        src={asset.path}
+        alt={def.name}
+        onError={() => setImgError(true)}
+        className="h-9 w-9 object-contain"
+      />
+    );
+  }
   if (def.overdraftLimit) {
     return (
       <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">

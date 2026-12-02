@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { CHARACTERS_BY_ID, getAssetEntry } from '../../data';
+import { CHARACTERS_BY_ID, getAssetEntry, shouldRenderRealAsset } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 
 const BUBBLE_ICONS: Record<string, string> = {
@@ -18,6 +19,7 @@ export function DialogueModal() {
   const lineIndex = useGameStore((s) => s.dialogueLineIndex);
   const advanceDialogue = useGameStore((s) => s.advanceDialogue);
   const skipDialogue = useGameStore((s) => s.skipDialogue);
+  const [failedAssets, setFailedAssets] = useState<Record<string, boolean>>({});
 
   if (phase !== 'DIALOGUE_LOCK' || !activeEpisode) return null;
 
@@ -58,10 +60,21 @@ export function DialogueModal() {
         <header className="flex items-center justify-between gap-2 border-b-2 border-[#C89B6E]/50 pb-2 lg:pb-3">
           <div className="flex min-w-0 items-center gap-2 lg:gap-3">
             <span
-              className="qh-sticker-shadow-sm flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] text-lg lg:h-12 lg:w-12 lg:text-2xl"
+              className="qh-sticker-shadow-sm flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#4A3525] text-lg lg:h-12 lg:w-12 lg:text-2xl"
               style={{ backgroundColor: charAsset.fallbackColor }}
             >
-              {charAsset.fallbackEmoji}
+              {shouldRenderRealAsset(charAsset) && !failedAssets[charAsset.key] ? (
+                <img
+                  src={charAsset.path}
+                  alt={speaker?.name ?? line.speakerId}
+                  onError={() =>
+                    setFailedAssets((prev) => ({ ...prev, [charAsset.key]: true }))
+                  }
+                  className="h-full w-full object-contain p-0.5"
+                />
+              ) : (
+                charAsset.fallbackEmoji
+              )}
             </span>
             <div className="min-w-0">
               <p className="text-sm font-black text-[#4A3525] lg:text-lg">

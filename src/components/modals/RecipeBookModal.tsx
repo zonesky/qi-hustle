@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DAY_GUIDES, ITEMS } from '../../data';
+import { DAY_GUIDES, ITEMS, getAssetEntry, shouldRenderRealAsset } from '../../data';
 import { useGameStore } from '../../store/useGameStore';
 import type { ItemLine } from '../../types/board';
+import { BoardItemSvg } from '../board/BoardItemSvg';
 
 type BookTab = 'tea' | 'alchemy' | 'dark_cuisine' | 'guides';
 
@@ -28,6 +29,7 @@ export function RecipeBookModal() {
   const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
   const day = useGameStore((s) => s.day);
   const [activeTab, setActiveTab] = useState<BookTab>('tea');
+  const [failedAssets, setFailedAssets] = useState<Record<string, boolean>>({});
 
   if (!showRecipeBook) return null;
 
@@ -130,6 +132,8 @@ export function RecipeBookModal() {
           <div className="grid grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 lg:gap-3 lg:p-4">
             {tabItems.map((item) => {
               const discovered = discoveredSet.has(item.id);
+              const asset = getAssetEntry(item.assetKey);
+              const showReal = discovered && shouldRenderRealAsset(asset) && !failedAssets[asset.key];
               return (
                 <div
                   key={item.id}
@@ -138,12 +142,25 @@ export function RecipeBookModal() {
                   }`}
                 >
                   <div
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] text-2xl"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#4A3525] text-2xl"
                     style={{
                       backgroundColor: discovered ? item.colorHex : '#E5D6C3',
                     }}
                   >
-                    {discovered ? item.emoji : '❓'}
+                    {!discovered ? (
+                      '❓'
+                    ) : showReal ? (
+                      <img
+                        src={asset.path}
+                        alt={item.name}
+                        onError={() =>
+                          setFailedAssets((prev) => ({ ...prev, [asset.key]: true }))
+                        }
+                        className="h-10 w-10 object-contain"
+                      />
+                    ) : (
+                      <BoardItemSvg assetKey={item.assetKey} className="h-9 w-9" />
+                    )}
                   </div>
 
                   <div className="min-w-0 flex-1">
