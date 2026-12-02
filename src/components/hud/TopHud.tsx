@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { STAGES_BY_DAY } from '../../data';
+import { getStageForDay } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
 
@@ -27,7 +27,8 @@ export function TopHud() {
   const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
   const [showGoldInfo, setShowGoldInfo] = useState(false);
 
-  const stage = STAGES_BY_DAY[day];
+  const stage = getStageForDay(day);
+  const isEndless = day > 7 || Boolean(stage.isEndless);
   const progressPct = Math.min(100, Math.round((stageScore / Math.max(1, targetScore)) * 100));
   const showFever = unlockedUiFeatures.includes('fever_shaker_bar') || day >= 3;
   const activeBreakdown = resolvingBreakdown ?? lastScoreBreakdown;
@@ -60,8 +61,12 @@ export function TopHud() {
             aria-hidden="true"
             className="hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block"
           />
-          <span className="shrink-0 rounded-md border-2 border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:px-2 lg:text-xs">
-            Day {day}/7
+          <span
+            className={`shrink-0 whitespace-nowrap rounded-md border-2 border-[#4A3525] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums lg:px-2 lg:text-xs ${
+              isEndless ? 'bg-[#B83A2A] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
+            }`}
+          >
+            {isEndless ? `無盡 Day ${day}` : `Day ${day}/7`}
           </span>
           <h1 className="truncate text-xs font-black tracking-tight text-[#4A3525] lg:text-lg">
             {stage?.title ?? '巷口靈茶舖'}

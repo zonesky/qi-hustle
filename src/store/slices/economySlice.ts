@@ -6,8 +6,8 @@ import {
   RECIPE_UPGRADE_COST,
   SHOP_BOOSTERS_BY_ID,
   SLOT_UNLOCK_COST,
-  STAGES_BY_DAY,
   STARTERS_BY_ID,
+  getStageForDay,
   getTuning,
   getUnlockedFeaturesForDay,
   hasGuidesForDay,
@@ -45,6 +45,47 @@ function scheduleClearLastScoreBreakdown(clearFn: () => void): void {
     lastScoreBreakdownTimer = null;
     clearFn();
   }, 2200);
+}
+
+function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial<GameStoreState> {
+  const overdraftCfg = getOverdraftConfig(cur.jokers);
+  const settle = calculateStageSettleGold({
+    currentGold: cur.shopGold,
+    stepsLeft: cur.stepsLeft,
+    overdraftStepsUsed: cur.overdraftStepsUsed,
+    overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
+    overdraftInterestFlat: overdraftCfg.interestFlat,
+  });
+  const earned = won ? settle.totalEarned : 0;
+
+  if (won && cur.day >= 7) {
+    saveMetaUnlocked();
+  }
+
+  const curStage = getStageForDay(cur.day);
+  const clearEp = won && curStage.clearEpisodeId ? EPISODES_BY_ID[curStage.clearEpisodeId] : null;
+
+  return {
+    phase: clearEp ? 'DIALOGUE_LOCK' : 'STAGE_SETTLE',
+    activeEpisode: clearEp ?? null,
+    dialogueLineIndex: 0,
+    activeJokerHighlightIndex: null,
+    resolvingBreakdown: null,
+    shopGold: won ? settle.nextShopGold : cur.shopGold,
+    settlement: {
+      won,
+      day: cur.day,
+      stageScore: cur.stageScore,
+      targetScore: cur.targetScore,
+      baseSalary: won ? settle.basePay : 0,
+      stepBonus: won ? settle.stepsBonus : 0,
+      interestBonus: won ? settle.interest : 0,
+      overdraftStepsUsed: cur.overdraftStepsUsed,
+      overdraftPenalty: settle.overdraftPenalty,
+      overdraftInterest: settle.overdraftInterest,
+      totalGoldEarned: earned,
+    },
+  };
 }
 
 export type EconomySlice = Pick<
@@ -117,38 +158,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       });
 
       if (won || report.shouldSettleStage) {
-        const settle = calculateStageSettleGold({
-          currentGold: cur.shopGold,
-          stepsLeft: cur.stepsLeft,
-          overdraftStepsUsed: cur.overdraftStepsUsed,
-          overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
-          overdraftInterestFlat: overdraftCfg.interestFlat,
-        });
-        const earned = won ? settle.totalEarned : 0;
-
-        if (won && cur.day >= 7) {
-          saveMetaUnlocked();
-        }
-
-        set({
-          phase: 'STAGE_SETTLE',
-          activeJokerHighlightIndex: null,
-          resolvingBreakdown: null,
-          shopGold: won ? settle.nextShopGold : cur.shopGold,
-          settlement: {
-            won,
-            day: cur.day,
-            stageScore: cur.stageScore,
-            targetScore: cur.targetScore,
-            baseSalary: won ? settle.basePay : 0,
-            stepBonus: won ? settle.stepsBonus : 0,
-            interestBonus: won ? settle.interest : 0,
-            overdraftStepsUsed: cur.overdraftStepsUsed,
-            overdraftPenalty: settle.overdraftPenalty,
-            overdraftInterest: settle.overdraftInterest,
-            totalGoldEarned: earned,
-          },
-        });
+        set(buildSettlementPatch(cur, won));
         return;
       }
 
@@ -189,33 +199,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     clearScoreAnimTimers();
     const won = state.stageScore >= state.targetScore;
     if (won) {
-      const overdraftCfg = getOverdraftConfig(state.jokers);
-      const settle = calculateStageSettleGold({
-        currentGold: state.shopGold,
-        stepsLeft: state.stepsLeft,
-        overdraftStepsUsed: state.overdraftStepsUsed,
-        overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
-        overdraftInterestFlat: overdraftCfg.interestFlat,
-      });
-      set({
-        phase: 'STAGE_SETTLE',
-        activeJokerHighlightIndex: null,
-        resolvingBreakdown: null,
-        shopGold: settle.nextShopGold,
-        settlement: {
-          won: true,
-          day: state.day,
-          stageScore: state.stageScore,
-          targetScore: state.targetScore,
-          baseSalary: settle.basePay,
-          stepBonus: settle.stepsBonus,
-          interestBonus: settle.interest,
-          overdraftStepsUsed: state.overdraftStepsUsed,
-          overdraftPenalty: settle.overdraftPenalty,
-          overdraftInterest: settle.overdraftInterest,
-          totalGoldEarned: settle.totalEarned,
-        },
-      });
+      set(buildSettlementPatch(state, true));
       return;
     }
     set({ phase: 'IDLE', activeJokerHighlightIndex: null, resolvingBreakdown: null });
@@ -331,8 +315,8 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
 
   proceedToNextDay: () => {
     const state = get();
-    const nextDay = Math.min(7, state.day + 1);
-    const stage = STAGES_BY_DAY[nextDay] ?? STAGES_BY_DAY[7];
+    const nextDay = state.day + 1;
+    const stage = getStageForDay(nextDay);
     const layout = LAYOUTS_BY_ID[stage.layoutId];
     const built = initializeStageBoard({
       layout,
@@ -368,6 +352,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       stageScore: 0,
       targetScore: stage.targetScore,
       orders: ord.orders,
+      stepTickCount: 0,
       flipTableUsed: false,
       pendingBoosters: [],
       overdraftStepsUsed: 0,

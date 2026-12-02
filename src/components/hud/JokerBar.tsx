@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { JOKERS_BY_ID, LAYOUTS_BY_ID, STAGES_BY_DAY } from '../../data';
+import { JOKERS_BY_ID, LAYOUTS_BY_ID, getStageForDay } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
 
@@ -22,7 +22,7 @@ export function JokerBar() {
 
   const jokersUnlocked =
     unlockedUiFeatures.includes('joker_bar_5slot') || day >= 2 || jokers.length > 0;
-  const stage = STAGES_BY_DAY[day];
+  const stage = getStageForDay(day);
   const layout = stage ? LAYOUTS_BY_ID[stage.layoutId] : undefined;
 
   const handlePointerDown = (idx: number, e: React.PointerEvent) => {

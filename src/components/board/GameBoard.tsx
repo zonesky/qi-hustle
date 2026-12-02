@@ -9,9 +9,9 @@ import {
   LAYOUTS_BY_ID,
   OBSTACLE_GUIDE_BY_ID,
   SPAWNERS_BY_ID,
-  STAGES_BY_DAY,
   TERRAIN_GUIDE_BY_ID,
   getAssetEntry,
+  getStageForDay,
   getTuning,
   shouldRenderRealAsset,
   subscribeTuning,
@@ -123,7 +123,7 @@ export function GameBoard() {
     return () => window.clearTimeout(timer);
   }, [board, phase, setHintPair, idleHintDelayMs]);
 
-  const stage = STAGES_BY_DAY[day];
+  const stage = getStageForDay(day);
   const layout = stage ? LAYOUTS_BY_ID[stage.layoutId] : undefined;
 
   const handleCellPointerDown = (cell: BoardCell, e: React.PointerEvent) => {
