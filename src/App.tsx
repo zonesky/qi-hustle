@@ -12,6 +12,7 @@ import { StarterSelectModal } from './components/modals/StarterSelectModal';
 import { StageSettleModal } from './components/modals/StageSettleModal';
 import { ShopModal } from './components/modals/ShopModal';
 import { RecipeBookModal } from './components/modals/RecipeBookModal';
+import { DayGuideModal } from './components/modals/DayGuideModal';
 import { audioManager } from './audio/audioManager';
 import type { ExpressionId } from './types/narrative';
 
@@ -102,6 +103,7 @@ export function App() {
         <StageSettleModal />
         <ShopModal />
         <RecipeBookModal />
+        <DayGuideModal />
 
         {/* 除錯抽屜（僅 DEV 或 ?debug=1 載入） */}
         {LazyDebugDrawer && (

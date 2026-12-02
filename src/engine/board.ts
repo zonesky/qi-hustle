@@ -689,7 +689,7 @@ export function mergeOrSwapCells(params: {
     const infused = Boolean(
       fromCell.spiritInfused ||
         toCell.spiritInfused ||
-        doesPathTouchSpiritVein(board, path)
+        toCell.terrain === 'SPIRIT_VEIN'
     );
 
     nextBoard[toRow][toCol].itemId = finalResultId;
@@ -1018,7 +1018,6 @@ export function applyAutoMerge(board: BoardCell[][], maxLevel = 3): AutoMergeRes
       const infused = Boolean(
         first.spiritInfused ||
           second.spiritInfused ||
-          first.terrain === 'SPIRIT_VEIN' ||
           second.terrain === 'SPIRIT_VEIN'
       );
       nextBoard[first.row][first.col].itemId = null;

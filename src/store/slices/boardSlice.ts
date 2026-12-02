@@ -58,8 +58,32 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     const state = get();
     if (state.phase !== 'IDLE') return;
     const cell = state.board[row]?.[col];
-    if (!cell || cell.terrain === 'VOID' || !cell.itemId) {
+    if (!cell || cell.terrain === 'VOID') {
       set({ inspectedTarget: null });
+      return;
+    }
+
+    if (!cell.itemId) {
+      const hasSpecialTerrain =
+        cell.terrain === 'SPIRIT_VEIN' ||
+        cell.terrain === 'SCORCHED' ||
+        cell.terrain === 'TOXIC_MIST';
+      const hasObstacle = cell.obstacle !== 'NONE';
+      if (hasSpecialTerrain || hasObstacle) {
+        audioManager.playSfx('sfx_ui_click');
+        set({
+          inspectedTarget: {
+            row,
+            col,
+            itemId: null,
+            terrain: cell.terrain,
+            obstacle: cell.obstacle,
+          },
+          hintPair: null,
+        });
+      } else {
+        set({ inspectedTarget: null });
+      }
       return;
     }
 

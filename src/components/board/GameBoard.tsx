@@ -2,18 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import {
   canMergeItems,
-  doesPathTouchSpiritVein,
   findCorridorPath,
 } from '../../engine';
 import {
   ITEMS_BY_ID,
   LAYOUTS_BY_ID,
+  OBSTACLE_GUIDE_BY_ID,
   SPAWNERS_BY_ID,
   STAGES_BY_DAY,
+  TERRAIN_GUIDE_BY_ID,
   getAssetEntry,
   getTuning,
   shouldRenderRealAsset,
   subscribeTuning,
+  type InspectableObstacle,
+  type InspectableTerrain,
 } from '../../data';
 import type { BoardCell, GridCoord } from '../../types/board';
 
@@ -77,7 +80,7 @@ export function GameBoard() {
   const pointerStartRef = useRef<{
     row: number;
     col: number;
-    itemId: string;
+    itemId: string | null;
     x: number;
     y: number;
     time: number;
@@ -137,13 +140,25 @@ export function GameBoard() {
       return;
     }
 
-    if (phase !== 'IDLE' || !cell.itemId) {
+    if (phase !== 'IDLE') {
       clearInspection();
       return;
     }
 
-    const isSpawner = Boolean(SPAWNERS_BY_ID[cell.itemId]);
-    if (cell.isLocked && !isSpawner) {
+    const isInspectableEmpty =
+      !cell.itemId &&
+      (cell.obstacle !== 'NONE' ||
+        cell.terrain === 'SPIRIT_VEIN' ||
+        cell.terrain === 'SCORCHED' ||
+        cell.terrain === 'TOXIC_MIST');
+
+    if (!cell.itemId && !isInspectableEmpty) {
+      clearInspection();
+      return;
+    }
+
+    const isSpawner = Boolean(cell.itemId && SPAWNERS_BY_ID[cell.itemId]);
+    if (cell.itemId && cell.isLocked && !isSpawner) {
       return;
     }
 
@@ -162,7 +177,7 @@ export function GameBoard() {
   const handleCellPointerMove = (e: React.PointerEvent) => {
     const start = pointerStartRef.current;
     if (!start) return;
-    if (SPAWNERS_BY_ID[start.itemId]) return;
+    if (!start.itemId || SPAWNERS_BY_ID[start.itemId]) return;
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
@@ -255,7 +270,21 @@ export function GameBoard() {
   const inspectedCell = inspectedTarget
     ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
     : null;
-  const inspectedDef = inspectedTarget ? ITEMS_BY_ID[inspectedTarget.itemId] : null;
+  const inspectedDef =
+    inspectedTarget && inspectedTarget.itemId ? ITEMS_BY_ID[inspectedTarget.itemId] : null;
+  const inspectedObstacleGuide =
+    inspectedTarget && !inspectedTarget.itemId && inspectedTarget.obstacle && inspectedTarget.obstacle !== 'NONE'
+      ? OBSTACLE_GUIDE_BY_ID[inspectedTarget.obstacle as InspectableObstacle] ?? null
+      : null;
+  const inspectedTerrainGuide =
+    inspectedTarget &&
+    !inspectedTarget.itemId &&
+    (inspectedTarget.terrain === 'SPIRIT_VEIN' ||
+      inspectedTarget.terrain === 'SCORCHED' ||
+      inspectedTarget.terrain === 'TOXIC_MIST')
+      ? TERRAIN_GUIDE_BY_ID[inspectedTarget.terrain as InspectableTerrain] ?? null
+      : null;
+  const inspectedEmptyGuide = inspectedObstacleGuide ?? inspectedTerrainGuide;
   const inspectedNextDef =
     inspectedDef?.nextLevelId ? ITEMS_BY_ID[inspectedDef.nextLevelId] : null;
   const discoveredSet = new Set(discoveredItemIds);
@@ -291,7 +320,7 @@ export function GameBoard() {
       const touchesVein =
         Boolean(fromCell.spiritInfused) ||
         Boolean(targetCell.spiritInfused) ||
-        doesPathTouchSpiritVein(board, path);
+        targetCell.terrain === 'SPIRIT_VEIN';
       return { canDrop: true, blocked: false, isMerge: true, touchesVein, path };
     }
 
@@ -370,13 +399,32 @@ export function GameBoard() {
               回收 +1金
             </button>
           </div>
+        ) : inspectedEmptyGuide && inspectedTarget ? (
+          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
+            <div className="flex items-center gap-1.5 truncate">
+              <span>{inspectedEmptyGuide.icon}</span>
+              <span className="font-black text-[#4A3525]">
+                {inspectedEmptyGuide.title}
+              </span>
+              <span className="truncate text-[11px] font-bold text-[#8C5E35] lg:text-sm">
+                · {inspectedEmptyGuide.description}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={clearInspection}
+              className="shrink-0 rounded-md border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2.5 lg:py-1 lg:text-xs"
+            >
+              ✕
+            </button>
+          </div>
         ) : lastActionToast ? (
           <div className="w-full rounded-xl border border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525] lg:px-3.5 lg:py-1.5 lg:text-sm">
             {lastActionToast}
           </div>
         ) : (
           <div className="w-full text-center text-[11px] font-semibold text-[#8C5E35] lg:text-sm">
-            經由空格通道拖曳合成 · 相鄰可互換 · 路過聚靈脈×1.5
+            經由空格通道拖曳合成 · 相鄰可互換 · 在聚靈脈格上合成×1.5
           </div>
         )}
       </div>
