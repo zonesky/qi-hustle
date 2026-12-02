@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   fs.rmSync(FRAMES_DIR, { recursive: true, force: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
 
-  const viteProc = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], {
+  const viteProc = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort', '--bypass-lock'], {
     stdio: 'ignore',
     detached: true,
     env: { ...process.env, BROWSER: 'none' },
@@ -148,10 +148,65 @@ async function main(): Promise<void> {
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(FRAMES_DIR, '06_day3_jokers_tuning.png') });
 
-      // 7. Navigate to /art-sandbox
+      // 7. Desktop viewport verification pass (1280x800)
+      const desktopContext = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+        isMobile: false,
+        hasTouch: false,
+      });
+      const desktopPage = await desktopContext.newPage();
+
+      desktopPage.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(`[desktop] ${msg.text()}`);
+        }
+      });
+      desktopPage.on('pageerror', (err) => {
+        pageErrors.push(`[desktop] ${err.message || String(err)}`);
+      });
+
+      await desktopPage.goto(`${BASE_URL}/?debug=1`, { waitUntil: 'domcontentloaded' });
+      await desktopPage.waitForFunction(() => Boolean(window.__qiGame), { timeout: 15000 });
+      await desktopPage.evaluate(() => {
+        window.__qiGame!.sendAction('unlockShutter');
+        window.__qiGame!.sendAction('selectStarter', 'starter_boba_king');
+        window.__qiGame!.sendAction('skipDialogue');
+      });
+      await desktopPage.waitForFunction(() => window.__qiGame!.getState().phase === 'IDLE', {
+        timeout: 5000,
+      });
+      await desktopPage.waitForTimeout(300);
+
+      const desktopIdleOverflow = await desktopPage.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      }));
+      await desktopPage.screenshot({ path: path.join(FRAMES_DIR, '07_desktop_day1_idle.png') });
+
+      await desktopPage.evaluate(() => {
+        window.__qiGame!.sendAction('jumpDay', 3);
+        window.__qiGame!.sendAction('addResources', { steps: 10, gold: 30, fever: 50 });
+        window.__qiGame!.sendAction('openShop');
+      });
+      await desktopPage.waitForFunction(() => window.__qiGame!.getState().phase === 'SHOP_PHASE', {
+        timeout: 5000,
+      });
+      await desktopPage.waitForTimeout(300);
+
+      const desktopShopOverflow = await desktopPage.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      }));
+      await desktopPage.screenshot({ path: path.join(FRAMES_DIR, '08_desktop_shop.png') });
+      await desktopContext.close();
+
+      // 8. Navigate to /art-sandbox
       await page.goto(`${BASE_URL}/art-sandbox`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(FRAMES_DIR, '07_art_sandbox.png') });
+      await page.screenshot({ path: path.join(FRAMES_DIR, '09_art_sandbox.png') });
 
       // Build Contact Sheet
       const pyExe = fs.existsSync('.venv/bin/python') ? '.venv/bin/python' : 'python3';
@@ -175,12 +230,16 @@ async function main(): Promise<void> {
         throw new Error(`qa_contact_sheet.py failed: ${sheetRes.stderr || sheetRes.stdout}`);
       }
 
+      const desktopZeroOverflow =
+        !desktopIdleOverflow.horizontalOverflow && !desktopShopOverflow.horizontalOverflow;
+
       const ok =
         consoleErrors.length === 0 &&
         pageErrors.length === 0 &&
         selfTests.ok &&
         reloadRestored &&
-        tuningVerified;
+        tuningVerified &&
+        desktopZeroOverflow;
 
       const report = {
         ok,
@@ -191,6 +250,8 @@ async function main(): Promise<void> {
         beforeReload,
         afterReload,
         tuningVerified,
+        desktopIdleOverflow,
+        desktopShopOverflow,
         contactSheetPath: CONTACT_SHEET_PATH,
       };
       console.log(JSON.stringify(report, null, 2));

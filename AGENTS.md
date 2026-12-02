@@ -48,11 +48,14 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 * **步數與防死局**：點擊工作台 `-1 步`；合併、黑暗料理、交單、交換、回收 `0 步`。`stepsLeft === 0` 須保留收割寬限；每次回 `IDLE` 執行 `detectSoftlock()`。
 * **計分與經濟**：嚴格遵守 `(基礎靈石 + Σ加法靈石) × (基礎倍率 + Σ加法倍率) × Π乘法倍率`，Joker 由左至右觸發且支援左右拖曳排序；分離「營業業績」與「手頭零用錢」。
 * **9 狀態 FSM 與 `pendingQueue`**：處於 `DRAGGING` 或 `RESOLVING_MERGE` 時，所有外部事件一律排隊，嚴禁直接修改盤面；每次回 `IDLE` 寫入含 `prngState` 的 `localStorage` 原子快照。
-* **手機 9:16 與 PixiJS v8**：鎖定 `100dvh`、`overscroll-behavior: none`、`touch-action: none`；`< 8px && < 150ms` 觸發單擊檢視，`>= 8px` 進入拖曳（可透過 `src/data/tuning.json` 熱調）；PixiJS 必須使用 v8 非同步 `await app.init(...)` 語法。
+* **響應式雙版面與 PixiJS v8（Responsive Dual-Layout）**：
+  * **手機（`< 1024px`）**：保留 9:16 直式單欄（`TopHud → TeaShopDiorama → JokerBar → OrderCards → GameBoard`），鎖定 `100dvh`、`overscroll-behavior: none`、`touch-action: none`；`< 8px && < 150ms` 觸發單擊檢視，`>= 8px` 進入拖曳（可透過 `src/data/tuning.json` 熱調）。
+  * **桌機（`>= 1024px` / `lg:`）**：採劇院置中雙欄機台（`max-w-[1360px]`，左欄 42% 放 `TopHud + 比例鎖定 TeaShopDiorama + 縱向 OrderCards`，右欄 58% 放 `JokerBar + GameBoard`），彈窗遮罩覆蓋全螢幕、內卡響應式放大。
+  * PixiJS 必須使用 v8 非同步 `await app.init(...)` 語法，並以 CSS 容器維持畫布比例不變形。
 * **除錯抽屜與自動化橋接**：`DebugDrawer` 與 `window.__qiGame` 僅在 `import.meta.env.DEV` 或 `?debug=1` 載入，正式版須可 Tree-Shaking 移除。
 
 ### 2.1 自動化品質閘道與視覺審查紅線（借鑑 OpenGame Review Rubric）
-* **390×844 零橫向溢位**：於手機直式視口與最高 HUD 密度下，`scrollWidth <= innerWidth + 1`；主要可點擊觸控目標尺寸建議 `≥ 44px`。
+* **雙視口零橫向溢位（`390×844` 與 `1280×800`）**：於手機直式與桌機寬螢幕視口及最高 HUD 密度下，`scrollWidth <= innerWidth + 1`；主要可點擊觸控目標尺寸建議 `≥ 44px`。
 * **首幀非阻塞渲染**：禁止在資源或雲端讀檔完成前卡死首幀；待載入資產須提供安全佔位或漸進式進度顯示。
 * **減敏動態尊重（`prefers-reduced-motion`）**：嚴禁高於 `3 Hz` 之全螢幕閃爍；支援減少動態偏好時應收斂強烈晃動與過場動畫。
 * **單輪上限 1 次視覺打磨（Polish Pass）**：自動化試玩產生 `Contact Sheet` 發現硬傷後修補並重跑確認，每個里程碑最多執行 1 次視覺微調，避免無止盡調整偏離規格。
