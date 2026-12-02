@@ -170,6 +170,17 @@ export type JokerCondition =
   | { kind: 'probability_min_level'; minLevel: number; chance: number }
   | { kind: 'remaining_steps_each' };
 
+export type ShopBoosterId = 'booster_web_broom' | 'booster_tea_pack';
+
+export interface ShopBoosterDefinition {
+  id: ShopBoosterId;
+  name: string;
+  shortEffect: string;
+  description: string;
+  costGold: number;
+  emoji: string;
+}
+
 export interface JokerDefinition {
   id: string;
   name: string;
@@ -180,6 +191,10 @@ export interface JokerDefinition {
   condition: JokerCondition;
   preferredLine: 'tea' | 'alchemy' | 'dark_cuisine' | 'any';
   characterId?: string;
+  categoryTag?: string;
+  overdraftLimit?: number;
+  overdraftPenaltyPerStep?: number;
+  overdraftInterestFlat?: number;
   description: string;
   assetKey: string;
 }
@@ -248,6 +263,9 @@ export interface ActiveRunSnapshot {
   unlockedUiFeatures: UiFeatureFlag[];
   discoveredItemIds?: string[];
   seenGuideDays?: number[];
+  maxJokerSlots?: number;
+  pendingBoosters?: ShopBoosterId[];
+  overdraftStepsUsed?: number;
   phase: GamePhase;
   updatedAt: number;
 }

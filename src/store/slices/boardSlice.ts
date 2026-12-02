@@ -6,6 +6,7 @@ import {
 } from '../../data';
 import {
   cloneBoard,
+  getOverdraftConfig,
   mergeOrSwapCells,
   recycleCell,
   tapSpawner,
@@ -89,6 +90,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
 
     const spawner = SPAWNERS_BY_ID[cell.itemId];
     if (spawner) {
+      const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
       const res = tapSpawner({
         board: state.board,
         row,
@@ -97,6 +99,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         prng: state.prngState,
         prdByproductMisses: state.prdByproductMisses,
         starterId: state.starterId,
+        maxOverdraftSteps,
       });
 
       if (!res.success) {
@@ -119,13 +122,17 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         res.board,
         nextOrders,
         res.stepsLeft,
-        state.flipTableUsed
+        state.flipTableUsed,
+        maxOverdraftSteps
       );
 
       set({
         board: sl.board,
         orders: nextOrders,
         stepsLeft: res.stepsLeft,
+        overdraftStepsUsed: res.usedOverdraft
+          ? state.overdraftStepsUsed + 1
+          : state.overdraftStepsUsed,
         prngState: res.prng,
         prdByproductMisses: res.prdByproductMisses,
         discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [
@@ -138,9 +145,11 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         hintPair: null,
         lastActionToast:
           sl.toast ??
-          (res.isByproduct && res.spawnedItemId
-            ? `暴擊產出 ${ITEMS_BY_ID[res.spawnedItemId]?.name ?? res.spawnedItemId}！`
-            : null),
+          (res.usedOverdraft
+            ? '⚠️ 透支步數！結算將扣除違約金與利息'
+            : res.isByproduct && res.spawnedItemId
+              ? `暴擊產出 ${ITEMS_BY_ID[res.spawnedItemId]?.name ?? res.spawnedItemId}！`
+              : null),
       });
 
       writeAtomicSnapshot(get());
@@ -196,11 +205,13 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       audioManager.playSfx('sfx_item_drop');
     }
 
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
     const sl = applySoftlockCheck(
       res.board,
       state.orders,
       state.stepsLeft,
-      state.flipTableUsed
+      state.flipTableUsed,
+      maxOverdraftSteps
     );
 
     const toast =
@@ -250,11 +261,13 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     }
 
     audioManager.playSfx('sfx_coin_cascade');
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
     const sl = applySoftlockCheck(
       res.board,
       state.orders,
       state.stepsLeft,
-      state.flipTableUsed
+      state.flipTableUsed,
+      maxOverdraftSteps
     );
 
     set({

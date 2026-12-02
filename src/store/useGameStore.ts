@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  DEFAULT_MAX_JOKER_SLOTS,
   LAYOUTS_BY_ID,
   STAGES_BY_DAY,
   getUnlockedFeaturesForDay,
@@ -67,6 +68,9 @@ export const useGameStore = create<GameStoreState>((...args) => ({
     extractBoardItemIds(initBoardRes.board)
   ),
   seenGuideDays: [],
+  maxJokerSlots: DEFAULT_MAX_JOKER_SLOTS,
+  pendingBoosters: [],
+  overdraftStepsUsed: 0,
 
   pendingQueue: [],
   activeEpisode: null,

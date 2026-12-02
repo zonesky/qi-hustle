@@ -9,6 +9,7 @@ import type {
   PrngState,
   QueuedEvent,
   ScoreBreakdown,
+  ShopBoosterId,
   StarterId,
   UiFeatureFlag,
 } from '../types/board';
@@ -64,6 +65,9 @@ export interface SettlementSummary {
   baseSalary: number;
   stepBonus: number;
   interestBonus: number;
+  overdraftStepsUsed: number;
+  overdraftPenalty: number;
+  overdraftInterest: number;
   totalGoldEarned: number;
 }
 
@@ -90,6 +94,9 @@ export interface GameStoreState {
   unlockedUiFeatures: UiFeatureFlag[];
   discoveredItemIds: string[];
   seenGuideDays: number[];
+  maxJokerSlots: number;
+  pendingBoosters: ShopBoosterId[];
+  overdraftStepsUsed: number;
 
   // Runtime & UI Transient State
   pendingQueue: QueuedEvent[];
@@ -145,6 +152,8 @@ export interface GameStoreState {
   buyShopJoker: (jokerId: string) => void;
   sellJoker: (slotIndex: number) => void;
   upgradeRecipe: (line: 'tea' | 'alchemy') => void;
+  buyShopBooster: (boosterId: ShopBoosterId) => void;
+  unlockFifthJokerSlot: () => void;
   rerollShop: () => void;
   proceedToNextDay: () => void;
   restartRun: () => void;
@@ -196,6 +205,9 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       unlockedUiFeatures: state.unlockedUiFeatures,
       discoveredItemIds: state.discoveredItemIds,
       seenGuideDays: state.seenGuideDays,
+      maxJokerSlots: state.maxJokerSlots,
+      pendingBoosters: state.pendingBoosters,
+      overdraftStepsUsed: state.overdraftStepsUsed,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };
@@ -228,7 +240,8 @@ export function applySoftlockCheck(
   board: BoardCell[][],
   orders: CustomerOrder[],
   stepsLeft: number,
-  flipTableUsed: boolean
+  flipTableUsed: boolean,
+  maxOverdraftSteps = 0
 ): {
   board: BoardCell[][];
   flipTableUsed: boolean;
@@ -236,7 +249,13 @@ export function applySoftlockCheck(
   shouldSettleStage: boolean;
   toast: string | null;
 } {
-  const report = detectSoftlock({ board, orders, stepsLeft, flipTableUsed });
+  const report = detectSoftlock({
+    board,
+    orders,
+    stepsLeft,
+    flipTableUsed,
+    maxOverdraftSteps,
+  });
   if (report.shouldFlipTable && !flipTableUsed) {
     const rescue = triggerAhongFlipTable(board);
     return {

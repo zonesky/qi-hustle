@@ -2,6 +2,10 @@ import {
   EPISODES_BY_ID,
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
+  MAX_JOKER_SLOTS_CAP,
+  RECIPE_UPGRADE_COST,
+  SHOP_BOOSTERS_BY_ID,
+  SLOT_UNLOCK_COST,
   STAGES_BY_DAY,
   STARTERS_BY_ID,
   getTuning,
@@ -13,6 +17,7 @@ import {
   detectSoftlock,
   fulfillOrder,
   generateOrdersForStage,
+  getOverdraftConfig,
   initializeStageBoard,
   reorderJokers as engineReorderJokers,
   rollShopJokers,
@@ -51,6 +56,8 @@ export type EconomySlice = Pick<
   | 'buyShopJoker'
   | 'sellJoker'
   | 'upgradeRecipe'
+  | 'buyShopBooster'
+  | 'unlockFifthJokerSlot'
   | 'rerollShop'
   | 'proceedToNextDay'
 >;
@@ -100,17 +107,22 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       clearScoreAnimTimers();
       const cur = get();
       const won = cur.stageScore >= cur.targetScore;
+      const overdraftCfg = getOverdraftConfig(cur.jokers);
       const report = detectSoftlock({
         board: cur.board,
         orders: cur.orders,
         stepsLeft: cur.stepsLeft,
         flipTableUsed: cur.flipTableUsed,
+        maxOverdraftSteps: overdraftCfg.maxOverdraftSteps,
       });
 
       if (won || report.shouldSettleStage) {
         const settle = calculateStageSettleGold({
           currentGold: cur.shopGold,
           stepsLeft: cur.stepsLeft,
+          overdraftStepsUsed: cur.overdraftStepsUsed,
+          overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
+          overdraftInterestFlat: overdraftCfg.interestFlat,
         });
         const earned = won ? settle.totalEarned : 0;
 
@@ -131,6 +143,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
             baseSalary: won ? settle.basePay : 0,
             stepBonus: won ? settle.stepsBonus : 0,
             interestBonus: won ? settle.interest : 0,
+            overdraftStepsUsed: cur.overdraftStepsUsed,
+            overdraftPenalty: settle.overdraftPenalty,
+            overdraftInterest: settle.overdraftInterest,
             totalGoldEarned: earned,
           },
         });
@@ -174,9 +189,13 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     clearScoreAnimTimers();
     const won = state.stageScore >= state.targetScore;
     if (won) {
+      const overdraftCfg = getOverdraftConfig(state.jokers);
       const settle = calculateStageSettleGold({
         currentGold: state.shopGold,
         stepsLeft: state.stepsLeft,
+        overdraftStepsUsed: state.overdraftStepsUsed,
+        overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
+        overdraftInterestFlat: overdraftCfg.interestFlat,
       });
       set({
         phase: 'STAGE_SETTLE',
@@ -191,6 +210,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
           baseSalary: settle.basePay,
           stepBonus: settle.stepsBonus,
           interestBonus: settle.interest,
+          overdraftStepsUsed: state.overdraftStepsUsed,
+          overdraftPenalty: settle.overdraftPenalty,
+          overdraftInterest: settle.overdraftInterest,
           totalGoldEarned: settle.totalEarned,
         },
       });
@@ -233,7 +255,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
   buyShopJoker: (jokerId) => {
     const state = get();
     const def = JOKERS_BY_ID[jokerId];
-    if (!def || state.jokers.length >= 5 || state.shopGold < def.costGold) return;
+    if (!def || state.jokers.length >= state.maxJokerSlots || state.shopGold < def.costGold) return;
     set({
       jokers: [...state.jokers, jokerId],
       shopGold: state.shopGold - def.costGold,
@@ -254,7 +276,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
 
   upgradeRecipe: (line) => {
     const state = get();
-    if (state.shopGold < 3) return;
+    if (state.shopGold < RECIPE_UPGRADE_COST) return;
     const nextLevels = { ...state.recipeLevels };
     const prefix = line === 'tea' ? 'tea_' : 'alchemy_';
     for (let lv = 1; lv <= 6; lv++) {
@@ -263,8 +285,27 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     }
     nextLevels[line] = (nextLevels[line] ?? 1) + 1;
     set({
-      shopGold: state.shopGold - 3,
+      shopGold: state.shopGold - RECIPE_UPGRADE_COST,
       recipeLevels: nextLevels,
+    });
+  },
+
+  buyShopBooster: (boosterId) => {
+    const state = get();
+    const def = SHOP_BOOSTERS_BY_ID[boosterId];
+    if (!def || state.pendingBoosters.includes(boosterId) || state.shopGold < def.costGold) return;
+    set({
+      shopGold: state.shopGold - def.costGold,
+      pendingBoosters: [...state.pendingBoosters, boosterId],
+    });
+  },
+
+  unlockFifthJokerSlot: () => {
+    const state = get();
+    if (state.maxJokerSlots >= MAX_JOKER_SLOTS_CAP || state.shopGold < SLOT_UNLOCK_COST) return;
+    set({
+      shopGold: state.shopGold - SLOT_UNLOCK_COST,
+      maxJokerSlots: MAX_JOKER_SLOTS_CAP,
     });
   },
 
@@ -298,7 +339,14 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       activeSpawners: stage.activeSpawners,
       starterId: state.starterId,
       prng: state.prngState,
+      pendingBoosters: state.pendingBoosters,
     });
+    const boosterToast =
+      state.pendingBoosters.length > 0
+        ? state.pendingBoosters
+            .map((id) => `${SHOP_BOOSTERS_BY_ID[id]?.emoji ?? '✨'} ${SHOP_BOOSTERS_BY_ID[id]?.name ?? id}生效！`)
+            .join(' ')
+        : null;
     const ord = generateOrdersForStage({
       day: nextDay,
       activeSpawners: getEffectiveSpawners(nextDay, state.starterId),
@@ -321,6 +369,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       targetScore: stage.targetScore,
       orders: ord.orders,
       flipTableUsed: false,
+      pendingBoosters: [],
+      overdraftStepsUsed: 0,
+      lastActionToast: boosterToast,
       unlockedUiFeatures: features,
       discoveredItemIds: mergeDiscoveredItems(
         state.discoveredItemIds,

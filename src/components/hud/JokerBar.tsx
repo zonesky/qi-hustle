@@ -5,6 +5,7 @@ import { audioManager } from '../../audio/audioManager';
 
 export function JokerBar() {
   const jokers = useGameStore((s) => s.jokers);
+  const maxJokerSlots = useGameStore((s) => s.maxJokerSlots);
   const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
   const day = useGameStore((s) => s.day);
   const activeIndex = useGameStore((s) => s.activeJokerHighlightIndex);
@@ -80,12 +81,18 @@ export function JokerBar() {
             const isDraggingThis = dragIdx === idx;
 
             if (!def) {
+              const isLockedSlot = idx >= maxJokerSlots;
               return (
                 <div
                   key={`empty-${idx}`}
-                  className="flex h-10 items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[10px] font-bold text-[#8C5E35] lg:h-[58px] lg:text-xs"
+                  title={isLockedSlot ? '於夜市法寶雜貨舖購買「擴充卡槽券」解鎖' : '可於夜市裝備法寶'}
+                  className={`flex h-10 items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-bold lg:h-[58px] lg:text-xs ${
+                    isLockedSlot
+                      ? 'border-[#4A3525]/35 bg-[#E8D5BE]/70 text-[#8C5E35]'
+                      : 'border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[#8C5E35]'
+                  }`}
                 >
-                  空位
+                  {isLockedSlot ? '🔒 第5槽' : '空位'}
                 </div>
               );
             }

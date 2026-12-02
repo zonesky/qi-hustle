@@ -109,14 +109,14 @@ export function TopHud() {
             </button>
             <span
               className={`rounded-md border border-[#4A3525] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                stepsLeft === 0
+                stepsLeft <= 0
                   ? 'bg-[#B83A2A] text-[#FFF8EE]'
                   : stepsLeft <= 5
                     ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
                     : 'bg-[#F7EFE2] text-[#4A3525]'
               }`}
             >
-              {stepsLeft === 0 ? '收割' : `步${stepsLeft}`}
+              {stepsLeft < 0 ? `透支${Math.abs(stepsLeft)}` : stepsLeft === 0 ? '收割' : `步${stepsLeft}`}
             </span>
             {showFever && (
               <button
@@ -174,21 +174,21 @@ export function TopHud() {
 
           <div
             className={`qh-sticker-shadow-sm inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2 py-0.5 text-xs font-bold ${
-              stepsLeft === 0
+              stepsLeft <= 0
                 ? 'bg-[#B83A2A] text-[#FFF8EE]'
                 : stepsLeft <= 5
                   ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
                   : 'bg-[#F7EFE2] text-[#4A3525]'
             }`}
           >
-            <span>{stepsLeft === 0 ? '收割中' : '步數'}</span>
-            <span className="font-mono font-bold tabular-nums">{stepsLeft}</span>
+            <span>{stepsLeft < 0 ? '透支中' : stepsLeft === 0 ? '收割中' : '步數'}</span>
+            <span className="font-mono font-bold tabular-nums">{Math.abs(stepsLeft)}</span>
             <span
               className={`font-mono font-bold tabular-nums ${
-                stepsLeft === 0 ? 'text-[#FFF3C4]' : 'text-[#B83A2A]'
+                stepsLeft <= 0 ? 'text-[#FFF3C4]' : 'text-[#B83A2A]'
               }`}
             >
-              (+{stepsLeft}金)
+              (+{Math.max(0, stepsLeft)}金)
             </span>
           </div>
 

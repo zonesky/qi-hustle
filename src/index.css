@@ -73,6 +73,11 @@ body,
   box-shadow: 0 8px 0 #4A3525, 0 14px 24px rgba(74, 53, 37, 0.22);
 }
 
+.qh-wood-plank {
+  background: linear-gradient(180deg, #C89B6E 0%, #B48458 100%);
+  box-shadow: 0 4px 0 #8C5E35, 0 6px 0 #4A3525;
+}
+
 .qh-sticker-shadow {
   box-shadow: 0 4px 0 #4A3525;
 }
