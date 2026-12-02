@@ -6,6 +6,7 @@ import { audioManager } from '../../audio/audioManager';
 import type { ItemLine } from '../../types/board';
 import { BoardItemSvg } from '../board/BoardItemSvg';
 import { CustomerAvatarSvg } from './CustomerAvatarSvg';
+import { AssetIcon } from '../common/AssetIcon';
 
 function getSpawnerIdForLine(line: ItemLine | undefined): 'spawner_tea' | 'spawner_alchemy' | null {
   if (line === 'alchemy') return 'spawner_alchemy';
@@ -49,7 +50,11 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
         }`}
       >
         {isMysteryDark ? (
-          <span className="font-black text-[#7B4B94]">❓</span>
+          <AssetIcon
+            assetKey="ui_mystery_q"
+            className={compact ? 'h-3.5 w-3.5 object-contain' : 'h-4 w-4 object-contain lg:h-5 lg:w-5'}
+            fallback={<span className="font-black text-[#7B4B94]">❓</span>}
+          />
         ) : showRealAsset ? (
           <img
             src={assetEntry.path}
@@ -144,7 +149,7 @@ export function OrderCards() {
       {/* 桌機端：麻繩掛單架標題列 */}
       <div className="hidden items-center justify-between px-1 lg:flex">
         <span className="inline-flex items-center gap-1 rounded border border-[#4A3525] bg-[#C89B6E] px-2 py-0.5 text-xs font-black text-[#4A3525]">
-          <span>🧾</span>
+          <AssetIcon assetKey="ui_order_clip" className="h-3.5 w-3.5 object-contain" />
           <span>櫃台掛單架</span>
         </span>
         <div className="mx-2 flex-1 border-b-2 border-dashed border-[#4A3525]/45" />
@@ -188,7 +193,8 @@ export function OrderCards() {
                     <h3 className="text-sm font-black text-[#4A3525]">{order.customerName}</h3>
                     {hasRush && (
                       <span className="inline-flex items-center gap-0.5 rounded-full border-2 border-[#4A3525] bg-[#B83A2A] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#FFF8EE]">
-                        🔥急單 {order.rushStepsLeft}步
+                        <AssetIcon assetKey="ui_fever_flame" className="h-3 w-3 object-contain" />
+                        <span>急單 {order.rushStepsLeft}步</span>
                       </span>
                     )}
                     <span className="inline-flex items-center rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525]">
@@ -336,7 +342,10 @@ export function OrderCards() {
                       {ready ? (
                         <span className="text-[#2F6B3D]">✅ 可交單</span>
                       ) : isMysteryDark ? (
-                        <span className="text-[#7B4B94]">❓ 神秘料理</span>
+                        <span className="inline-flex items-center gap-0.5 text-[#7B4B94]">
+                          <AssetIcon assetKey="ui_mystery_q" className="h-3 w-3 object-contain" />
+                          <span>神秘料理</span>
+                        </span>
                       ) : (
                         <>
                           {def && (

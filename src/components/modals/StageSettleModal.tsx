@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../audio/audioManager';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
+import { AssetIcon } from '../common/AssetIcon';
 
 export function StageSettleModal() {
   const phase = useGameStore((s) => s.phase);
@@ -62,7 +63,10 @@ export function StageSettleModal() {
                 settlement.won ? 'bg-[#F4B942]' : 'bg-[#F7A072]'
               }`}
             >
-              {settlement.won ? '🍱' : '💸'}
+              <AssetIcon
+                assetKey={settlement.won ? 'ui_settle_bento' : 'ui_settle_bankrupt'}
+                className="h-10 w-10 object-contain lg:h-12 lg:w-12"
+              />
             </div>
             <span
               className={`qh-sticker-shadow absolute -top-2 -right-14 rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-black text-[#FFF8EE] ${
@@ -127,8 +131,11 @@ export function StageSettleModal() {
 
             <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-2">
               <span className="text-base font-black text-[#4A3525] lg:text-lg">實領零用錢</span>
-              <span className="font-mono text-base font-bold tabular-nums text-[#E85D4A] lg:text-lg">
-                🪙 {settlement.totalGoldEarned >= 0 ? `+${settlement.totalGoldEarned}` : settlement.totalGoldEarned} 金
+              <span className="inline-flex items-center gap-1 font-mono text-base font-bold tabular-nums text-[#E85D4A] lg:text-lg">
+                <AssetIcon assetKey="ui_gold_coin" className="h-4 w-4 object-contain" />
+                <span>
+                  {settlement.totalGoldEarned >= 0 ? `+${settlement.totalGoldEarned}` : settlement.totalGoldEarned} 金
+                </span>
               </span>
             </div>
           </section>

@@ -18,7 +18,9 @@ export interface AssetManifestEntry {
     | 'terrain'
     | 'booster'
     | 'starter'
-    | 'void_prop';
+    | 'void_prop'
+    | 'ui_icon'
+    | 'npc';
 }
 
 /**
@@ -129,6 +131,56 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   void_crack_tr: { key: 'void_crack_tr', path: '/assets/board/void_lantern.webp', fallbackEmoji: '🏮', fallbackColor: '#E85D4A', status: 'placeholder', category: 'void_prop' },
   void_stool_bl: { key: 'void_stool_bl', path: '/assets/board/void_stool.webp', fallbackEmoji: '🪑', fallbackColor: '#E85D4A', status: 'placeholder', category: 'void_prop' },
   void_abacus_br: { key: 'void_abacus_br', path: '/assets/board/void_abacus.webp', fallbackEmoji: '🧮', fallbackColor: '#C89B6E', status: 'placeholder', category: 'void_prop' },
+
+  // HUD & 操作列圖示（10 款）
+  ui_recipe_book: { key: 'ui_recipe_book', path: '/assets/ui/ui_recipe_book.webp', fallbackEmoji: '📖', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'ui_icon' },
+  ui_gold_coin: { key: 'ui_gold_coin', path: '/assets/ui/ui_gold_coin.webp', fallbackEmoji: '🪙', fallbackColor: '#F4B942', status: 'placeholder', category: 'ui_icon' },
+  ui_fever_flame: { key: 'ui_fever_flame', path: '/assets/ui/ui_fever_flame.webp', fallbackEmoji: '🔥', fallbackColor: '#E85D4A', status: 'placeholder', category: 'ui_icon' },
+  ui_rush_bolt: { key: 'ui_rush_bolt', path: '/assets/ui/ui_rush_bolt.webp', fallbackEmoji: '⚡', fallbackColor: '#F4B942', status: 'placeholder', category: 'ui_icon' },
+  ui_recycle_bin: { key: 'ui_recycle_bin', path: '/assets/ui/ui_recycle_bin.webp', fallbackEmoji: '♻️', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'ui_icon' },
+  ui_order_clip: { key: 'ui_order_clip', path: '/assets/ui/ui_order_clip.webp', fallbackEmoji: '🧾', fallbackColor: '#C89B6E', status: 'placeholder', category: 'ui_icon' },
+  ui_lock: { key: 'ui_lock', path: '/assets/ui/ui_lock.webp', fallbackEmoji: '🔒', fallbackColor: '#E8D5BE', status: 'placeholder', category: 'ui_icon' },
+  ui_mystery_q: { key: 'ui_mystery_q', path: '/assets/ui/ui_mystery_q.webp', fallbackEmoji: '❓', fallbackColor: '#EFE3F7', status: 'placeholder', category: 'ui_icon' },
+  ui_guide_map: { key: 'ui_guide_map', path: '/assets/ui/ui_guide_map.webp', fallbackEmoji: '🗺️', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'ui_icon' },
+  ui_clipboard: { key: 'ui_clipboard', path: '/assets/ui/ui_clipboard.webp', fallbackEmoji: '📋', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'ui_icon' },
+
+  // 商店 & 結算頁圖示／印章（8 款）
+  ui_shop_reroll: { key: 'ui_shop_reroll', path: '/assets/ui/ui_shop_reroll.webp', fallbackEmoji: '🔄', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'ui_icon' },
+  ui_shop_cart: { key: 'ui_shop_cart', path: '/assets/ui/ui_shop_cart.webp', fallbackEmoji: '🛒', fallbackColor: '#B83A2A', status: 'placeholder', category: 'ui_icon' },
+  ui_shop_sell_bag: { key: 'ui_shop_sell_bag', path: '/assets/ui/ui_shop_sell_bag.webp', fallbackEmoji: '💰', fallbackColor: '#F4B942', status: 'placeholder', category: 'ui_icon' },
+  ui_recipe_scroll: { key: 'ui_recipe_scroll', path: '/assets/ui/ui_recipe_scroll.webp', fallbackEmoji: '📜', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'ui_icon' },
+  ui_recipe_tea_icon: { key: 'ui_recipe_tea_icon', path: '/assets/ui/ui_recipe_tea_icon.webp', fallbackEmoji: '🧋', fallbackColor: '#D8E8C8', status: 'placeholder', category: 'ui_icon' },
+  ui_recipe_alchemy_icon: { key: 'ui_recipe_alchemy_icon', path: '/assets/ui/ui_recipe_alchemy_icon.webp', fallbackEmoji: '💊', fallbackColor: '#CFE8D5', status: 'placeholder', category: 'ui_icon' },
+  ui_settle_bento: { key: 'ui_settle_bento', path: '/assets/ui/ui_settle_bento.webp', fallbackEmoji: '🍱', fallbackColor: '#F4B942', status: 'placeholder', category: 'ui_icon' },
+  ui_settle_bankrupt: { key: 'ui_settle_bankrupt', path: '/assets/ui/ui_settle_bankrupt.webp', fallbackEmoji: '💸', fallbackColor: '#F7A072', status: 'placeholder', category: 'ui_icon' },
+
+  // 鐵捲門與茶舖掛飾（2 款）
+  diorama_lantern: { key: 'diorama_lantern', path: '/assets/diorama/diorama_lantern.webp', fallbackEmoji: '🏮', fallbackColor: '#E85D4A', status: 'placeholder', category: 'diorama' },
+  diorama_title_cup: { key: 'diorama_title_cup', path: '/assets/diorama/diorama_title_cup.webp', fallbackEmoji: '🧋', fallbackColor: '#F4B942', status: 'placeholder', category: 'diorama' },
+
+  // 客人頭像 & 商店 NPC 立牌（8 款）
+  npc_shopkeeper_cat: { key: 'npc_shopkeeper_cat', path: '/assets/npcs/npc_shopkeeper_cat.webp', fallbackEmoji: '🐱', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'npc' },
+  cust_outer_disciple: { key: 'cust_outer_disciple', path: '/assets/npcs/cust_outer_disciple.webp', fallbackEmoji: '🧑', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'npc' },
+  cust_sword_immortal: { key: 'cust_sword_immortal', path: '/assets/npcs/cust_sword_immortal.webp', fallbackEmoji: '⚔️', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'npc' },
+  cust_landlady: { key: 'cust_landlady', path: '/assets/npcs/cust_landlady.webp', fallbackEmoji: '🐢', fallbackColor: '#E85D4A', status: 'placeholder', category: 'npc' },
+  cust_dandan: { key: 'cust_dandan', path: '/assets/npcs/cust_dandan.webp', fallbackEmoji: '💎', fallbackColor: '#F4B942', status: 'placeholder', category: 'npc' },
+  cust_mimi: { key: 'cust_mimi', path: '/assets/npcs/cust_mimi.webp', fallbackEmoji: '🍶', fallbackColor: '#8CD790', status: 'placeholder', category: 'npc' },
+  cust_danny: { key: 'cust_danny', path: '/assets/npcs/cust_danny.webp', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'placeholder', category: 'npc' },
+  cust_delivery: { key: 'cust_delivery', path: '/assets/npcs/cust_delivery.webp', fallbackEmoji: '🛵', fallbackColor: '#E85D4A', status: 'placeholder', category: 'npc' },
+
+  // 劇情情緒泡泡貼紙（6 款）
+  bubble_exclamation: { key: 'bubble_exclamation', path: '/assets/expressions/bubble_exclamation.webp', fallbackEmoji: '❗', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+  bubble_sweat: { key: 'bubble_sweat', path: '/assets/expressions/bubble_sweat.webp', fallbackEmoji: '💦', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+  bubble_heart: { key: 'bubble_heart', path: '/assets/expressions/bubble_heart.webp', fallbackEmoji: '💖', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+  bubble_money: { key: 'bubble_money', path: '/assets/expressions/bubble_money.webp', fallbackEmoji: '💰', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+  bubble_anger: { key: 'bubble_anger', path: '/assets/expressions/bubble_anger.webp', fallbackEmoji: '💢', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+  bubble_music: { key: 'bubble_music', path: '/assets/expressions/bubble_music.webp', fallbackEmoji: '🎵', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'expression' },
+
+  // 每日教學專屬圖示（4 款）
+  guide_corridor: { key: 'guide_corridor', path: '/assets/ui/guide_corridor.webp', fallbackEmoji: '🧭', fallbackColor: '#FFF8EE', status: 'placeholder', category: 'ui_icon' },
+  guide_dark_skull: { key: 'guide_dark_skull', path: '/assets/ui/guide_dark_skull.webp', fallbackEmoji: '💀', fallbackColor: '#EFE3F7', status: 'placeholder', category: 'ui_icon' },
+  guide_bagua: { key: 'guide_bagua', path: '/assets/ui/guide_bagua.webp', fallbackEmoji: '☯️', fallbackColor: '#FFF8EE', status: 'placeholder', category: 'ui_icon' },
+  guide_twin_bridge: { key: 'guide_twin_bridge', path: '/assets/ui/guide_twin_bridge.webp', fallbackEmoji: '🌉', fallbackColor: '#FFF8EE', status: 'placeholder', category: 'ui_icon' },
 };
 
 export function getAssetEntry(key: string): AssetManifestEntry {

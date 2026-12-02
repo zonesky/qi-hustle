@@ -1,5 +1,23 @@
 import { getGuidesForDay } from '../../data';
 import { useGameStore } from '../../store/useGameStore';
+import { AssetIcon } from '../common/AssetIcon';
+
+const GUIDE_ASSET_KEYS: Record<string, string> = {
+  obstacle_web: 'obstacle_web',
+  system_corridor: 'guide_corridor',
+  terrain_spirit_vein: 'terrain_spirit_vein',
+  obstacle_rubble: 'obstacle_rubble',
+  system_rush_order: 'ui_rush_bolt',
+  system_joker: 'diorama_lantern',
+  terrain_scorched: 'terrain_scorched',
+  obstacle_ice: 'obstacle_ice',
+  system_fever: 'ui_fever_flame',
+  terrain_toxic_mist: 'terrain_toxic_mist',
+  system_dark_cuisine: 'guide_dark_skull',
+  layout_bagua: 'guide_bagua',
+  layout_twin_islands: 'guide_twin_bridge',
+  layout_final_tribulation: 'ui_rush_bolt',
+};
 
 export function DayGuideModal() {
   const phase = useGameStore((s) => s.phase);
@@ -26,7 +44,9 @@ export function DayGuideModal() {
         {/* Header */}
         <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="text-lg lg:text-xl">📋</span>
+            <span className="text-lg lg:text-xl">
+              <AssetIcon assetKey="ui_clipboard" className="h-5 w-5 object-contain" />
+            </span>
             <h2 className="text-base font-black lg:text-lg">
               Day {activeDayGuideDay} 新地形／新系統介紹
             </h2>
@@ -44,7 +64,11 @@ export function DayGuideModal() {
               className="flex items-start gap-3 rounded-2xl border-2 border-[#4A3525] bg-[#F5E6D3]/60 p-3"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] text-2xl">
-                {entry.icon}
+                <AssetIcon
+                  assetKey={GUIDE_ASSET_KEYS[entry.id] ?? entry.id}
+                  fallback={entry.icon}
+                  className="h-8 w-8 object-contain"
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-black text-[#4A3525] lg:text-base">
