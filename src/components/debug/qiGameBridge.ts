@@ -205,6 +205,10 @@ export function installQiGameBridge(): () => void {
           s.debugTriggerSoftlock();
           return { ok: true };
         }
+        case 'openShop': {
+          s.proceedToShop();
+          return { ok: true };
+        }
         case 'clearSave': {
           s.debugClearSave();
           return { ok: true };

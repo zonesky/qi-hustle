@@ -69,44 +69,46 @@ export function App() {
       : activeLine?.expression ?? 'deadpan';
 
   return (
-    <main className="relative mx-auto flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden border-x-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525]">
-      {/* 頂部雙軌計分 HUD */}
-      <TopHud />
+    <div className="flex h-[100dvh] w-full justify-center bg-[#EFE2CF] lg:px-5 lg:py-4">
+      <main className="relative flex h-full w-full max-w-[430px] flex-col overflow-hidden border-x-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] lg:grid lg:max-w-[1360px] lg:grid-cols-[minmax(380px,42%)_1fr] lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:gap-x-4 lg:gap-y-2 lg:rounded-3xl lg:border-2 lg:p-4 lg:shadow-[0_8px_0_#4A3525]">
+        {/* 頂部雙軌計分 HUD */}
+        <TopHud />
 
-      {/* 2.5D PixiJS 茶寮盒庭舞台 */}
-      <div className="mx-2.5 h-[145px] shrink-0 overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F5E6D3]">
-        <TeaShopDiorama
-          activeCharacterId={activeLine?.speakerId ?? 'bobo'}
-          partnerCharacterId="ahong"
-          expression={dioramaExpression}
-          shutterOpen={phase !== 'TITLE_LOCKED'}
-          className="h-full w-full"
-        />
-      </div>
+        {/* 2.5D PixiJS 茶寮盒庭舞台 */}
+        <div className="mx-2.5 h-[145px] shrink-0 overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F5E6D3] lg:col-start-1 lg:row-start-2 lg:mx-0 lg:h-auto lg:aspect-[430/176]">
+          <TeaShopDiorama
+            activeCharacterId={activeLine?.speakerId ?? 'bobo'}
+            partnerCharacterId="ahong"
+            expression={dioramaExpression}
+            shutterOpen={phase !== 'TITLE_LOCKED'}
+            className="h-full w-full"
+          />
+        </div>
 
-      {/* 鎮店之寶 5 槽位（支援左右拖曳排序） */}
-      <JokerBar />
+        {/* 鎮店之寶 5 槽位（支援左右拖曳排序） */}
+        <JokerBar />
 
-      {/* 三槽位客人訂單 */}
-      <OrderCards />
+        {/* 三槽位客人訂單 */}
+        <OrderCards />
 
-      {/* 自適應不規則木磚盤面 */}
-      <GameBoard />
+        {/* 自適應不規則木磚盤面 */}
+        <GameBoard />
 
-      {/* 兩階段鐵捲門與彈窗層 */}
-      <ShutterOverlay />
-      <DialogueModal />
-      <StarterSelectModal />
-      <StageSettleModal />
-      <ShopModal />
+        {/* 兩階段鐵捲門與彈窗層 */}
+        <ShutterOverlay />
+        <DialogueModal />
+        <StarterSelectModal />
+        <StageSettleModal />
+        <ShopModal />
 
-      {/* 除錯抽屜（僅 DEV 或 ?debug=1 載入） */}
-      {LazyDebugDrawer && (
-        <Suspense fallback={null}>
-          <LazyDebugDrawer />
-        </Suspense>
-      )}
-    </main>
+        {/* 除錯抽屜（僅 DEV 或 ?debug=1 載入） */}
+        {LazyDebugDrawer && (
+          <Suspense fallback={null}>
+            <LazyDebugDrawer />
+          </Suspense>
+        )}
+      </main>
+    </div>
   );
 }
 

@@ -75,21 +75,32 @@ export function GameBoard() {
     isDragging: boolean;
   } | null>(null);
 
-  // Adaptive ResizeObserver sizing: min(floor(W/cols), floor(H/rows), 64)
+  // Adaptive ResizeObserver sizing: min(floor(W/cols), floor(H/rows), desktop?92:64)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const w = Math.max(180, rect.width - 12);
-      const h = Math.max(180, rect.height - 12);
-      const computed = Math.min(Math.floor(w / Math.max(1, cols)), Math.floor(h / Math.max(1, rows)), 64);
+      const isDesktop = window.innerWidth >= 1024;
+      const gap = isDesktop ? 6 : 4;
+      const maxCap = isDesktop ? 92 : 64;
+      const w = Math.max(180, rect.width - 12 - Math.max(0, cols - 1) * gap);
+      const h = Math.max(180, rect.height - 12 - Math.max(0, rows - 1) * gap);
+      const computed = Math.min(
+        Math.floor(w / Math.max(1, cols)),
+        Math.floor(h / Math.max(1, rows)),
+        maxCap
+      );
       setCellSize(Math.max(38, computed));
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', updateSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
   }, [rows, cols]);
 
   // 5-second idle merge hint
@@ -204,8 +215,10 @@ export function GameBoard() {
     // Hit-test target cell in grid
     if (gridRef.current) {
       const gRect = gridRef.current.getBoundingClientRect();
-      const targetCol = Math.floor((e.clientX - gRect.left) / cellSize);
-      const targetRow = Math.floor((e.clientY - gRect.top) / cellSize);
+      const gap = window.innerWidth >= 1024 ? 6 : 4;
+      const step = cellSize + gap;
+      const targetCol = Math.floor((e.clientX - gRect.left) / step);
+      const targetRow = Math.floor((e.clientY - gRect.top) / step);
       if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols) {
         dropItem(start.row, start.col, targetRow, targetCol);
         return;
@@ -220,34 +233,34 @@ export function GameBoard() {
   const ghostAsset = ghostItem ? getAssetEntry(ghostItem.assetKey) : null;
 
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-between px-2.5 pb-2">
+    <div className="relative flex flex-1 flex-col items-center justify-between px-2.5 pb-2 lg:col-start-2 lg:row-start-2 lg:row-span-2 lg:min-h-0 lg:px-0 lg:pb-0">
       {/* 狀態提示 / 單擊檢視資訊條 */}
-      <div className="flex h-8 w-full items-center justify-between gap-2">
+      <div className="flex h-8 w-full items-center justify-between gap-2 lg:h-10">
         {inspectedDef && inspectedTarget ? (
-          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs">
+          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
             <div className="flex items-center gap-1.5 truncate">
               <span>{inspectedDef.emoji}</span>
               <span className="font-black text-[#4A3525]">
                 {inspectedDef.name} (Lv.{inspectedDef.level})
               </span>
-              <span className="text-[10px] font-bold text-[#8C5E35]">
+              <span className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">
                 基礎 {inspectedDef.baseScore}
               </span>
             </div>
             <button
               type="button"
               onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
-              className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[10px] font-black text-[#FFF8EE]"
+              className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[11px] font-black text-[#FFF8EE] lg:px-3 lg:py-1 lg:text-sm"
             >
               回收 +1金
             </button>
           </div>
         ) : lastActionToast ? (
-          <div className="w-full rounded-xl border border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525]">
+          <div className="w-full rounded-xl border border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525] lg:px-3.5 lg:py-1.5 lg:text-sm">
             {lastActionToast}
           </div>
         ) : (
-          <div className="w-full text-center text-[10px] font-semibold text-[#8C5E35]">
+          <div className="w-full text-center text-[11px] font-semibold text-[#8C5E35] lg:text-sm">
             點擊工作台(-1步) · 拖曳相同品項合成(0步) · 短按檢視
           </div>
         )}
@@ -256,11 +269,11 @@ export function GameBoard() {
       {/* 自適應不規則木磚盤面 */}
       <div
         ref={containerRef}
-        className="qh-board-surface flex w-full flex-1 items-center justify-center"
+        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center"
       >
         <div
           ref={gridRef}
-          className="grid gap-1"
+          className="grid gap-1 lg:gap-1.5"
           style={{
             gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
             gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
@@ -316,17 +329,17 @@ export function GameBoard() {
                 >
                   {/* 地形角標 */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
-                    <span className="absolute top-0.5 left-1 text-[8px] font-black text-[#8C5E35]">
+                    <span className="absolute top-0.5 left-1 text-[9px] font-black text-[#8C5E35] lg:text-xs">
                       ×1.5
                     </span>
                   )}
                   {cell.terrain === 'TOXIC_MIST' && (
-                    <span className="absolute top-0.5 left-1 text-[8px] font-black text-[#5B2A86]">
+                    <span className="absolute top-0.5 left-1 text-[9px] font-black text-[#5B2A86] lg:text-xs">
                       ×3
                     </span>
                   )}
                   {cell.terrain === 'SCORCHED' && (
-                    <span className="absolute top-0.5 left-1 text-[9px]">🔥</span>
+                    <span className="absolute top-0.5 left-1 text-[9px] lg:text-xs">🔥</span>
                   )}
 
                   {/* 道具渲染（已簽核實圖優先，載入失敗自動退回灰盒佔位） */}
@@ -335,8 +348,8 @@ export function GameBoard() {
                       className="relative flex h-[84%] w-[84%] flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525]"
                       style={{ backgroundColor: asset.fallbackColor }}
                     >
-                      <span className="text-base leading-none">{asset.fallbackEmoji}</span>
-                      <span className="mt-0.5 max-w-full truncate px-0.5 text-[8px] font-black text-[#4A3525]">
+                      <span className="text-base leading-none lg:text-3xl">{asset.fallbackEmoji}</span>
+                      <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-black text-[#4A3525] lg:text-xs">
                         {spawner
                           ? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
@@ -356,7 +369,7 @@ export function GameBoard() {
 
                   {/* 障礙物遮罩 */}
                   {cell.obstacle !== 'NONE' && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#4A3525]/35 text-lg">
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#4A3525]/35 text-lg lg:text-2xl">
                       {OBSTACLE_BADGE[cell.obstacle] ?? '🔒'}
                     </div>
                   )}
@@ -368,10 +381,10 @@ export function GameBoard() {
       </div>
 
       {/* 底部功能列：左下角回收廚餘桶 */}
-      <div className="flex w-full items-center justify-between pt-1">
+      <div className="flex w-full items-center justify-between pt-1 lg:pt-2">
         <div
           ref={recycleRef}
-          className={`flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition ${
+          className={`flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition lg:px-4 lg:py-2 lg:text-sm ${
             softlockWarning
               ? 'animate-hint-pulse bg-[#E85D4A] text-[#FFF8EE]'
               : 'bg-[#FFF8EE] text-[#4A3525]'
@@ -381,7 +394,7 @@ export function GameBoard() {
           <span>回收廚餘桶 (+1金 · 0步)</span>
         </div>
 
-        <span className="text-[10px] font-bold text-[#8C5E35]">
+        <span className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">
           {layout?.name ?? ''}
         </span>
       </div>
@@ -399,8 +412,8 @@ export function GameBoard() {
             }px, 0) scale(1.12)`,
           }}
         >
-          <span className="text-xl leading-none">{ghostAsset.fallbackEmoji}</span>
-          <span className="text-[9px] font-black text-[#4A3525]">
+          <span className="text-xl leading-none lg:text-3xl">{ghostAsset.fallbackEmoji}</span>
+          <span className="text-[10px] font-black text-[#4A3525] lg:text-xs">
             {ghostItem?.shortLabel}
           </span>
         </div>
