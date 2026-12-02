@@ -233,12 +233,24 @@ export interface StageConfig {
   unlockedFeatures: UiFeatureFlag[];
   introEpisodeId?: string;
   clearEpisodeId?: string;
+  isEndless?: boolean;
   mechanics: {
     hasThunderStrikes?: boolean;
     hasToxicMist?: boolean;
     hasMovingGoblin?: boolean;
     hasFeverMode?: boolean;
   };
+}
+
+export interface EndlessScalingConfig {
+  baseDay: number;
+  baseTargetScore: number;
+  scoreGrowthPerDay: number;
+  maxTargetScoreCap: number;
+  baseMaxSteps: number;
+  stepBonusIntervalDays: number;
+  maxStepsCap: number;
+  layoutRotationIds: string[];
 }
 
 export interface ActiveRunSnapshot {
