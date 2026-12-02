@@ -4,6 +4,7 @@ import {
   canMergeItems,
   cloneBoard,
   countEmptyPlayableCells,
+  findCorridorPath,
   getPlayableCells,
 } from './board';
 
@@ -50,7 +51,15 @@ export function findValidMerges(board: BoardCell[][]): MergePair[] {
       const a = unlockedItems[i];
       const b = unlockedItems[j];
       const check = canMergeItems(a.itemId!, b.itemId!);
-      if (check.canMerge && check.resultItemId) {
+      if (
+        check.canMerge &&
+        check.resultItemId &&
+        findCorridorPath(
+          board,
+          { row: a.row, col: a.col },
+          { row: b.row, col: b.col }
+        ) !== null
+      ) {
         pairs.push({
           from: { row: a.row, col: a.col },
           to: { row: b.row, col: b.col },
@@ -217,6 +226,7 @@ export function triggerAhongFlipTable(board: BoardCell[][]): {
   let clearedItemCount = 0;
   for (const cell of itemCells.slice(0, 2)) {
     nextBoard[cell.row][cell.col].itemId = null;
+    nextBoard[cell.row][cell.col].spiritInfused = false;
     clearedItemCount++;
   }
 

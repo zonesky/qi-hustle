@@ -147,7 +147,14 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     });
 
     if (!res.success) {
-      set({ draggingFrom: null, phase: 'IDLE' });
+      set({
+        draggingFrom: null,
+        phase: 'IDLE',
+        lastActionToast:
+          res.reason === 'PATH_BLOCKED'
+            ? '通道受阻！請經由空格移動或先移開阻擋道具'
+            : state.lastActionToast,
+      });
       writeAtomicSnapshot(get());
       get().flushPendingQueue();
       return;
@@ -176,11 +183,13 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       sl.toast ??
       (res.darkRecipe
         ? `黑暗料理誕生：${res.darkRecipe.name}！`
-        : res.skippedLevel
-          ? '手搖霸主發威！跳升兩階！'
-          : res.clearedObstacles.length > 0
-            ? '碰撞破除障礙！'
-            : null);
+        : res.spiritInfused && (res.action === 'MERGE' || res.action === 'DARK_MERGE')
+          ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
+          : res.skippedLevel
+            ? '手搖霸主發威！跳升兩階！'
+            : res.clearedObstacles.length > 0
+              ? '碰撞破除障礙！'
+              : null);
 
     set({
       board: sl.board,

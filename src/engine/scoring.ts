@@ -136,7 +136,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   // Terrain & Starter multipliers
   let terrainMult = 1.0;
   for (const cell of matchedCells) {
-    if (cell.terrain === 'SPIRIT_VEIN') {
+    if (cell.spiritInfused) {
       terrainMult *= 1.5;
     }
     if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {

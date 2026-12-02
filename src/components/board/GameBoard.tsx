@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
+import {
+  canMergeItems,
+  doesPathTouchSpiritVein,
+  findCorridorPath,
+} from '../../engine';
 import {
   ITEMS_BY_ID,
   LAYOUTS_BY_ID,
@@ -10,7 +15,7 @@ import {
   shouldRenderRealAsset,
   subscribeTuning,
 } from '../../data';
-import type { BoardCell } from '../../types/board';
+import type { BoardCell, GridCoord } from '../../types/board';
 
 const OBSTACLE_BADGE: Record<string, string> = {
   WEB: '🕸️',
@@ -58,7 +63,9 @@ export function GameBoard() {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const recycleRef = useRef<HTMLDivElement | null>(null);
   const [cellSize, setCellSize] = useState(48);
+  const [gridGap, setGridGap] = useState(4);
   const [dragGhost, setDragGhost] = useState<DragGhost | null>(null);
+  const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
 
   useEffect(() => {
@@ -94,6 +101,7 @@ export function GameBoard() {
         maxCap
       );
       setCellSize(Math.max(38, computed));
+      setGridGap(gap);
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
@@ -174,6 +182,18 @@ export function GameBoard() {
         x: e.clientX,
         y: e.clientY,
       });
+
+      if (gridRef.current) {
+        const gRect = gridRef.current.getBoundingClientRect();
+        const step = cellSize + gridGap;
+        const targetCol = Math.floor((e.clientX - gRect.left) / step);
+        const targetRow = Math.floor((e.clientY - gRect.top) / step);
+        if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols) {
+          setHoverCell({ row: targetRow, col: targetCol });
+        } else {
+          setHoverCell(null);
+        }
+      }
     }
   };
 
@@ -190,6 +210,7 @@ export function GameBoard() {
 
     if (!start.isDragging) {
       setDragGhost(null);
+      setHoverCell(null);
       if (dist < dragThresholdPx && elapsed < tapMaxDurationMs) {
         tapCell(start.row, start.col);
       } else if (dist < dragThresholdPx) {
@@ -199,6 +220,7 @@ export function GameBoard() {
     }
 
     setDragGhost(null);
+    setHoverCell(null);
 
     // Check drop on Recycle Bin first
     if (recycleRef.current) {
@@ -230,12 +252,86 @@ export function GameBoard() {
     dropItem(start.row, start.col, start.row, start.col);
   };
 
+  const inspectedCell = inspectedTarget
+    ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
+    : null;
   const inspectedDef = inspectedTarget ? ITEMS_BY_ID[inspectedTarget.itemId] : null;
   const inspectedNextDef =
     inspectedDef?.nextLevelId ? ITEMS_BY_ID[inspectedDef.nextLevelId] : null;
   const discoveredSet = new Set(discoveredItemIds);
   const ghostItem = dragGhost ? ITEMS_BY_ID[dragGhost.itemId] : null;
   const ghostAsset = ghostItem ? getAssetEntry(ghostItem.assetKey) : null;
+
+  const dragPreview = useMemo(() => {
+    if (!dragGhost || !hoverCell) return null;
+    if (hoverCell.row === dragGhost.fromRow && hoverCell.col === dragGhost.fromCol) {
+      return null;
+    }
+    const fromCell = board[dragGhost.fromRow]?.[dragGhost.fromCol];
+    const targetCell = board[hoverCell.row]?.[hoverCell.col];
+    if (!fromCell || !targetCell || targetCell.terrain === 'VOID') {
+      return null;
+    }
+
+    const path = findCorridorPath(
+      board,
+      { row: dragGhost.fromRow, col: dragGhost.fromCol },
+      hoverCell
+    );
+    if (!path) {
+      return { canDrop: false, blocked: true, isMerge: false, touchesVein: false, path: null };
+    }
+
+    if (!targetCell.itemId) {
+      return { canDrop: true, blocked: false, isMerge: false, touchesVein: false, path };
+    }
+
+    const mergeCheck = canMergeItems(dragGhost.itemId, targetCell.itemId);
+    if (mergeCheck.canMerge) {
+      const touchesVein =
+        Boolean(fromCell.spiritInfused) ||
+        Boolean(targetCell.spiritInfused) ||
+        doesPathTouchSpiritVein(board, path);
+      return { canDrop: true, blocked: false, isMerge: true, touchesVein, path };
+    }
+
+    const isAdjacent =
+      Math.abs(dragGhost.fromRow - hoverCell.row) +
+        Math.abs(dragGhost.fromCol - hoverCell.col) ===
+      1;
+    if (isAdjacent && !targetCell.isLocked && targetCell.obstacle === 'NONE') {
+      return { canDrop: true, blocked: false, isMerge: false, touchesVein: false, path };
+    }
+
+    return { canDrop: false, blocked: true, isMerge: false, touchesVein: false, path: null };
+  }, [board, dragGhost, hoverCell]);
+
+  const reachableMergeKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!dragGhost) return keys;
+    const from: GridCoord = { row: dragGhost.fromRow, col: dragGhost.fromCol };
+    for (let r = 0; r < board.length; r++) {
+      for (let c = 0; c < (board[r]?.length ?? 0); c++) {
+        if (r === from.row && c === from.col) continue;
+        const cell = board[r][c];
+        if (
+          cell.terrain === 'VOID' ||
+          cell.obstacle !== 'NONE' ||
+          cell.isLocked ||
+          !cell.itemId
+        ) {
+          continue;
+        }
+        if (
+          canMergeItems(dragGhost.itemId, cell.itemId).canMerge &&
+          findCorridorPath(board, from, { row: r, col: c }) !== null
+        ) {
+          keys.add(`${r},${c}`);
+        }
+      }
+    }
+    return keys;
+  }, [board, dragGhost]);
 
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between px-2.5 pb-2 lg:col-start-2 lg:row-start-2 lg:row-span-2 lg:min-h-0 lg:px-0 lg:pb-0">
@@ -263,6 +359,7 @@ export function GameBoard() {
                           : '❓???'
                       }`
                     : ' · 已滿階')}
+                {inspectedCell?.spiritInfused ? ' · ✨ 已聚靈充能（交單 ×1.5）' : ''}
               </span>
             </div>
             <button
@@ -279,7 +376,7 @@ export function GameBoard() {
           </div>
         ) : (
           <div className="w-full text-center text-[11px] font-semibold text-[#8C5E35] lg:text-sm">
-            點擊工作台(-1步) · 拖曳相同品項合成(0步) · 短按檢視
+            經由空格通道拖曳合成 · 相鄰可互換 · 路過聚靈脈×1.5
           </div>
         )}
       </div>
@@ -291,7 +388,7 @@ export function GameBoard() {
       >
         <div
           ref={gridRef}
-          className="grid gap-1 lg:gap-1.5"
+          className="relative grid gap-1 lg:gap-1.5"
           style={{
             gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
             gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
@@ -326,6 +423,12 @@ export function GameBoard() {
               );
               const isHighlightedSpawner =
                 Boolean(spawner) && highlightedSpawnerId === spawner?.id;
+              const isHoveredTarget =
+                hoverCell?.row === cell.row && hoverCell?.col === cell.col;
+              const isBlockedHover = Boolean(isHoveredTarget && dragPreview?.blocked);
+              const isReachableMergeTarget = reachableMergeKeys.has(
+                `${cell.row},${cell.col}`
+              );
 
               const terrainBg =
                 cell.terrain === 'SPIRIT_VEIN'
@@ -345,7 +448,13 @@ export function GameBoard() {
                   style={{ width: cellSize, height: cellSize }}
                   className={`relative flex items-center justify-center rounded-xl border-2 shadow-[0_3px_0_#4A3525] ${terrainBg} ${
                     isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
-                  } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''}`}
+                  } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
+                    isBlockedHover
+                      ? 'border-[#E85D4A] ring-2 ring-[#E85D4A]'
+                      : isReachableMergeTarget
+                        ? 'ring-2 ring-[#F4B942]/80'
+                        : ''
+                  }`}
                 >
                   {/* 地形角標 */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
@@ -401,9 +510,88 @@ export function GameBoard() {
                       {OBSTACLE_BADGE[cell.obstacle] ?? '🔒'}
                     </div>
                   )}
+
+                  {/* 聚靈充能角標 */}
+                  {cell.spiritInfused && cell.itemId && !isBeingDragged && (
+                    <span
+                      title="已聚靈充能（交單 ×1.5）"
+                      className="pointer-events-none absolute -top-1 -right-1 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-[#4A3525] bg-[#F4B942] text-[9px] leading-none shadow-sm lg:h-5 lg:w-5 lg:text-xs"
+                    >
+                      ✨
+                    </span>
+                  )}
+
+                  {/* 通道受阻徽章 */}
+                  {isBlockedHover && (
+                    <span className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-[#E85D4A]/25 text-lg lg:text-2xl">
+                      🚫
+                    </span>
+                  )}
                 </div>
               );
             })
+          )}
+
+          {/* SVG 空格通道預覽路線圖 */}
+          {dragPreview?.canDrop && dragPreview.path && dragPreview.path.length >= 2 && (
+            <svg
+              className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+              aria-hidden="true"
+            >
+              {(() => {
+                const step = cellSize + gridGap;
+                const pts = dragPreview.path.map((p) => ({
+                  x: p.col * step + cellSize / 2,
+                  y: p.row * step + cellSize / 2,
+                }));
+                const pointsAttr = pts.map((p) => `${p.x},${p.y}`).join(' ');
+                const strokeColor =
+                  dragPreview.isMerge && dragPreview.touchesVein ? '#E85D4A' : '#F4B942';
+                const glowColor =
+                  dragPreview.isMerge && dragPreview.touchesVein ? '#F4B942' : '#FFF3C4';
+                const endPt = pts[pts.length - 1];
+                return (
+                  <g>
+                    <polyline
+                      points={pointsAttr}
+                      fill="none"
+                      stroke={glowColor}
+                      strokeWidth={10}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity={0.7}
+                    />
+                    <polyline
+                      points={pointsAttr}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeWidth={5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {pts.slice(1, -1).map((pt, idx) => (
+                      <circle
+                        key={idx}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={4}
+                        fill="#FFF8EE"
+                        stroke={strokeColor}
+                        strokeWidth={2}
+                      />
+                    ))}
+                    <circle
+                      cx={endPt.x}
+                      cy={endPt.y}
+                      r={Math.max(10, cellSize * 0.28)}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeWidth={3}
+                    />
+                  </g>
+                );
+              })()}
+            </svg>
           )}
         </div>
       </div>
@@ -444,6 +632,16 @@ export function GameBoard() {
           <span className="text-[10px] font-black text-[#4A3525] lg:text-xs">
             {ghostItem?.shortLabel}
           </span>
+          {dragPreview?.blocked && (
+            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] shadow">
+              🚫 通道受阻
+            </span>
+          )}
+          {dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
+            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] shadow">
+              ✨ 聚靈 ×1.5
+            </span>
+          )}
         </div>
       )}
     </div>

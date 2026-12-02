@@ -13,14 +13,18 @@ import {
   calculateOrderScore,
   calculateStageSettleGold,
   canFulfillOrder,
+  canMergeItems,
   cloneBoard,
   createPrng,
   detectSoftlock,
+  findCorridorPath,
   findFulfillableOrderIds,
   findValidMerges,
   formatCompactNumber,
   fulfillOrder,
   generateOrdersForStage,
+  getEmptyPlayableCells,
+  getNeighbors,
   getPlayableCells,
   initializeStageBoard,
   recycleCell,
@@ -198,6 +202,80 @@ function chooseRecycleTarget(
   return { row: candidates[0].row, col: candidates[0].col };
 }
 
+/**
+ * If no corridor merge is currently reachable, try moving a blocking item to an empty cell
+ * or doing a 1-tile adjacent swap so two mergeable items become connected.
+ */
+function tryUnblockCorridorMove(
+  board: BoardCell[][],
+  prng: PrngState,
+  starterId: StarterId
+): { board: BoardCell[][]; prng: PrngState } | null {
+  const unlocked = getPlayableCells(board).filter(
+    (c) => c.obstacle === 'NONE' && !c.isLocked && c.itemId !== null && !SPAWNERS_BY_ID[c.itemId]
+  );
+
+  // Check if any mergeable pair exists on the board that is currently blocked
+  let hasBlockedPair = false;
+  for (let i = 0; i < unlocked.length && !hasBlockedPair; i++) {
+    for (let j = i + 1; j < unlocked.length; j++) {
+      if (canMergeItems(unlocked[i].itemId!, unlocked[j].itemId!).canMerge) {
+        hasBlockedPair = true;
+        break;
+      }
+    }
+  }
+  if (!hasBlockedPair) return null;
+
+  const empties = getEmptyPlayableCells(board);
+  // 1. Try moving an item to an empty cell if it unlocks a valid merge
+  for (const itemCell of unlocked) {
+    for (const emptyCell of empties) {
+      if (
+        findCorridorPath(
+          board,
+          { row: itemCell.row, col: itemCell.col },
+          { row: emptyCell.row, col: emptyCell.col }
+        )
+      ) {
+        const res = mergeOrSwapCells({
+          board,
+          fromRow: itemCell.row,
+          fromCol: itemCell.col,
+          toRow: emptyCell.row,
+          toCol: emptyCell.col,
+          prng,
+          starterId,
+        });
+        if (res.success && findValidMerges(res.board).length > 0) {
+          return { board: res.board, prng: res.prng };
+        }
+      }
+    }
+  }
+
+  // 2. Try an adjacent 1-tile swap if it unlocks a valid merge
+  for (const itemCell of unlocked) {
+    for (const nbr of getNeighbors(board, itemCell.row, itemCell.col)) {
+      if (nbr.obstacle !== 'NONE' || nbr.isLocked || !nbr.itemId) continue;
+      const res = mergeOrSwapCells({
+        board,
+        fromRow: itemCell.row,
+        fromCol: itemCell.col,
+        toRow: nbr.row,
+        toCol: nbr.col,
+        prng,
+        starterId,
+      });
+      if (res.success && findValidMerges(res.board).length > 0) {
+        return { board: res.board, prng: res.prng };
+      }
+    }
+  }
+
+  return null;
+}
+
 interface SimRunResult {
   clearedDays: number;
   softlocked: boolean;
@@ -246,6 +324,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
     let flipTableUsed = false;
     let stepsTaken = 0;
     let safetyIter = 0;
+    let rearrangesSinceStep = 0;
 
     while (safetyIter < 500) {
       safetyIter++;
@@ -319,6 +398,17 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         }
       }
 
+      // 2b. If no corridor merge is reachable, try moving a blocker or adjacent swap
+      if (rearrangesSinceStep < 2) {
+        const unblocked = tryUnblockCorridorMove(board, prng, starterId);
+        if (unblocked) {
+          board = unblocked.board;
+          prng = unblocked.prng;
+          rearrangesSinceStep++;
+          continue;
+        }
+      }
+
       // 3. Check softlock / 0-step settlement
       const softlock = detectSoftlock({
         board,
@@ -385,6 +475,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       prdByproductMisses = tapRes.prdByproductMisses;
       prng = tapRes.prng;
       stepsTaken++;
+      rearrangesSinceStep = 0;
 
       // Periodic starter / stage mechanics
       if (

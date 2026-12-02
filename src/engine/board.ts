@@ -11,6 +11,7 @@ import type {
   CellObstacle,
   CellTerrain,
   DarkRecipeDefinition,
+  GridCoord,
   PrngState,
   StarterId,
 } from '../types/board';
@@ -33,7 +34,7 @@ export interface TapSpawnerResult {
 export interface MergeOrSwapResult {
   success: boolean;
   action: 'NONE' | 'MOVE' | 'MERGE' | 'DARK_MERGE' | 'SWAP';
-  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL';
+  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL' | 'PATH_BLOCKED';
   board: BoardCell[][];
   resultItemId: string | null;
   clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
@@ -41,6 +42,8 @@ export interface MergeOrSwapResult {
   feverDelta: number;
   skippedLevel: boolean;
   darkRecipe: DarkRecipeDefinition | null;
+  path?: GridCoord[];
+  spiritInfused?: boolean;
   prng: PrngState;
 }
 
@@ -196,6 +199,107 @@ export function getNeighbors(board: BoardCell[][], row: number, col: number): Bo
     }
   }
   return neighbors;
+}
+
+const CORRIDOR_DIRS: ReadonlyArray<readonly [number, number]> = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+
+/**
+ * Find shortest 4-directional corridor path from `from` to `to`.
+ * Adjacent 1-tile moves are allowed directly when `to` is valid, non-VOID, unlocked, and obstacle-free.
+ * Longer paths require every intermediate cell to be empty, non-VOID, unlocked, and obstacle-free.
+ */
+export function findCorridorPath(
+  board: BoardCell[][],
+  from: GridCoord,
+  to: GridCoord
+): GridCoord[] | null {
+  if (!isValidCoord(board, from.row, from.col) || !isValidCoord(board, to.row, to.col)) {
+    return null;
+  }
+  if (from.row === to.row && from.col === to.col) {
+    return null;
+  }
+
+  const fromCell = board[from.row][from.col];
+  const toCell = board[to.row][to.col];
+
+  if (
+    fromCell.terrain === 'VOID' ||
+    fromCell.isLocked ||
+    fromCell.obstacle !== 'NONE' ||
+    toCell.terrain === 'VOID' ||
+    toCell.isLocked ||
+    toCell.obstacle !== 'NONE'
+  ) {
+    return null;
+  }
+
+  const manhattan = Math.abs(from.row - to.row) + Math.abs(from.col - to.col);
+  if (manhattan === 1) {
+    return [
+      { row: from.row, col: from.col },
+      { row: to.row, col: to.col },
+    ];
+  }
+
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+  const visited: boolean[][] = Array.from({ length: rows }, () =>
+    Array<boolean>(cols).fill(false)
+  );
+  const parent: Array<Array<GridCoord | null>> = Array.from({ length: rows }, () =>
+    Array<GridCoord | null>(cols).fill(null)
+  );
+
+  const queue: GridCoord[] = [{ row: from.row, col: from.col }];
+  visited[from.row][from.col] = true;
+
+  let head = 0;
+  while (head < queue.length) {
+    const curr = queue[head++];
+    for (const [dr, dc] of CORRIDOR_DIRS) {
+      const nr = curr.row + dr;
+      const nc = curr.col + dc;
+      if (!isValidCoord(board, nr, nc) || visited[nr][nc]) continue;
+
+      if (nr === to.row && nc === to.col) {
+        const path: GridCoord[] = [{ row: to.row, col: to.col }];
+        let trace: GridCoord | null = curr;
+        while (trace) {
+          path.push({ row: trace.row, col: trace.col });
+          trace = parent[trace.row][trace.col];
+        }
+        path.reverse();
+        return path;
+      }
+
+      const nextCell = board[nr][nc];
+      if (
+        nextCell.terrain !== 'VOID' &&
+        nextCell.obstacle === 'NONE' &&
+        !nextCell.isLocked &&
+        nextCell.itemId === null
+      ) {
+        visited[nr][nc] = true;
+        parent[nr][nc] = curr;
+        queue.push({ row: nr, col: nc });
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Return true if any cell along `path` (start, intermediate, or end) is SPIRIT_VEIN.
+ */
+export function doesPathTouchSpiritVein(board: BoardCell[][], path: GridCoord[]): boolean {
+  return path.some((coord) => board[coord.row]?.[coord.col]?.terrain === 'SPIRIT_VEIN');
 }
 
 /**
@@ -511,12 +615,36 @@ export function mergeOrSwapCells(params: {
     };
   }
 
+  const path = findCorridorPath(
+    board,
+    { row: fromRow, col: fromCol },
+    { row: toRow, col: toCol }
+  );
+  if (!path) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'PATH_BLOCKED',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
   const nextBoard = cloneBoard(board);
 
-  // Move to empty cell
+  // Move to empty cell (carries existing spiritInfused, never grants new infusion)
   if (!toCell.itemId) {
+    const carriedInfused = Boolean(fromCell.spiritInfused);
     nextBoard[toRow][toCol].itemId = fromCell.itemId;
+    nextBoard[toRow][toCol].spiritInfused = carriedInfused;
     nextBoard[fromRow][fromCol].itemId = null;
+    nextBoard[fromRow][fromCol].spiritInfused = false;
     return {
       success: true,
       action: 'MOVE',
@@ -527,6 +655,8 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      path,
+      spiritInfused: carriedInfused,
       prng,
     };
   }
@@ -556,8 +686,16 @@ export function mergeOrSwapCells(params: {
       }
     }
 
+    const infused = Boolean(
+      fromCell.spiritInfused ||
+        toCell.spiritInfused ||
+        doesPathTouchSpiritVein(board, path)
+    );
+
     nextBoard[toRow][toCol].itemId = finalResultId;
+    nextBoard[toRow][toCol].spiritInfused = infused;
     nextBoard[fromRow][fromCol].itemId = null;
+    nextBoard[fromRow][fromCol].spiritInfused = false;
 
     // Clear orthogonal obstacles around merge target (excluding VOID)
     const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
@@ -593,13 +731,34 @@ export function mergeOrSwapCells(params: {
       feverDelta,
       skippedLevel,
       darkRecipe: mergeCheck.darkRecipe,
+      path,
+      spiritInfused: infused,
       prng: currentPrng,
     };
   }
 
-  // Otherwise swap
+  // Otherwise swap — ONLY allowed when 4-directionally adjacent
+  const isAdjacent = Math.abs(fromRow - toRow) + Math.abs(fromCol - toCol) === 1;
+  if (!isAdjacent) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'PATH_BLOCKED',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
   nextBoard[toRow][toCol].itemId = fromCell.itemId;
+  nextBoard[toRow][toCol].spiritInfused = Boolean(fromCell.spiritInfused);
   nextBoard[fromRow][fromCol].itemId = toCell.itemId;
+  nextBoard[fromRow][fromCol].spiritInfused = Boolean(toCell.spiritInfused);
 
   return {
     success: true,
@@ -611,6 +770,7 @@ export function mergeOrSwapCells(params: {
     feverDelta: 0,
     skippedLevel: false,
     darkRecipe: null,
+    path,
     prng,
   };
 }
@@ -663,6 +823,7 @@ export function recycleCell(board: BoardCell[][], row: number, col: number): Rec
   const nextBoard = cloneBoard(board);
   const recycledItemId = nextBoard[row][col].itemId;
   nextBoard[row][col].itemId = null;
+  nextBoard[row][col].spiritInfused = false;
 
   return {
     success: true,
@@ -711,7 +872,9 @@ export function applyGravityDrop(board: BoardCell[][]): BoardCell[][] {
 
       if (foundRow !== -1) {
         nextBoard[writeRow][c].itemId = nextBoard[foundRow][c].itemId;
+        nextBoard[writeRow][c].spiritInfused = Boolean(nextBoard[foundRow][c].spiritInfused);
         nextBoard[foundRow][c].itemId = null;
+        nextBoard[foundRow][c].spiritInfused = false;
         writeRow--;
       } else {
         writeRow--;
@@ -745,12 +908,22 @@ export function remapItemsToNewLayout(params: {
   });
 
   // Collect non-spawner items from oldBoard
-  const retainedItems: Array<{ itemId: string; oldRow: number; oldCol: number }> = [];
+  const retainedItems: Array<{
+    itemId: string;
+    spiritInfused: boolean;
+    oldRow: number;
+    oldCol: number;
+  }> = [];
   for (let r = 0; r < params.oldBoard.length; r++) {
     for (let c = 0; c < params.oldBoard[r].length; c++) {
       const cell = params.oldBoard[r][c];
       if (cell.terrain !== 'VOID' && cell.itemId && !SPAWNERS_BY_ID[cell.itemId]) {
-        retainedItems.push({ itemId: cell.itemId, oldRow: r, oldCol: c });
+        retainedItems.push({
+          itemId: cell.itemId,
+          spiritInfused: Boolean(cell.spiritInfused),
+          oldRow: r,
+          oldCol: c,
+        });
       }
     }
   }
@@ -768,6 +941,7 @@ export function remapItemsToNewLayout(params: {
     );
     const dest = empty[0];
     nextBoard[dest.row][dest.col].itemId = item.itemId;
+    nextBoard[dest.row][dest.col].spiritInfused = item.spiritInfused;
   }
 
   return {
@@ -841,8 +1015,16 @@ export function applyAutoMerge(board: BoardCell[][], maxLevel = 3): AutoMergeRes
       if (!nextId) continue;
 
       const nextBoard = cloneBoard(board);
+      const infused = Boolean(
+        first.spiritInfused ||
+          second.spiritInfused ||
+          first.terrain === 'SPIRIT_VEIN' ||
+          second.terrain === 'SPIRIT_VEIN'
+      );
       nextBoard[first.row][first.col].itemId = null;
+      nextBoard[first.row][first.col].spiritInfused = false;
       nextBoard[second.row][second.col].itemId = nextId;
+      nextBoard[second.row][second.col].spiritInfused = infused;
       const upgradedDef = ITEMS_BY_ID[nextId];
 
       return {
