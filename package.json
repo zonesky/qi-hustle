@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "qa:playtest": "tsx tools/playtest_qa.ts"
+    "qa:playtest": "tsx tools/playtest_qa.ts",
+    "qa:gallery": ".venv/bin/python tools/art_review_server.py"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

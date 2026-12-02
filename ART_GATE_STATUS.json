@@ -1,9 +1,9 @@
 {
   "project": "qi-hustle",
   "version": "1.8.1",
-  "currentGate": "GATE_1_SANDBOX",
-  "batchUnlocked": false,
+  "currentGate": "GATE_3_GOLDEN_LOCK",
+  "batchUnlocked": true,
   "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
-  "approvedByHuman": false,
-  "notes": "嚴禁在 batchUnlocked 為 true 前批量生成正式美術資產，請先於 /art-sandbox 提交 Gate 1 最小樣板。"
+  "approvedByHuman": true,
+  "notes": "Gate 1-3 已由人工簽核通過，鎖定 raw_assets/golden_style_ref.png 與 src/data/art_tokens.json，開放批次資產產出與單資產漸進熱替換。"
 }
