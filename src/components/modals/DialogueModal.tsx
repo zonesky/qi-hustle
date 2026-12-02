@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { CHARACTERS_BY_ID, getAssetEntry, shouldRenderRealAsset } from '../../data';
 import { audioManager } from '../../audio/audioManager';
+import { AssetIcon } from '../common/AssetIcon';
 
 const BUBBLE_ICONS: Record<string, string> = {
   none: '',
@@ -86,8 +87,19 @@ export function DialogueModal() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-            <span className="rounded-full border-2 border-[#4A3525] bg-[#F5E6D3] px-2.5 py-1 text-sm lg:px-3 lg:text-base">
-              {exprAsset.fallbackEmoji} {bubbleEmoji}
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#F5E6D3] px-2.5 py-1 text-sm lg:px-3 lg:text-base">
+              <AssetIcon
+                assetKey={exprAsset.key}
+                className="h-4 w-4 object-contain"
+                fallback={exprAsset.fallbackEmoji}
+              />
+              {line.bubble !== 'none' && (
+                <AssetIcon
+                  assetKey={`bubble_${line.bubble}`}
+                  className="h-4 w-4 object-contain"
+                  fallback={bubbleEmoji}
+                />
+              )}
             </span>
             <button
               type="button"

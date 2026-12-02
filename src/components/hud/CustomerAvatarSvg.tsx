@@ -1,9 +1,37 @@
+import { useState } from 'react';
+import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
+
 interface CustomerAvatarSvgProps {
   customerName: string;
   size?: number;
 }
 
+function getCustomerAssetKey(customerName: string): string {
+  if (customerName.includes('小師妹') || customerName.includes('米米')) return 'cust_mimi';
+  if (customerName.includes('劍')) return 'cust_sword_immortal';
+  if (customerName.includes('龜') || customerName.includes('包租婆')) return 'cust_landlady';
+  if (customerName.includes('旦旦')) return 'cust_dandan';
+  if (customerName.includes('丹尼')) return 'cust_danny';
+  if (customerName.includes('外送')) return 'cust_delivery';
+  return 'cust_outer_disciple';
+}
+
 export function CustomerAvatarSvg({ customerName, size = 38 }: CustomerAvatarSvgProps) {
+  const [imgError, setImgError] = useState(false);
+  const asset = getAssetEntry(getCustomerAssetKey(customerName));
+  if (shouldRenderRealAsset(asset) && !imgError) {
+    return (
+      <img
+        src={asset.path}
+        alt={customerName}
+        width={size}
+        height={size}
+        onError={() => setImgError(true)}
+        className="h-full w-full object-contain"
+      />
+    );
+  }
+
   if (customerName.includes('小師妹') || customerName.includes('米米')) {
     return (
       <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-label={customerName}>

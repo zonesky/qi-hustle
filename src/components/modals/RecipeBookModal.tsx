@@ -3,15 +3,33 @@ import { DAY_GUIDES, ITEMS, getAssetEntry, shouldRenderRealAsset } from '../../d
 import { useGameStore } from '../../store/useGameStore';
 import type { ItemLine } from '../../types/board';
 import { BoardItemSvg } from '../board/BoardItemSvg';
+import { AssetIcon } from '../common/AssetIcon';
 
 type BookTab = 'tea' | 'alchemy' | 'dark_cuisine' | 'guides';
 
-const TABS: Array<{ id: BookTab; label: string; icon: string }> = [
-  { id: 'tea', label: '靈茶產線', icon: '🫖' },
-  { id: 'alchemy', label: '煉丹產線', icon: '🔥' },
-  { id: 'dark_cuisine', label: '黑暗料理', icon: '💀' },
-  { id: 'guides', label: '地形與機制', icon: '🗺️' },
+const TABS: Array<{ id: BookTab; label: string; iconKey: string }> = [
+  { id: 'tea', label: '靈茶產線', iconKey: 'spawner_tea' },
+  { id: 'alchemy', label: '煉丹產線', iconKey: 'spawner_alchemy' },
+  { id: 'dark_cuisine', label: '黑暗料理', iconKey: 'guide_dark_skull' },
+  { id: 'guides', label: '地形與機制', iconKey: 'ui_guide_map' },
 ];
+
+const GUIDE_ASSET_KEYS: Record<string, string> = {
+  obstacle_web: 'obstacle_web',
+  system_corridor: 'guide_corridor',
+  terrain_spirit_vein: 'terrain_spirit_vein',
+  obstacle_rubble: 'obstacle_rubble',
+  system_rush_order: 'ui_rush_bolt',
+  system_joker: 'diorama_lantern',
+  terrain_scorched: 'terrain_scorched',
+  obstacle_ice: 'obstacle_ice',
+  system_fever: 'ui_fever_flame',
+  terrain_toxic_mist: 'terrain_toxic_mist',
+  system_dark_cuisine: 'guide_dark_skull',
+  layout_bagua: 'guide_bagua',
+  layout_twin_islands: 'guide_twin_bridge',
+  layout_final_tribulation: 'ui_rush_bolt',
+};
 
 function getUnlockHint(line: ItemLine, level: number): string {
   if (line === 'dark_cuisine') {
@@ -55,7 +73,9 @@ export function RecipeBookModal() {
         {/* Header */}
         <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="text-lg lg:text-xl">📖</span>
+            <span className="text-lg lg:text-xl">
+              <AssetIcon assetKey="ui_recipe_book" className="h-5 w-5 object-contain" />
+            </span>
             <h2 className="text-base font-black lg:text-lg">巷口配方圖鑑</h2>
             <span className="rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#8C5E35] lg:text-xs">
               已解鎖 {discoveredCount} / {totalCount}
@@ -85,7 +105,9 @@ export function RecipeBookModal() {
                     : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4]'
                 }`}
               >
-                <span>{tab.icon}</span>
+                <span>
+                  <AssetIcon assetKey={tab.iconKey} className="h-4 w-4 object-contain" />
+                </span>
                 <span>{tab.label}</span>
               </button>
             );
@@ -109,7 +131,15 @@ export function RecipeBookModal() {
                       unlocked ? 'bg-[#F5E6D3]' : 'bg-[#E5D6C3]'
                     }`}
                   >
-                    {unlocked ? guide.icon : '🔒'}
+                    {unlocked ? (
+                      <AssetIcon
+                        assetKey={GUIDE_ASSET_KEYS[guide.id] ?? guide.id}
+                        fallback={guide.icon}
+                        className="h-8 w-8 object-contain"
+                      />
+                    ) : (
+                      <AssetIcon assetKey="ui_lock" className="h-6 w-6 object-contain" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -148,7 +178,7 @@ export function RecipeBookModal() {
                     }}
                   >
                     {!discovered ? (
-                      '❓'
+                      <AssetIcon assetKey="ui_mystery_q" className="h-6 w-6 object-contain" />
                     ) : showReal ? (
                       <img
                         src={asset.path}

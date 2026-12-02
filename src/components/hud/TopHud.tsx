@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { STAGES_BY_DAY } from '../../data';
 import { audioManager } from '../../audio/audioManager';
+import { AssetIcon } from '../common/AssetIcon';
 
 function formatCompactScore(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
@@ -83,7 +84,7 @@ export function TopHud() {
             aria-hidden="true"
             className="qh-washi-tape-mint pointer-events-none absolute -top-2 left-1/2 hidden h-2 w-7 -translate-x-1/2 -rotate-3 rounded-sm lg:block"
           />
-          <span>📖</span>
+          <AssetIcon assetKey="ui_recipe_book" className="h-4 w-4 object-contain" />
           <span>圖鑑</span>
         </button>
       </div>
@@ -132,11 +133,19 @@ export function TopHud() {
                     : 'bg-[#F4B942] text-[#4A3525] disabled:opacity-75'
                 }`}
               >
-                {phase === 'FEVER_ACTIVE'
-                  ? '🔥搖!'
-                  : feverCharge >= 100
-                    ? '🔥開搖'
-                    : `雪${feverCharge}%`}
+                {phase === 'FEVER_ACTIVE' ? (
+                  <span className="inline-flex items-center gap-0.5">
+                    <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 object-contain" />
+                    <span>搖!</span>
+                  </span>
+                ) : feverCharge >= 100 ? (
+                  <span className="inline-flex items-center gap-0.5">
+                    <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 object-contain" />
+                    <span>開搖</span>
+                  </span>
+                ) : (
+                  `雪${feverCharge}%`
+                )}
               </button>
             )}
           </div>
@@ -164,10 +173,16 @@ export function TopHud() {
             title="點擊查看零用錢說明"
             className="qh-sticker-shadow-sm qh-sticker-press inline-flex cursor-pointer items-center gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-bold text-[#4A3525] hover:bg-[#F4B942]"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
-              <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
-            </svg>
+            <AssetIcon
+              assetKey="ui_gold_coin"
+              className="h-3.5 w-3.5 object-contain"
+              fallback={
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+                  <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
+                </svg>
+              }
+            />
             <span>零用錢</span>
             <span className="font-mono font-bold tabular-nums">{shopGold}</span>
           </button>
@@ -206,7 +221,21 @@ export function TopHud() {
                   : 'bg-[#F4B942] text-[#4A3525]'
               }`}
             >
-              <span>{phase === 'FEVER_ACTIVE' ? '🔥搖搖杯中' : feverCharge >= 100 ? '🔥開搖！' : '雪克'}</span>
+              <span>
+                {phase === 'FEVER_ACTIVE' ? (
+                  <span className="inline-flex items-center gap-0.5">
+                    <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 object-contain" />
+                    <span>搖搖杯中</span>
+                  </span>
+                ) : feverCharge >= 100 ? (
+                  <span className="inline-flex items-center gap-0.5">
+                    <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 object-contain" />
+                    <span>開搖！</span>
+                  </span>
+                ) : (
+                  '雪克'
+                )}
+              </span>
               {phase !== 'FEVER_ACTIVE' && (
                 <span className="font-mono font-bold tabular-nums">{feverCharge}%</span>
               )}
@@ -242,8 +271,9 @@ export function TopHud() {
                 倍率 {displayMult}
               </span>
               {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
-                <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
-                  ⚡×{activeBreakdown.rushMult}
+                <span className="inline-flex items-center gap-0.5 rounded-md border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                  <AssetIcon assetKey="ui_rush_bolt" className="h-3.5 w-3.5 object-contain" />
+                  <span>×{activeBreakdown.rushMult}</span>
                 </span>
               )}
               <span>=</span>

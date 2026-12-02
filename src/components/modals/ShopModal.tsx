@@ -10,6 +10,7 @@ import {
 import type { JokerDefinition, ShopBoosterId } from '../../types/board';
 import { audioManager } from '../../audio/audioManager';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
+import { AssetIcon } from '../common/AssetIcon';
 
 type ShopSelection =
   | { kind: 'joker'; jokerId: string }
@@ -102,32 +103,39 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
 
 function ShopkeeperCatSvg() {
   return (
-    <svg width="64" height="72" viewBox="0 0 80 88" fill="none" aria-label="靈貓掌櫃紙板立牌" className="lg:h-[80px] lg:w-[72px]">
-      <path
-        d="M18 22 L14 8 L28 16 C35 13 45 13 52 16 L66 8 L62 22 C67 28 69 36 66 44 C70 52 68 68 62 76 L18 76 C12 68 10 52 14 44 C11 36 13 28 18 22 Z"
-        fill="#FFF8EE"
-        stroke="#FFF8EE"
-        strokeWidth="6"
-        strokeLinejoin="round"
-      />
-      <path d="M20 24 L17 11 L30 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M60 24 L63 11 L50 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M21 21 L19.5 14.5 L26 18 Z" fill="#F7A072" />
-      <path d="M59 21 L60.5 14.5 L54 18 Z" fill="#F7A072" />
-      <ellipse cx="40" cy="31" rx="21" ry="16" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.5" />
-      <path d="M25 20 C31 15 39 15 44 18 C39 23 30 24 25 20 Z" fill="#F7A072" stroke="#4A3525" strokeWidth="1.8" />
-      <circle cx="40" cy="21" r="4" fill="#F4B942" stroke="#4A3525" strokeWidth="1.8" />
-      <circle cx="32" cy="32" r="2.3" fill="#4A3525" />
-      <circle cx="48" cy="32" r="2.3" fill="#4A3525" />
-      <ellipse cx="26" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
-      <ellipse cx="54" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
-      <path d="M36 36 Q40 39.5 44 36" stroke="#4A3525" strokeWidth="2" strokeLinecap="round" />
-      <path d="M22 46 C22 43 58 43 58 46 L62 74 L18 74 Z" fill="#E85D4A" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
-      <rect x="27" y="51" width="26" height="23" rx="3" fill="#FFF3C4" stroke="#4A3525" strokeWidth="2" />
-      <circle cx="24" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
-      <circle cx="56" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
-      <rect x="14" y="74" width="52" height="7" rx="3.5" fill="#C89B6E" stroke="#4A3525" strokeWidth="2.2" />
-    </svg>
+    <AssetIcon
+      assetKey="npc_shopkeeper_cat"
+      alt="靈貓掌櫃"
+      className="h-[72px] w-[64px] object-contain lg:h-[80px] lg:w-[72px]"
+      fallback={
+        <svg width="64" height="72" viewBox="0 0 80 88" fill="none" aria-label="靈貓掌櫃紙板立牌" className="lg:h-[80px] lg:w-[72px]">
+          <path
+            d="M18 22 L14 8 L28 16 C35 13 45 13 52 16 L66 8 L62 22 C67 28 69 36 66 44 C70 52 68 68 62 76 L18 76 C12 68 10 52 14 44 C11 36 13 28 18 22 Z"
+            fill="#FFF8EE"
+            stroke="#FFF8EE"
+            strokeWidth="6"
+            strokeLinejoin="round"
+          />
+          <path d="M20 24 L17 11 L30 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M60 24 L63 11 L50 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M21 21 L19.5 14.5 L26 18 Z" fill="#F7A072" />
+          <path d="M59 21 L60.5 14.5 L54 18 Z" fill="#F7A072" />
+          <ellipse cx="40" cy="31" rx="21" ry="16" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.5" />
+          <path d="M25 20 C31 15 39 15 44 18 C39 23 30 24 25 20 Z" fill="#F7A072" stroke="#4A3525" strokeWidth="1.8" />
+          <circle cx="40" cy="21" r="4" fill="#F4B942" stroke="#4A3525" strokeWidth="1.8" />
+          <circle cx="32" cy="32" r="2.3" fill="#4A3525" />
+          <circle cx="48" cy="32" r="2.3" fill="#4A3525" />
+          <ellipse cx="26" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
+          <ellipse cx="54" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
+          <path d="M36 36 Q40 39.5 44 36" stroke="#4A3525" strokeWidth="2" strokeLinecap="round" />
+          <path d="M22 46 C22 43 58 43 58 46 L62 74 L18 74 Z" fill="#E85D4A" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+          <rect x="27" y="51" width="26" height="23" rx="3" fill="#FFF3C4" stroke="#4A3525" strokeWidth="2" />
+          <circle cx="24" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
+          <circle cx="56" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
+          <rect x="14" y="74" width="52" height="7" rx="3.5" fill="#C89B6E" stroke="#4A3525" strokeWidth="2.2" />
+        </svg>
+      }
+    />
   );
 }
 
@@ -340,10 +348,16 @@ export function ShopModal() {
             <div className="grid grid-cols-2 gap-1.5 lg:flex lg:items-center lg:gap-2">
               {/* Desktop Gold Pill */}
               <div className="qh-sticker-shadow-sm hidden items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1.5 text-xs font-black text-[#4A3525] lg:inline-flex">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
-                  <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
-                </svg>
+                <AssetIcon
+                  assetKey="ui_gold_coin"
+                  className="h-4 w-4 object-contain"
+                  fallback={
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+                      <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
+                    </svg>
+                  }
+                />
                 <span>零用錢</span>
                 <span className="font-mono text-base font-bold tabular-nums">{shopGold}</span>
               </div>
@@ -358,12 +372,18 @@ export function ShopModal() {
                 }}
                 className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#A8D8EA] px-2.5 py-1.5 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:rounded-full lg:px-3.5"
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M20 4v4.5h-4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M4 20v-4.5h4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <AssetIcon
+                  assetKey="ui_shop_reroll"
+                  className="h-4 w-4 object-contain"
+                  fallback={
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M20 4v4.5h-4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M4 20v-4.5h4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  }
+                />
                 <span>刷新貨架 {rerollCost}金</span>
               </button>
 
@@ -534,7 +554,9 @@ export function ShopModal() {
                       }}
                       className="flex cursor-pointer items-center justify-center gap-1 rounded-md border-2 border-dashed border-[#4A3525]/55 bg-[#E8D5BE] px-2 py-1.5 text-[11px] font-bold text-[#4A3525] hover:bg-[#FFF3C4]"
                     >
-                      <span>🔒</span>
+                      <span>
+                        <AssetIcon assetKey="ui_lock" className="h-3.5 w-3.5 object-contain" />
+                      </span>
                       <span>空位 #5（未解鎖）</span>
                     </button>
                   )}
@@ -632,7 +654,9 @@ export function ShopModal() {
               <div className="flex flex-col gap-1.5 lg:gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:rotate-[0.3deg]">
-                    <span className="text-xs">📜</span>
+                    <span className="text-xs">
+                      <AssetIcon assetKey="ui_recipe_scroll" className="h-4 w-4 object-contain" />
+                    </span>
                     <h2 className="text-xs font-black lg:text-sm">秘傳食譜與茶料補給</h2>
                   </div>
                   <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
@@ -656,8 +680,9 @@ export function ShopModal() {
                       }`}
                     >
                       <div className="min-w-0">
-                        <span className="block truncate text-xs font-black text-[#4A3525]">
-                          🧋 靈茶食譜 Lv.{teaLv}
+                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
+                          <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
+                          <span className="truncate">靈茶食譜 Lv.{teaLv}</span>
                         </span>
                         <span className="block text-[10px] font-bold text-[#4A3525]/85">
                           基礎+40% / 倍率+0.5
@@ -682,8 +707,9 @@ export function ShopModal() {
                       }`}
                     >
                       <div className="min-w-0">
-                        <span className="block truncate text-xs font-black text-[#4A3525]">
-                          💊 煉丹食譜 Lv.{alchemyLv}
+                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
+                          <AssetIcon assetKey="ui_recipe_alchemy_icon" className="h-4 w-4 shrink-0 object-contain" />
+                          <span className="truncate">煉丹食譜 Lv.{alchemyLv}</span>
                         </span>
                         <span className="block text-[10px] font-bold text-[#4A3525]/85">
                           基礎+40% / 倍率+0.5
@@ -708,8 +734,9 @@ export function ShopModal() {
                       }`}
                     >
                       <div className="min-w-0">
-                        <span className="block truncate text-xs font-black text-[#4A3525]">
-                          🧹 除網掃帚
+                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
+                          <AssetIcon assetKey="booster_web_broom" className="h-4 w-4 shrink-0 object-contain" />
+                          <span className="truncate">除網掃帚</span>
                         </span>
                         <span className="block text-[10px] font-bold text-[#8C5E35]">
                           {broomOwned ? '已備妥 ✓' : '明日開局清蛛網'}
@@ -737,8 +764,9 @@ export function ShopModal() {
                         }`}
                       >
                         <div className="min-w-0">
-                          <span className="block truncate text-xs font-black text-[#4A3525]">
-                            ➕ 擴充卡槽券
+                          <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
+                            <AssetIcon assetKey="shop_slot_unlock" className="h-4 w-4 shrink-0 object-contain" />
+                            <span className="truncate">擴充卡槽券</span>
                           </span>
                           <span className="block text-[10px] font-bold text-[#8C5E35]">
                             解鎖第 5 法寶槽
@@ -762,8 +790,9 @@ export function ShopModal() {
                         }`}
                       >
                         <div className="min-w-0">
-                          <span className="block truncate text-xs font-black text-[#4A3525]">
-                            🍃 特級茶葉包
+                          <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
+                            <AssetIcon assetKey="booster_tea_pack" className="h-4 w-4 shrink-0 object-contain" />
+                            <span className="truncate">特級茶葉包</span>
                           </span>
                           <span className="block text-[10px] font-bold text-[#8C5E35]">
                             {teaPackOwned ? '已備妥 ✓' : '明日開局送2茶'}
@@ -811,7 +840,12 @@ export function ShopModal() {
                       : 'bg-[#B83A2A] text-[#FFF8EE] hover:bg-[#E85D4A]'
                   }`}
                 >
-                  <span>{inspectorInfo.isSell ? '💰' : '🛒'}</span>
+                  <span>
+                    <AssetIcon
+                      assetKey={inspectorInfo.isSell ? 'ui_shop_sell_bag' : 'ui_shop_cart'}
+                      className="h-4 w-4 object-contain"
+                    />
+                  </span>
                   <span>{inspectorInfo.ctaLabel}</span>
                 </button>
               </footer>

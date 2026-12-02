@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { JOKERS_BY_ID, LAYOUTS_BY_ID, STAGES_BY_DAY } from '../../data';
 import { audioManager } from '../../audio/audioManager';
+import { AssetIcon } from '../common/AssetIcon';
 
 export function JokerBar() {
   const jokers = useGameStore((s) => s.jokers);
@@ -92,7 +93,14 @@ export function JokerBar() {
                       : 'border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[#8C5E35]'
                   }`}
                 >
-                  {isLockedSlot ? '🔒 第5槽' : '空位'}
+                  {isLockedSlot ? (
+                    <span className="inline-flex items-center gap-0.5">
+                      <AssetIcon assetKey="ui_lock" className="h-3.5 w-3.5 object-contain" />
+                      <span>第5槽</span>
+                    </span>
+                  ) : (
+                    '空位'
+                  )}
                 </div>
               );
             }
@@ -154,7 +162,9 @@ export function JokerBar() {
             : 'border-[#E85D4A] bg-[#F7EFE2] text-[#B83A2A]'
         }`}
       >
-        <span className="text-sm leading-none lg:text-base">♻️</span>
+        <span className="text-sm leading-none lg:text-base">
+          <AssetIcon assetKey="ui_recycle_bin" className="h-4 w-4 object-contain lg:h-5 lg:w-5" />
+        </span>
         <span className="text-[10px] font-black leading-tight lg:text-xs">回收</span>
         <span className="font-mono text-[9px] font-bold leading-none tabular-nums opacity-85 lg:text-[10px]">
           +1金

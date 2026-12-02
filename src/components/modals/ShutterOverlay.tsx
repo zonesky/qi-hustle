@@ -2,16 +2,23 @@ import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../audio/audioManager';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
+import { AssetIcon } from '../common/AssetIcon';
 
 function PaperLanternSvg() {
   return (
-    <svg width="36" height="48" viewBox="0 0 26 34" fill="none" aria-hidden="true">
-      <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
-      <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
-      <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-      <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-      <line x1="13" y1="29" x2="13" y2="34" stroke="#F4B942" strokeWidth="2" />
-    </svg>
+    <AssetIcon
+      assetKey="diorama_lantern"
+      className="h-12 w-9 object-contain"
+      fallback={
+        <svg width="36" height="48" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          <line x1="13" y1="29" x2="13" y2="34" stroke="#F4B942" strokeWidth="2" />
+        </svg>
+      }
+    />
   );
 }
 
@@ -110,35 +117,41 @@ export function ShutterOverlay() {
             />
 
             {/* 刀模珍珠靈茶徽章 SVG */}
-            <svg width="72" height="66" viewBox="0 0 78 72" fill="none" aria-hidden="true">
-              <path
-                d="M18 22H54L50 62H22L18 22Z"
-                fill="#FFF8EE"
-                stroke="#FFF8EE"
-                strokeWidth="8"
-                strokeLinejoin="round"
-              />
-              <circle cx="54" cy="24" r="14" fill="#FFF8EE" stroke="#FFF8EE" strokeWidth="6" />
-              <path
-                d="M20 22H52L48 60H24L20 22Z"
-                fill="#F7A072"
-                stroke="#4A3525"
-                strokeWidth="2.5"
-                strokeLinejoin="round"
-              />
-              <path d="M16 22H56" stroke="#4A3525" strokeWidth="3" strokeLinecap="round" />
-              <path d="M36 22L42 8" stroke="#E85D4A" strokeWidth="3.5" strokeLinecap="round" />
-              <circle cx="30" cy="51" r="3" fill="#4A3525" />
-              <circle cx="38" cy="53" r="3" fill="#4A3525" />
-              <circle cx="42" cy="46" r="3" fill="#4A3525" />
-              <circle cx="54" cy="24" r="11" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
-              <path
-                d="M49 27C49 21 55 18 59 19C59 24 55 28 49 27Z"
-                fill="#8CD790"
-                stroke="#4A3525"
-                strokeWidth="1.8"
-              />
-            </svg>
+            <AssetIcon
+              assetKey="diorama_title_cup"
+              className="h-[66px] w-[72px] object-contain"
+              fallback={
+                <svg width="72" height="66" viewBox="0 0 78 72" fill="none" aria-hidden="true">
+                  <path
+                    d="M18 22H54L50 62H22L18 22Z"
+                    fill="#FFF8EE"
+                    stroke="#FFF8EE"
+                    strokeWidth="8"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="54" cy="24" r="14" fill="#FFF8EE" stroke="#FFF8EE" strokeWidth="6" />
+                  <path
+                    d="M20 22H52L48 60H24L20 22Z"
+                    fill="#F7A072"
+                    stroke="#4A3525"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M16 22H56" stroke="#4A3525" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M36 22L42 8" stroke="#E85D4A" strokeWidth="3.5" strokeLinecap="round" />
+                  <circle cx="30" cy="51" r="3" fill="#4A3525" />
+                  <circle cx="38" cy="53" r="3" fill="#4A3525" />
+                  <circle cx="42" cy="46" r="3" fill="#4A3525" />
+                  <circle cx="54" cy="24" r="11" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+                  <path
+                    d="M49 27C49 21 55 18 59 19C59 24 55 28 49 27Z"
+                    fill="#8CD790"
+                    stroke="#4A3525"
+                    strokeWidth="1.8"
+                  />
+                </svg>
+              }
+            />
 
             <p className="text-xs font-bold tracking-widest text-[#8C5E35] lg:text-sm">
               QI HUSTLE · 巷口靈茶舖
