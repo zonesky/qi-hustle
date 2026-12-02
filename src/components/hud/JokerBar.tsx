@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { JOKERS_BY_ID } from '../../data';
+import { JOKERS_BY_ID, LAYOUTS_BY_ID, STAGES_BY_DAY } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 
 export function JokerBar() {
@@ -9,6 +9,7 @@ export function JokerBar() {
   const day = useGameStore((s) => s.day);
   const activeIndex = useGameStore((s) => s.activeJokerHighlightIndex);
   const phase = useGameStore((s) => s.phase);
+  const softlockWarning = useGameStore((s) => s.softlockWarning);
   const reorderJokers = useGameStore((s) => s.reorderJokers);
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
 
@@ -17,8 +18,10 @@ export function JokerBar() {
   const barRef = useRef<HTMLDivElement | null>(null);
   const startXRef = useRef(0);
 
-  const visible = unlockedUiFeatures.includes('joker_bar_5slot') || day >= 2 || jokers.length > 0;
-  if (!visible) return null;
+  const jokersUnlocked =
+    unlockedUiFeatures.includes('joker_bar_5slot') || day >= 2 || jokers.length > 0;
+  const stage = STAGES_BY_DAY[day];
+  const layout = stage ? LAYOUTS_BY_ID[stage.layoutId] : undefined;
 
   const handlePointerDown = (idx: number, e: React.PointerEvent) => {
     if (phase === 'RESOLVING_MERGE') {
@@ -60,64 +63,100 @@ export function JokerBar() {
   };
 
   return (
-    <section className="relative px-2 py-1 lg:col-start-2 lg:row-start-1 lg:px-0 lg:py-0">
-      <div
-        ref={barRef}
-        onClick={() => {
-          if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
-        }}
-        className="qh-board-surface qh-sticker-shadow-sm grid grid-cols-5 gap-1.5 rounded-2xl border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:gap-2.5 lg:p-2"
-      >
-        {Array.from({ length: 5 }).map((_, idx) => {
-          const jId = jokers[idx];
-          const def = jId ? JOKERS_BY_ID[jId] : null;
-          const isHighlighted = activeIndex === idx;
-          const isDraggingThis = dragIdx === idx;
+    <section className="relative flex items-stretch gap-1.5 lg:gap-2">
+      {/* 左側：5 槽鎮店法寶木托盤（Day 1 未解鎖時顯示桌台牌匾） */}
+      {jokersUnlocked ? (
+        <div
+          ref={barRef}
+          onClick={() => {
+            if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
+          }}
+          className="qh-board-surface qh-sticker-shadow-sm grid flex-1 grid-cols-5 gap-1 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] p-1 lg:gap-2 lg:p-1.5"
+        >
+          {Array.from({ length: 5 }).map((_, idx) => {
+            const jId = jokers[idx];
+            const def = jId ? JOKERS_BY_ID[jId] : null;
+            const isHighlighted = activeIndex === idx;
+            const isDraggingThis = dragIdx === idx;
 
-          if (!def) {
+            if (!def) {
+              return (
+                <div
+                  key={`empty-${idx}`}
+                  className="flex h-10 items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[10px] font-bold text-[#8C5E35] lg:h-[58px] lg:text-xs"
+                >
+                  空位
+                </div>
+              );
+            }
+
             return (
               <div
-                key={`empty-${idx}`}
-                className="flex h-11 items-center justify-center rounded-xl border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2]/55 text-[10px] font-bold text-[#8C5E35] lg:h-[68px] lg:text-xs"
+                key={`${jId}-${idx}`}
+                onPointerDown={(e) => handlePointerDown(idx, e)}
+                onPointerUp={(e) => handlePointerUp(idx, e)}
+                className={`qh-sticker-shadow-sm relative flex h-10 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[58px] lg:px-1.5 ${
+                  isHighlighted
+                    ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
+                    : isDraggingThis
+                      ? 'scale-105 bg-[#FFF8EE] opacity-80'
+                      : 'bg-[#FFF3C4]'
+                }`}
               >
-                空位
+                <span
+                  aria-hidden="true"
+                  className="qh-washi-tape pointer-events-none absolute -top-1.5 left-1/2 h-2 w-6 -translate-x-1/2 rounded-sm -rotate-2"
+                />
+                <span className="font-mono text-[10px] font-bold tabular-nums text-[#B83A2A] lg:text-xs">
+                  {def.effectType === 'add_chips'
+                    ? `+${def.value}`
+                    : def.effectType === 'add_mult'
+                      ? `+${def.value}倍`
+                      : `×${def.value}`}
+                </span>
+                <span className="w-full truncate text-[10px] font-black text-[#4A3525] lg:text-xs">
+                  {def.name}
+                </span>
               </div>
             );
-          }
+          })}
+        </div>
+      ) : (
+        <div className="qh-sticker-shadow-sm flex flex-1 items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] px-2.5 py-1.5 lg:px-3">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-md border border-[#4A3525] bg-[#C89B6E] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+              🫖 {layout?.name ?? '巷口茶桌'}
+            </span>
+            <span className="text-[11px] font-bold text-[#8C5E35] lg:text-xs">
+              法寶木架將於 Day 2 解鎖
+            </span>
+          </div>
+          <span className="hidden rounded-full border border-dashed border-[#4A3525]/50 bg-[#F7EFE2] px-2 py-0.5 text-[11px] font-bold text-[#8C5E35] lg:inline">
+            5 槽位待啟用
+          </span>
+        </div>
+      )}
 
-          return (
-            <div
-              key={`${jId}-${idx}`}
-              onPointerDown={(e) => handlePointerDown(idx, e)}
-              onPointerUp={(e) => handlePointerUp(idx, e)}
-              className={`qh-sticker-shadow-sm relative flex h-11 cursor-grab flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[68px] lg:px-2 ${
-                isHighlighted
-                  ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
-                  : isDraggingThis
-                    ? 'scale-105 bg-[#FFF8EE] opacity-80'
-                    : 'bg-[#FFF8EE]'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className="qh-washi-tape pointer-events-none absolute -top-1.5 left-1/2 h-2 w-7 -translate-x-1/2 rounded-sm -rotate-2"
-              />
-              <span className="w-full truncate text-[10px] font-black text-[#4A3525] lg:text-sm">
-                {def.name}
-              </span>
-              <span className="font-mono text-[10px] font-bold tabular-nums text-[#E85D4A] lg:text-xs">
-                {def.effectType === 'add_chips'
-                  ? `+${def.value}`
-                  : def.effectType === 'add_mult'
-                    ? `+${def.value}倍`
-                    : `×${def.value}`}
-              </span>
-            </div>
-          );
-        })}
+      {/* 右側：整合式虛線紅框「♻️ 回收」拖放槽 */}
+      <div
+        id="qh-recycle-zone"
+        title="拖曳道具至此回收（+1金 · 0步）"
+        className={`flex w-14 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-dashed px-1 text-center transition lg:w-[76px] ${
+          softlockWarning
+            ? 'animate-hint-pulse border-[#4A3525] bg-[#E85D4A] text-[#FFF8EE]'
+            : 'border-[#E85D4A] bg-[#F7EFE2] text-[#B83A2A]'
+        }`}
+      >
+        <span className="text-sm leading-none lg:text-base">♻️</span>
+        <span className="text-[10px] font-black leading-tight lg:text-xs">回收</span>
+        <span className="font-mono text-[9px] font-bold leading-none tabular-nums opacity-85 lg:text-[10px]">
+          +1金
+        </span>
       </div>
+
+      {/* 點擊法寶顯示的浮動說明條（絕對定位不撐開盤面） */}
       {selectedTip && (
-        <p className="qh-sticker-shadow-sm absolute top-full right-2 left-2 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-bold text-[#4A3525] lg:right-0 lg:left-0 lg:px-3 lg:py-1.5 lg:text-xs">
+        <p className="qh-sticker-shadow-sm absolute top-full right-0 left-0 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1.5 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:text-xs">
           💡 {selectedTip}（左右拖曳可調整觸發順序）
         </p>
       )}

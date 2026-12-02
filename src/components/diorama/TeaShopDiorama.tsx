@@ -258,7 +258,7 @@ export function TeaShopDiorama({
     return (
       <div
         data-testid="tea-shop-diorama"
-        className={`relative flex h-full w-full items-center justify-between overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F7EFE2] px-4 text-[#4A3525] ${className}`}
+        className={`relative flex h-full w-full items-center justify-between overflow-hidden bg-[#F7EFE2] px-4 text-[#4A3525] ${className}`}
       >
         {useRealBg && (
           <img
@@ -291,7 +291,41 @@ export function TeaShopDiorama({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
         />
       )}
+
+      {/* 頂部小紙燈籠與「現萃靈茶舖」小牌匾（桌機顯示） */}
+      <div className="pointer-events-none absolute top-1 right-3 left-3 z-20 hidden items-start justify-between lg:flex">
+        <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+        </svg>
+        <span className="qh-sticker-shadow-sm -rotate-1 rounded border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-[11px] font-black text-[#4A3525]">
+          現萃靈茶舖
+        </span>
+        <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+        </svg>
+      </div>
+
+      {/* PixiJS v8 角色紙娃娃畫布 */}
       <div ref={hostRef} className="relative z-10 h-full w-full" />
+
+      {/* 底部木櫃台沿 ＋ 波波／阿宏立體紙牌名牌 */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex items-center justify-between px-4 lg:bottom-4 lg:px-6">
+        <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+          波波 Bobo
+        </span>
+        <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+          阿宏 Ahong
+        </span>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-3 items-center justify-center border-t-2 border-[#4A3525] bg-[#C89B6E] lg:h-3.5">
+        <span className="h-1 w-20 rounded-full bg-[#8C5E35]/45" />
+      </div>
     </div>
   );
 }

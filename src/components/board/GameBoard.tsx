@@ -19,18 +19,12 @@ import {
   type InspectableTerrain,
 } from '../../data';
 import type { BoardCell, GridCoord } from '../../types/board';
+import { BoardItemSvg, VoidDecorSvg } from './BoardItemSvg';
 
 const OBSTACLE_BADGE: Record<string, string> = {
   WEB: '🕸️',
   ICE: '❄️',
   RUBBLE: '🪨',
-};
-
-const VOID_DECOR_EMOJI: Record<string, string> = {
-  void_crack_tl: '🪴',
-  void_crack_tr: '🏮',
-  void_stool_bl: '🪑',
-  void_abacus_br: '🧮',
 };
 
 interface DragGhost {
@@ -64,7 +58,6 @@ export function GameBoard() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const recycleRef = useRef<HTMLDivElement | null>(null);
   const [cellSize, setCellSize] = useState(48);
   const [gridGap, setGridGap] = useState(4);
   const [dragGhost, setDragGhost] = useState<DragGhost | null>(null);
@@ -95,8 +88,8 @@ export function GameBoard() {
       const rect = el.getBoundingClientRect();
       const isDesktop = window.innerWidth >= 1024;
       const gap = isDesktop ? 6 : 4;
-      const maxCap = isDesktop ? 92 : 64;
-      const wellPad = isDesktop ? 32 : 24;
+      const maxCap = isDesktop ? 88 : 60;
+      const wellPad = isDesktop ? 56 : 44;
       const w = Math.max(180, rect.width - wellPad - Math.max(0, cols - 1) * gap);
       const h = Math.max(180, rect.height - wellPad - Math.max(0, rows - 1) * gap);
       const computed = Math.min(
@@ -238,9 +231,10 @@ export function GameBoard() {
     setDragGhost(null);
     setHoverCell(null);
 
-    // Check drop on Recycle Bin first
-    if (recycleRef.current) {
-      const rRect = recycleRef.current.getBoundingClientRect();
+    // Check drop on integrated Recycle Drop-Zone (#qh-recycle-zone) first
+    const recycleEl = document.getElementById('qh-recycle-zone');
+    if (recycleEl) {
+      const rRect = recycleEl.getBoundingClientRect();
       if (
         e.clientX >= rRect.left &&
         e.clientX <= rRect.right &&
@@ -363,12 +357,16 @@ export function GameBoard() {
     return keys;
   }, [board, dragGhost]);
 
+  const { softlockWarning: _unusedSoftlock, ..._ } = { softlockWarning };
+  void _unusedSoftlock;
+  void _;
+
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-between px-2.5 pb-2 lg:col-start-2 lg:row-start-2 lg:row-span-2 lg:min-h-0 lg:px-0 lg:pb-0">
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1">
       {/* 狀態提示 / 單擊檢視資訊條 */}
-      <div className="flex h-8 w-full items-center justify-between gap-2 lg:h-10">
+      <div className="flex h-7 w-full shrink-0 items-center justify-between gap-2 lg:h-9">
         {inspectedDef && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-xs lg:px-3 lg:py-1 lg:text-sm">
             <div className="flex items-center gap-1.5 truncate">
               <span>{inspectedDef.emoji}</span>
               <span className="font-black text-[#4A3525]">
@@ -401,7 +399,7 @@ export function GameBoard() {
             </button>
           </div>
         ) : inspectedEmptyGuide && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-xs lg:px-3 lg:py-1 lg:text-sm">
             <div className="flex items-center gap-1.5 truncate">
               <span>{inspectedEmptyGuide.icon}</span>
               <span className="font-black text-[#4A3525]">
@@ -420,30 +418,41 @@ export function GameBoard() {
             </button>
           </div>
         ) : lastActionToast ? (
-          <div className="qh-sticker-shadow-sm w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525] lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-0.5 text-center text-[11px] font-black text-[#4A3525] lg:px-3 lg:py-1 lg:text-sm">
             {lastActionToast}
           </div>
         ) : (
-          <div className="w-full text-center text-[11px] font-semibold text-[#8C5E35] lg:text-sm">
-            經由空格通道拖曳合成 · 相鄰可互換 · 在聚靈脈格上合成×1.5
+          <div className="flex w-full items-center justify-between px-1 text-[11px] font-bold text-[#8C5E35] lg:text-xs">
+            <span className="truncate">經由空格通道拖曳合成 · 相鄰可互換 · 聚靈脈×1.5</span>
+            <span className="hidden shrink-0 rounded border border-[#4A3525]/30 bg-[#F7EFE2] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:inline">
+              {layout?.name ?? ''}
+            </span>
           </div>
         )}
       </div>
 
-      {/* 自適應不規則木磚盤面（內嵌木質凹槽） */}
+      {/* 三層鑲嵌木質盤面工作台（四角金釘木框 → 瓦楞紙內圈 → 內陷木托盤） */}
       <div
         ref={containerRef}
-        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center py-1"
+        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center"
       >
-        <div className="qh-board-well rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:p-3">
-          <div
-            ref={gridRef}
-            className="relative grid gap-1 lg:gap-1.5"
-            style={{
-              gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
-              gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
-            }}
-          >
+        <div className="qh-board-well relative rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:p-2.5">
+          {/* 四角金色鉚釘 */}
+          <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+          <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+          <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+          <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+
+          <div className="qh-corrugated-rim rounded-xl border-2 border-[#4A3525] p-1">
+            <div className="rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:p-2">
+              <div
+                ref={gridRef}
+                className="relative grid gap-1 lg:gap-1.5"
+                style={{
+                  gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+                  gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+                }}
+              >
           {board.map((rowArr) =>
             rowArr.map((cell) => {
               if (cell.terrain === 'VOID') {
@@ -454,9 +463,9 @@ export function GameBoard() {
                   <div
                     key={`${cell.row}-${cell.col}`}
                     style={{ width: cellSize, height: cellSize }}
-                    className="flex items-center justify-center text-lg opacity-55"
+                    className="flex items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/35 bg-[#C89B6E]/35 select-none"
                   >
-                    {decor ? (VOID_DECOR_EMOJI[decor.propAssetId] ?? '') : ''}
+                    {decor ? <VoidDecorSvg propAssetId={decor.propAssetId} /> : null}
                   </div>
                 );
               }
@@ -535,8 +544,11 @@ export function GameBoard() {
                         spawner ? undefined : { backgroundColor: asset.fallbackColor }
                       }
                     >
-                      <span className="text-base leading-none lg:text-3xl">{asset.fallbackEmoji}</span>
-                      <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-black text-[#4A3525] lg:text-xs">
+                      <BoardItemSvg
+                        assetKey={asset.key}
+                        className="h-[54%] w-[54%] shrink-0"
+                      />
+                      <span className="max-w-full truncate px-0.5 text-[9px] leading-tight font-black text-[#4A3525] lg:text-[11px]">
                         {spawner
                           ? spawner.shortLabel ?? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
@@ -643,27 +655,10 @@ export function GameBoard() {
               })()}
             </svg>
           )}
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* 底部功能列：左下角回收廚餘桶 */}
-      <div className="flex w-full items-center justify-between pt-1 lg:pt-2">
-        <div
-          ref={recycleRef}
-          className={`qh-sticker-shadow-sm flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition lg:px-4 lg:py-2 lg:text-sm ${
-            softlockWarning
-              ? 'animate-hint-pulse bg-[#E85D4A] text-[#FFF8EE]'
-              : 'bg-[#FFF8EE] text-[#4A3525]'
-          }`}
-        >
-          <span>🗑️</span>
-          <span>回收廚餘桶 (+1金 · 0步)</span>
-        </div>
-
-        <span className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">
-          {layout?.name ?? ''}
-        </span>
       </div>
 
       {/* 60fps 拖曳浮層 */}
@@ -679,7 +674,7 @@ export function GameBoard() {
             }px, 0) scale(1.12)`,
           }}
         >
-          <span className="text-xl leading-none lg:text-3xl">{ghostAsset.fallbackEmoji}</span>
+          <BoardItemSvg assetKey={ghostAsset.key} className="h-[56%] w-[56%]" />
           <span className="text-[10px] font-black text-[#4A3525] lg:text-xs">
             {ghostItem?.shortLabel}
           </span>

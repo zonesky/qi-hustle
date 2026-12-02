@@ -51,144 +51,148 @@ export function TopHud() {
   }, [phase, endFever]);
 
   return (
-    <header className="px-2 pt-2 pb-1 lg:col-start-1 lg:row-start-1 lg:px-0 lg:pt-0 lg:pb-1">
-      <div className="flex items-center justify-between gap-2 lg:gap-2.5">
-        <div className="min-w-0 flex-1">
-          {/* 木質招牌標題列 */}
-          <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] px-2 py-1 qh-sticker-shadow-sm lg:gap-2 lg:px-2.5 lg:py-1.5">
-            <span className="shrink-0 rounded-md border-2 border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:px-2 lg:text-xs">
-              Day {day}/7
-            </span>
-            <p className="truncate text-xs font-black text-[#4A3525] lg:text-sm">
-              {stage?.title ?? '巷口靈茶舖'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                audioManager.playSfx('sfx_ui_click');
-                setShowRecipeBook(true);
-              }}
-              className="qh-sticker-press ml-auto shrink-0 cursor-pointer rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#4A3525] hover:bg-[#FFF3C4] lg:px-2.5 lg:py-1 lg:text-xs"
-            >
-              📖 圖鑑
-            </button>
-          </div>
-
-          {/* 雙軌計分進度條：今日目標業績 */}
-          <div className="mt-1.5 flex items-center gap-1.5 lg:mt-2">
-            <div className="relative h-5 flex-1 overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#F7EFE2] qh-sticker-shadow-sm lg:h-6">
-              <div
-                className="h-full bg-[#E85D4A] transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-              <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:text-xs">
-                今日目標業績 {formatCompactScore(stageScore)} / {formatCompactScore(targetScore)}
-              </span>
-            </div>
-            {activeBreakdown && (
-              <span className="animate-score-pop shrink-0 rounded-lg border-2 border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] qh-sticker-shadow-sm lg:px-2 lg:text-xs">
-                +{activeBreakdown.finalScore}
-              </span>
-            )}
-          </div>
+    <header className="relative flex flex-col gap-1.5">
+      {/* 1. 雕刻木牌匾（附圓釘）＋ 和紙膠帶圖鑑貼紙鈕 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="qh-sticker-shadow-sm flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] px-2 py-1 lg:gap-2 lg:px-2.5 lg:py-1.5">
+          <span
+            aria-hidden="true"
+            className="hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block"
+          />
+          <span className="shrink-0 rounded-md border-2 border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:px-2 lg:text-xs">
+            Day {day}/7
+          </span>
+          <h1 className="truncate text-xs font-black tracking-tight text-[#4A3525] lg:text-lg">
+            {stage?.title ?? '巷口靈茶舖'}
+          </h1>
+          <span
+            aria-hidden="true"
+            className="ml-auto hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block"
+          />
         </div>
 
-        {/* 右側雙指標貼紙卡：零用錢 ＋ 剩餘步數 */}
-        <div className="relative flex shrink-0 items-stretch gap-1.5 lg:gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            audioManager.playSfx('sfx_ui_click');
+            setShowRecipeBook(true);
+          }}
+          className="qh-sticker-shadow-sm qh-sticker-press relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:px-3 lg:py-1.5"
+        >
+          <span
+            aria-hidden="true"
+            className="qh-washi-tape-mint pointer-events-none absolute -top-2 left-1/2 hidden h-2 w-7 -translate-x-1/2 -rotate-3 rounded-sm lg:block"
+          />
+          <span>📖</span>
+          <span>圖鑑</span>
+        </button>
+      </div>
+
+      {/* 2. 整合式單卡：目標進度條 ＋ 零用錢／步數／雪克膠囊 ＋ Balatro 公式凹槽 */}
+      <div className="qh-sticker-shadow-sm relative flex flex-col gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 lg:p-2">
+        {/* 業績數字與三顆同行膠囊（手機同排精簡、桌機進度條與膠囊分列） */}
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="truncate text-[11px] font-black text-[#4A3525] lg:text-xs">
+            今日目標{' '}
+            <span className="font-mono font-bold tabular-nums lg:text-sm">
+              {formatCompactScore(stageScore)} / {formatCompactScore(targetScore)}
+            </span>
+          </span>
+
+          <div className="flex shrink-0 items-center gap-1 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setShowGoldInfo((v) => !v)}
+              className="cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525]"
+            >
+              {shopGold}金
+            </button>
+            <span
+              className={`rounded-md border border-[#4A3525] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                stepsLeft === 0
+                  ? 'bg-[#B83A2A] text-[#FFF8EE]'
+                  : stepsLeft <= 5
+                    ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
+                    : 'bg-[#F7EFE2] text-[#4A3525]'
+              }`}
+            >
+              {stepsLeft === 0 ? '收割' : `步${stepsLeft}`}
+            </span>
+            {showFever && (
+              <button
+                type="button"
+                disabled={feverCharge < 100 || phase !== 'IDLE'}
+                onClick={() => {
+                  audioManager.playSfx('sfx_shaker_shake');
+                  activateFever();
+                }}
+                className={`rounded-md border border-[#4A3525] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                  phase === 'FEVER_ACTIVE'
+                    ? 'bg-[#E85D4A] text-[#FFF8EE]'
+                    : 'bg-[#F4B942] text-[#4A3525] disabled:opacity-75'
+                }`}
+              >
+                {phase === 'FEVER_ACTIVE'
+                  ? '🔥搖!'
+                  : feverCharge >= 100
+                    ? '🔥開搖'
+                    : `雪${feverCharge}%`}
+              </button>
+            )}
+          </div>
+
+          {activeBreakdown && (
+            <span className="animate-score-pop hidden shrink-0 rounded-full border-2 border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#4A3525] lg:inline-flex">
+              +{activeBreakdown.finalScore}
+            </span>
+          )}
+        </div>
+
+        {/* 業績進度條 */}
+        <div className="h-2.5 w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5 lg:h-3">
+          <div
+            className="h-full rounded-full border-r border-[#4A3525] bg-[#E85D4A] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* 桌機同行三顆均勻貼紙膠囊：零用錢 / 步數 / 雪克 */}
+        <div className="hidden items-center justify-between gap-1.5 lg:flex">
           <button
             type="button"
             onClick={() => setShowGoldInfo((v) => !v)}
             title="點擊查看零用錢說明"
-            className="qh-sticker-shadow-sm qh-sticker-press cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-center hover:bg-[#FFF3C4] lg:px-2.5 lg:py-1.5"
+            className="qh-sticker-shadow-sm qh-sticker-press inline-flex cursor-pointer items-center gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-bold text-[#4A3525] hover:bg-[#F4B942]"
           >
-            <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">零用錢 ⓘ</p>
-            <p className="font-mono text-xs font-bold tabular-nums text-[#4A3525] lg:text-base">
-              💰{shopGold}
-            </p>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+              <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
+            </svg>
+            <span>零用錢</span>
+            <span className="font-mono font-bold tabular-nums">{shopGold}</span>
           </button>
-          {showGoldInfo && (
-            <div
-              role="tooltip"
-              onClick={() => setShowGoldInfo(false)}
-              className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-60 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-[11px] font-bold leading-snug text-[#4A3525] lg:w-72 lg:text-xs"
-            >
-              過關發薪（底薪 + 剩餘步數獎金 + 利息）→ 批發市場買 Joker／升食譜
-            </div>
-          )}
+
           <div
-            className={`qh-sticker-shadow-sm rounded-xl border-2 border-[#4A3525] px-2 py-1 text-center lg:px-2.5 lg:py-1.5 ${
+            className={`qh-sticker-shadow-sm inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2 py-0.5 text-xs font-bold ${
               stepsLeft === 0
                 ? 'bg-[#B83A2A] text-[#FFF8EE]'
                 : stepsLeft <= 5
                   ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
-                  : 'bg-[#FFF8EE] text-[#4A3525]'
+                  : 'bg-[#F7EFE2] text-[#4A3525]'
             }`}
           >
-            <p className="text-[10px] font-bold lg:text-xs">
-              {stepsLeft === 0 ? '收割中' : '剩餘步數'}
-            </p>
-            <p className="font-mono text-xs font-bold leading-tight tabular-nums lg:text-base">
-              {stepsLeft}
-            </p>
-            <p
-              className={`font-mono text-[9px] font-bold leading-none tabular-nums lg:text-[11px] ${
-                stepsLeft === 0 ? 'text-[#FFF8EE]' : 'text-[#8C5E35]'
+            <span>{stepsLeft === 0 ? '收割中' : '步數'}</span>
+            <span className="font-mono font-bold tabular-nums">{stepsLeft}</span>
+            <span
+              className={`font-mono font-bold tabular-nums ${
+                stepsLeft === 0 ? 'text-[#FFF3C4]' : 'text-[#B83A2A]'
               }`}
             >
-              過關 +{stepsLeft}金
-            </p>
+              (+{stepsLeft}金)
+            </span>
           </div>
-        </div>
-      </div>
 
-      {/* Balatro 靈石 × 倍率 = +業績 公式拆解條（固定高度常駐，避免交單時盤面縮放跳動） */}
-      <div
-        className={`qh-sticker-shadow-sm mt-1.5 flex h-7 items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-[#4A3525] px-2 text-[11px] font-black whitespace-nowrap lg:h-8 lg:text-xs ${
-          activeBreakdown ? 'bg-[#FFF3C4] text-[#4A3525]' : 'bg-[#F7EFE2] text-[#8C5E35]'
-        }`}
-      >
-        {activeBreakdown ? (
-          <>
-            <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
-              靈石 {displayChips}
-            </span>
-            <span>×</span>
-            <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
-              倍率 {displayMult}
-            </span>
-            {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
-              <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
-                ⚡×{activeBreakdown.rushMult}
-              </span>
-            )}
-            <span>=</span>
-            <span className="rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#FFF8EE]">
-              +{activeBreakdown.finalScore} 業績
-            </span>
-          </>
-        ) : (
-          <span className="font-mono font-bold tabular-nums">
-            靈石 0 × 倍率 1 = 待機計分
-          </span>
-        )}
-      </div>
-
-      {/* Fever 雪克條 */}
-      {showFever && (
-        <div className="mt-1.5 flex items-center gap-2">
-          <div className="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#F7EFE2] lg:h-3.5">
-            <div
-              className={`h-full transition-all duration-200 ${
-                phase === 'FEVER_ACTIVE' ? 'bg-[#E85D4A]' : 'bg-[#F4B942]'
-              }`}
-              style={{ width: `${phase === 'FEVER_ACTIVE' ? 100 : feverCharge}%` }}
-            />
-          </div>
-          {phase === 'FEVER_ACTIVE' ? (
-            <span className="qh-sticker-shadow-sm rounded-lg border-2 border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[11px] font-black text-[#FFF8EE] lg:px-2.5 lg:text-xs">
-              瘋狂搖搖杯中！連點盤面！
-            </span>
-          ) : (
+          {showFever ? (
             <button
               type="button"
               disabled={feverCharge < 100 || phase !== 'IDLE'}
@@ -196,13 +200,64 @@ export function TopHud() {
                 audioManager.playSfx('sfx_shaker_shake');
                 activateFever();
               }}
-              className="qh-sticker-press rounded-lg border-2 border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] disabled:opacity-45 lg:px-2.5 lg:text-xs"
+              className={`qh-sticker-shadow-sm qh-sticker-press inline-flex cursor-pointer items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2 py-0.5 text-xs font-bold disabled:cursor-default disabled:opacity-85 ${
+                phase === 'FEVER_ACTIVE'
+                  ? 'bg-[#E85D4A] text-[#FFF8EE]'
+                  : 'bg-[#F4B942] text-[#4A3525]'
+              }`}
             >
-              {feverCharge >= 100 ? '🔥開搖！' : `雪克 ${feverCharge}%`}
+              <span>{phase === 'FEVER_ACTIVE' ? '🔥搖搖杯中' : feverCharge >= 100 ? '🔥開搖！' : '雪克'}</span>
+              {phase !== 'FEVER_ACTIVE' && (
+                <span className="font-mono font-bold tabular-nums">{feverCharge}%</span>
+              )}
             </button>
+          ) : (
+            <div className="inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] px-2 py-0.5 text-xs font-bold text-[#8C5E35]">
+              <span>雪克</span>
+              <span className="font-mono tabular-nums">Day 3</span>
+            </div>
           )}
         </div>
-      )}
+
+        {/* 零用錢說明浮動提示 */}
+        {showGoldInfo && (
+          <div
+            role="tooltip"
+            onClick={() => setShowGoldInfo(false)}
+            className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-64 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-xs font-bold leading-snug text-[#4A3525]"
+          >
+            過關發薪（底薪 + 剩餘步數獎金 + 利息）→ 夜市雜貨舖買法寶／升食譜
+          </div>
+        )}
+
+        {/* Balatro 公式凹槽（固定高度常駐，交單不跳動） */}
+        <div className="flex h-7 items-center justify-between gap-1 overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] px-1.5 text-[11px] font-black whitespace-nowrap lg:h-8 lg:px-2 lg:text-xs">
+          {activeBreakdown ? (
+            <>
+              <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                靈石 {displayChips}
+              </span>
+              <span>×</span>
+              <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                倍率 {displayMult}
+              </span>
+              {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
+                <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                  ⚡×{activeBreakdown.rushMult}
+                </span>
+              )}
+              <span>=</span>
+              <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                +{activeBreakdown.finalScore}
+              </span>
+            </>
+          ) : (
+            <span className="mx-auto font-mono font-bold tabular-nums text-[#8C5E35]">
+              靈石 0 × 倍率 1 = 待機計分
+            </span>
+          )}
+        </div>
+      </div>
     </header>
   );
 }
