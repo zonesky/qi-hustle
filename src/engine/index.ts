@@ -56,6 +56,7 @@ export {
   getAllowedItemLines,
   generateOrderForSlot,
   generateOrdersForStage,
+  tickOrderRushTimers,
   canFulfillOrder,
   fulfillOrder,
   rollShopJokers,

@@ -11,7 +11,7 @@ import type {
   StarterId,
 } from '../types/board';
 import { cloneBoard, getPlayableCells } from './board';
-import { pickOne, shuffleArray } from './prng';
+import { nextFloat, pickOne, shuffleArray } from './prng';
 import { calculateOrderScore } from './scoring';
 
 const CUSTOMERS = [
@@ -113,6 +113,24 @@ export function generateOrderForSlot(params: {
     }
   }
 
+  let rushStepsLeft: number | undefined;
+  let rushMult: number | undefined;
+  if (day >= 2 && slotType === 'quick') {
+    const { value, nextPrng: pRush } = nextFloat(currentPrng);
+    currentPrng = pRush;
+    if (value < 0.55) {
+      rushStepsLeft = 5;
+      rushMult = 1.5;
+    }
+  } else if (day >= 3 && slotType === 'main') {
+    const { value, nextPrng: pRush } = nextFloat(currentPrng);
+    currentPrng = pRush;
+    if (value < 0.35) {
+      rushStepsLeft = 6;
+      rushMult = 1.5;
+    }
+  }
+
   return {
     order: {
       id: `order_d${day}_${slotType}_${currentPrng.calls}_${orderIndex}`,
@@ -122,9 +140,30 @@ export function generateOrderForSlot(params: {
       requirements,
       bonusChips,
       fulfilled: false,
+      ...(rushStepsLeft !== undefined ? { rushStepsLeft, rushMult } : {}),
     },
     nextPrng: currentPrng,
   };
+}
+
+/**
+ * Decrement active rush order step timers by 1; gracefully downgrade to normal order at 0.
+ */
+export function tickOrderRushTimers(orders: CustomerOrder[]): CustomerOrder[] {
+  return orders.map((order) => {
+    if (order.rushStepsLeft === undefined || order.rushStepsLeft <= 0) {
+      return order;
+    }
+    const nextSteps = order.rushStepsLeft - 1;
+    if (nextSteps <= 0) {
+      const { rushStepsLeft: _rsl, rushMult: _rm, ...rest } = order;
+      return rest;
+    }
+    return {
+      ...order,
+      rushStepsLeft: nextSteps,
+    };
+  });
 }
 
 /**

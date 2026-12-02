@@ -21,12 +21,25 @@ import {
   type GameSliceCreator,
   type GameStoreState,
   clearScoreAnimTimers,
+  extractBoardItemIds,
   getEffectiveSpawners,
   loadMetaUnlocked,
+  mergeDiscoveredItems,
   pushScoreAnimTimer,
   saveMetaUnlocked,
   writeAtomicSnapshot,
 } from '../storeHelpers';
+
+let lastScoreBreakdownTimer: number | null = null;
+function scheduleClearLastScoreBreakdown(clearFn: () => void): void {
+  if (lastScoreBreakdownTimer !== null) {
+    window.clearTimeout(lastScoreBreakdownTimer);
+  }
+  lastScoreBreakdownTimer = window.setTimeout(() => {
+    lastScoreBreakdownTimer = null;
+    clearFn();
+  }, 2200);
+}
 
 export type EconomySlice = Pick<
   GameStoreState,
@@ -72,8 +85,14 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       stageScore: nextStageScore,
       feverCharge: Math.min(100, state.feverCharge + 20),
       resolvingBreakdown: breakdown,
+      lastScoreBreakdown: breakdown,
+      highlightedSpawnerId: null,
       activeJokerHighlightIndex: breakdown.jokerSteps.length > 0 ? 0 : null,
       phase: breakdown.jokerSteps.length > 0 ? 'RESOLVING_MERGE' : 'IDLE',
+    });
+
+    scheduleClearLastScoreBreakdown(() => {
+      set({ lastScoreBreakdown: null });
     });
 
     const finishResolution = () => {
@@ -120,6 +139,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       set({
         phase: 'IDLE',
         activeJokerHighlightIndex: null,
+        resolvingBreakdown: null,
         softlockWarning: report.highlightRecycleBin,
       });
       writeAtomicSnapshot(get());
@@ -175,7 +195,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       });
       return;
     }
-    set({ phase: 'IDLE', activeJokerHighlightIndex: null });
+    set({ phase: 'IDLE', activeJokerHighlightIndex: null, resolvingBreakdown: null });
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
   },
@@ -201,6 +221,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     set({
       phase: 'SHOP_PHASE',
       settlement: null,
+      lastScoreBreakdown: null,
       shopOfferings: rolled.offers.map((o) => o.id),
       shopRerollCount: 0,
       prdShopRerollMisses: rolled.prdShopRerollMisses,
@@ -300,6 +321,12 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       orders: ord.orders,
       flipTableUsed: false,
       unlockedUiFeatures: features,
+      discoveredItemIds: mergeDiscoveredItems(
+        state.discoveredItemIds,
+        extractBoardItemIds(built.board)
+      ),
+      lastScoreBreakdown: null,
+      highlightedSpawnerId: null,
       activeEpisode: introEp ?? null,
       dialogueLineIndex: 0,
       phase: introEp ? 'DIALOGUE_LOCK' : 'IDLE',

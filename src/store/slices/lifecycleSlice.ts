@@ -15,12 +15,15 @@ import {
 } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import {
+  DEFAULT_DISCOVERED_ITEMS,
   SCHEMA_VERSION,
   STORAGE_KEY,
   type GameSliceCreator,
   type GameStoreState,
+  extractBoardItemIds,
   getEffectiveSpawners,
   loadMetaUnlocked,
+  mergeDiscoveredItems,
   writeAtomicSnapshot,
 } from '../storeHelpers';
 
@@ -37,6 +40,8 @@ export type LifecycleSlice = Pick<
   | 'flushPendingQueue'
   | 'setHintPair'
   | 'setHapticsEnabled'
+  | 'setHighlightedSpawnerId'
+  | 'setShowRecipeBook'
 >;
 
 export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get) => ({
@@ -66,6 +71,12 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         prdByproductMisses: snap.prdByproductMisses,
         prdShopRerollMisses: snap.prdShopRerollMisses,
         unlockedUiFeatures: snap.unlockedUiFeatures,
+        discoveredItemIds: mergeDiscoveredItems(
+          Array.isArray(snap.discoveredItemIds)
+            ? snap.discoveredItemIds
+            : DEFAULT_DISCOVERED_ITEMS,
+          extractBoardItemIds(snap.board)
+        ),
       });
     } catch {
       // Corrupted save fallback
@@ -136,8 +147,14 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       prdByproductMisses: 0,
       prdShopRerollMisses: 0,
       unlockedUiFeatures: features,
+      discoveredItemIds: mergeDiscoveredItems(
+        DEFAULT_DISCOVERED_ITEMS,
+        extractBoardItemIds(built.board)
+      ),
       pendingQueue: [],
       inspectedTarget: null,
+      highlightedSpawnerId: null,
+      lastScoreBreakdown: null,
       softlockWarning: false,
       hintPair: null,
       settlement: null,
@@ -217,6 +234,10 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
           set({
             board: strike.board,
             prngState: strike.prng,
+            discoveredItemIds: mergeDiscoveredItems(
+              cur.discoveredItemIds,
+              extractBoardItemIds(strike.board)
+            ),
             lastActionToast:
               strike.outcome === 'UPGRADED' ? '雷劫神助！道具劈升一階！' : '雷劫劈焦了格子！',
           });
@@ -232,6 +253,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
           audioManager.playSfx('sfx_sword_whoosh');
           set({
             board: nextBoard,
+            discoveredItemIds: mergeDiscoveredItems(cur.discoveredItemIds, [
+              nextEvent.itemId,
+            ]),
             lastActionToast: `收到 ${nextEvent.fromNickname} 飛劍外送！`,
           });
         }
@@ -246,4 +270,6 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
 
   setHintPair: (pair) => set({ hintPair: pair }),
   setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
+  setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
+  setShowRecipeBook: (open) => set({ showRecipeBook: open }),
 });

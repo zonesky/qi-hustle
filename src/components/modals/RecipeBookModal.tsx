@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { ITEMS } from '../../data';
+import { useGameStore } from '../../store/useGameStore';
+import type { ItemLine } from '../../types/board';
+
+type BookTab = 'tea' | 'alchemy' | 'dark_cuisine';
+
+const TABS: Array<{ id: BookTab; label: string; icon: string }> = [
+  { id: 'tea', label: '靈茶產線', icon: '🫖' },
+  { id: 'alchemy', label: '煉丹產線', icon: '🔥' },
+  { id: 'dark_cuisine', label: '黑暗料理', icon: '💀' },
+];
+
+function getUnlockHint(line: ItemLine, level: number): string {
+  if (line === 'dark_cuisine') {
+    return '跨產線拖拽靈茶與煉丹道具合成解鎖';
+  }
+  if (level <= 1) {
+    return line === 'tea' ? '點擊「茶灶」產出' : '點擊「丹爐」產出';
+  }
+  return `合成兩枚 Lv.${level - 1} 品項解鎖`;
+}
+
+export function RecipeBookModal() {
+  const showRecipeBook = useGameStore((s) => s.showRecipeBook);
+  const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
+  const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
+  const [activeTab, setActiveTab] = useState<BookTab>('tea');
+
+  if (!showRecipeBook) return null;
+
+  const discoveredSet = new Set(discoveredItemIds);
+  const totalCount = ITEMS.length;
+  const discoveredCount = ITEMS.filter((it) => discoveredSet.has(it.id)).length;
+  const tabItems = ITEMS.filter((it) => it.line === activeTab).sort(
+    (a, b) => a.level - b.level
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3525]/60 p-3 backdrop-blur-[1px]"
+      onClick={() => setShowRecipeBook(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="配方圖鑑"
+        className="flex max-h-[86dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] shadow-[0_8px_0_#4A3525] lg:max-w-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-lg lg:text-xl">📖</span>
+            <h2 className="text-base font-black lg:text-lg">巷口配方圖鑑</h2>
+            <span className="rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#8C5E35] lg:text-xs">
+              已解鎖 {discoveredCount} / {totalCount}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRecipeBook(false)}
+            className="rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:text-sm"
+          >
+            ✕ 關閉
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="grid grid-cols-3 gap-1.5 border-b-2 border-[#4A3525] bg-[#F7EFE2] p-2 lg:gap-2 lg:px-4">
+          {TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] py-1.5 text-xs font-black transition lg:py-2 lg:text-sm ${
+                  active
+                    ? 'bg-[#F4B942] text-[#4A3525] shadow-[0_2px_0_#4A3525]'
+                    : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4]'
+                }`}
+              >
+                <span>{tab.icon}</span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Item Grid */}
+        <div className="grid grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 lg:gap-3 lg:p-4">
+          {tabItems.map((item) => {
+            const discovered = discoveredSet.has(item.id);
+            return (
+              <div
+                key={item.id}
+                className={`flex items-start gap-3 rounded-2xl border-2 border-[#4A3525] p-3 ${
+                  discovered ? 'bg-[#FFF8EE]' : 'bg-[#F5E6D3]/75 opacity-90'
+                }`}
+              >
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] text-2xl"
+                  style={{
+                    backgroundColor: discovered ? item.colorHex : '#E5D6C3',
+                  }}
+                >
+                  {discovered ? item.emoji : '❓'}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525]">
+                      Lv.{item.level}
+                    </span>
+                    <h3 className="truncate text-sm font-black text-[#4A3525]">
+                      {discovered ? item.name : '???'}
+                    </h3>
+                  </div>
+
+                  {discovered ? (
+                    <>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#8C5E35]">
+                        <span>靈石 +{item.baseScore}</span>
+                        <span>倍率 ×{item.baseMult}</span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-[#4A3525]/90">
+                        {item.description}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1.5 text-xs font-bold text-[#8C5E35]">
+                      尚未發現 · {getUnlockHint(item.line, item.level)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

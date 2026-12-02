@@ -9,12 +9,14 @@ import {
   mergeOrSwapCells,
   recycleCell,
   tapSpawner,
+  tickOrderRushTimers,
 } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import {
   type GameSliceCreator,
   type GameStoreState,
   applySoftlockCheck,
+  mergeDiscoveredItems,
   writeAtomicSnapshot,
 } from '../storeHelpers';
 
@@ -39,6 +41,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       phase: 'DRAGGING',
       draggingFrom: { row, col },
       inspectedTarget: null,
+      highlightedSpawnerId: null,
       hintPair: null,
     });
   },
@@ -87,21 +90,27 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       }
 
       audioManager.playSfx('sfx_item_pickup');
+      const nextOrders = tickOrderRushTimers(state.orders);
       const sl = applySoftlockCheck(
         res.board,
-        state.orders,
+        nextOrders,
         res.stepsLeft,
         state.flipTableUsed
       );
 
       set({
         board: sl.board,
+        orders: nextOrders,
         stepsLeft: res.stepsLeft,
         prngState: res.prng,
         prdByproductMisses: res.prdByproductMisses,
+        discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [
+          res.spawnedItemId,
+        ]),
         flipTableUsed: sl.flipTableUsed,
         softlockWarning: sl.softlockWarning,
         inspectedTarget: null,
+        highlightedSpawnerId: null,
         hintPair: null,
         lastActionToast:
           sl.toast ??
@@ -177,9 +186,14 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       board: sl.board,
       prngState: res.prng,
       feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
+      discoveredItemIds:
+        res.action === 'MERGE' || res.action === 'DARK_MERGE'
+          ? mergeDiscoveredItems(state.discoveredItemIds, [res.resultItemId])
+          : state.discoveredItemIds,
       flipTableUsed: sl.flipTableUsed,
       softlockWarning: sl.softlockWarning,
       draggingFrom: null,
+      highlightedSpawnerId: null,
       hintPair: null,
       lastActionToast: toast,
       phase: 'IDLE',
@@ -217,6 +231,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       softlockWarning: sl.softlockWarning,
       draggingFrom: null,
       inspectedTarget: null,
+      highlightedSpawnerId: null,
       lastActionToast: sl.toast ?? '回收換取 +1 零用錢',
       phase: 'IDLE',
     });
@@ -249,7 +264,11 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (state.hapticsEnabled) {
       audioManager.triggerHaptic(getTuning().hapticPulseMs);
     }
-    set({ board: nextBoard, stageScore: state.stageScore + 25 });
+    set({
+      board: nextBoard,
+      stageScore: state.stageScore + 25,
+      discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [nextId]),
+    });
   },
 
   endFever: () => {
