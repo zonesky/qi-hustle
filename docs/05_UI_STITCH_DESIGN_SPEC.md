@@ -151,6 +151,98 @@ RIGHT COLUMN (58% — Active Gameplay):
 
 ---
 
+### Prompt C：開場鐵捲門（`ShutterOverlay` — `TITLE_LOCKED`）
+
+```text
+Design a full-screen game title / shop-opening shutter overlay (both mobile 390x844 and desktop 1280x800) for "Qi Hustle" (煉氣打工仔：巷口靈茶舖), in "Yoshi's Crafted World" papercraft diorama + clean die-cut paper-sticker style.
+
+STRICT COLOR PALETTE (NEVER use pure black #000000):
+- Outlines, text, hard-edge shadows: dark cocoa brown #4A3525 (2px borders, 0 6px 0 #4A3525 shadows).
+- Rolling shutter slats: warm beige-tan #D9C7B2 and #C4AF97 horizontal corrugated ridges with #4A3525 bottom seams, subtle craft-paper texture, and decorative papercraft hanging charms / shop stickers taped near the top.
+- Center signboard card: warm xuan-paper cream #FFF8EE, rounded-2xl, max-width 390px (mobile) / 576px (desktop).
+- Bottom shutter handle bar: dark wood #8C5E35 with a chunky spirit-gold #F4B942 pull grip centered at the bottom edge.
+
+SIGNBOARD CARD CONTENT:
+- Small uppercase/tracking eyebrow in #8C5E35: "QI HUSTLE · 巷口靈茶舖"
+- Bold playful main title in #4A3525: "煉氣打工仔"
+- Subtitle in #8C5E35: "師父跑路欠債，今天也要準時開門搖飲料！"
+- Primary CTA button (full width, >=48px height, vermilion #E85D4A with #FFF8EE text, 2px #4A3525 border, 0 4px 0 #4A3525 shadow): "點擊拉門開張"
+```
+
+---
+
+### Prompt D：每日打烊結算頁（`StageSettleModal` — `STAGE_SETTLE`）
+
+```text
+Design a centered daily settlement paystub modal over a semi-transparent warm cocoa backdrop (#4A3525 at 60% opacity) for "Qi Hustle" (煉氣打工仔：巷口靈茶舖), matching the Yoshi's Crafted World papercraft & die-cut sticker UI system.
+
+STRICT COLOR PALETTE (NEVER use pure black #000000):
+- Card container: #FFF8EE, rounded-2xl, 2px #4A3525 border, 0 6px 0 #4A3525 shadow, max-width 430px (mobile) / 576px (desktop).
+- Breakdown box: #F7EFE2 with 2px #4A3525 border and #C89B6E divider line.
+- Outlines & text: #4A3525, secondary text #8C5E35, CTA & total highlight #E85D4A, stamp icon badge #F4B942.
+
+WIN STATE LAYOUT (top to bottom):
+1. Top centered square sticker badge (#F4B942, 64px, rounded-2xl, #4A3525 border): bento/lantern stamp icon "🍱" (Note: fail state uses "💸" with title "Day 2 業績未達標" and a #F5E6D3 note "包租婆靈龜正在門口敲算盤，重整旗鼓再接再厲！" + #C89B6E button "重新開張（選擇起局）").
+2. Title: "Day 2 打烊大吉！"
+3. Subtitle: "營業業績：1,420 / 1,200 靈石"
+4. Itemized Paystub Box (#F7EFE2):
+   - Row 1: "今日底薪" | "+6 金"
+   - Row 2: "剩餘步數獎金" | "+8 金"
+   - Row 3: "存款利息（每 5 金 +1）" | "+4 金"
+   - Divider (#C89B6E)
+   - Total Row (#E85D4A bold): "實領零用錢" | "+18 金"
+5. Full-width primary CTA button (#E85D4A, #FFF8EE text, >=48px height, 0 4px 0 #4A3525 shadow): "前往批發市場採購" (or "開啟隔日營業" on Day 1).
+```
+
+---
+
+### Prompt E：修仙批發市場（`ShopModal` — `SHOP_PHASE`）
+
+```text
+Design a responsive wholesale shop modal ("修仙批發市場") over a #4A3525/60 backdrop for "Qi Hustle" (煉氣打工仔：巷口靈茶舖): full-height single-column sheet (max-width 430px) on mobile, and centered 2-column arcade modal (max-width 768px, rounded-3xl, 0 8px 0 #4A3525 shadow) on desktop.
+
+STRICT COLOR PALETTE (NEVER use pure black #000000):
+- Modal tray: #F5E6D3, inner panels #FFF8EE, item cards #F7EFE2, borders & text #4A3525, secondary #8C5E35, gold badge #F4B942, primary CTA #E85D4A.
+
+LAYOUT:
+1. Top Header Bar (#FFF8EE, rounded-xl, #4A3525 border):
+   - Left: eyebrow "Day 2 過關" + title "修仙批發市場".
+   - Right: chunky gold purse pill (#F4B942): "💰 38 金".
+2. Left Column / Top Section — Joker Shelf (#FFF8EE panel):
+   - Header: "鎮店之寶貨架（3/5 槽）" + reroll button (#F7EFE2): "重骰（2 金）".
+   - 3 stacked Joker cards (#F7EFE2, rounded-xl, #4A3525 border): each shows Joker name, concise effect description, and a right-aligned #F4B942 price button (e.g. "6 金", >=44px tap target).
+3. Right Column / Bottom Section:
+   - Panel A — "秘傳食譜升級（每次 3 金）": 2-column grid of tactile upgrade cards:
+     - Card 1 (#D8E8C8): "🧋 靈茶食譜 Lv.2" + "基礎 +40% / 倍率 +0.5"
+     - Card 2 (#CFE8D5): "💊 煉丹食譜 Lv.1" + "基礎 +40% / 倍率 +0.5"
+   - Panel B — "已持有鎮店之寶（點擊半價賣出）": wrap row of compact #F5E6D3 sellable chips (e.g. "老茶壺 (+3金)").
+4. Bottom Full-Width CTA (#E85D4A, #FFF8EE text, >=48px height, 0 4px 0 #4A3525 shadow): "開啟隔日營業".
+```
+
+---
+
+### Prompt F：劇情對話框（`DialogueModal` — `DIALOGUE_LOCK`）
+
+```text
+Design a bottom-anchored papercraft visual-novel dialogue overlay over a light #4A3525/45 scrim for "Qi Hustle" (煉氣打工仔：巷口靈茶舖), keeping the upper 2.5D Yoshi's Crafted World tea-shop diorama and cardboard standee characters clearly visible above the box.
+
+STRICT COLOR PALETTE (NEVER use pure black #000000):
+- Dialogue card: #FFF8EE, rounded-2xl, 2px #4A3525 border, 0 6px 0 #4A3525 shadow, max-width 430px (mobile) / 768px (desktop).
+- Divider: #C89B6E/50, outlines & text #4A3525, secondary #8C5E35, pill surfaces #F5E6D3 and #F7EFE2.
+
+LAYOUT (inside bottom dialogue card):
+1. Header Row (separated by subtle bottom border):
+   - Left: square die-cut character portrait sticker (48px desktop / 36px mobile, rounded-xl, #4A3525 border) + speaker name "波波" + episode subtitle "Day 2 · 巷口靈茶舖開張".
+   - Right: expression & bubble stamp pill (#F5E6D3) showing "😤 💢" + compact "跳過" button (#F7EFE2, >=44px tap target).
+2. Dialogue Body (min-height 52px, crisp high-contrast bold #4A3525 text):
+   - Short punchy Traditional Chinese line (<= 35 characters), e.g. "客人排到巷口啦，快把珍珠靈茶搖出來！"
+3. Footer Row (#8C5E35, small bold text):
+   - Left: progress counter "2 / 5"
+   - Right: advance prompt "點擊繼續 ▶"
+```
+
+---
+
 ### 微調追問短句（在 Stitch 對話框微調用）
 * **降低盤面雜訊**：「Keep the papercraft cardboard layering rich inside the 2.5D tea-shop diorama, but make the merge board tiles and order cards flatter, cleaner die-cut paper stickers with zero noisy texture inside cells.」
 * **強化立體紙藝景深**：「Enhance the Yoshi's Crafted World papercraft diorama depth: give the characters and tea counter crisp white die-cut paper borders and soft multi-plane drop shadows between foreground, midground, and background.」
@@ -170,6 +262,10 @@ RIGHT COLUMN (58% — Active Gameplay):
 | 鎮店之寶 5 槽 | `src/components/hud/JokerBar.tsx` | 保留 `onPointerDown` / `onPointerUp` 左右拖曳重排（`< 8px` 單擊看說明、`>= 8px` 換位）與 `RESOLVING_MERGE` 點擊加速。 |
 | 三槽客人訂單 | `src/components/hud/OrderCards.tsx` | 保留 `selectedOrderId` 展開合成路徑與 `setHighlightedSpawnerId` 聯動工作台高亮。 |
 | 自適應不規則盤面 | `src/components/board/GameBoard.tsx` | 保留 `ResizeObserver` 動態格寬計算、`VOID` 剔除、`findCorridorPath` 路徑預覽、回收區與 `prefers-reduced-motion` 規範。 |
+| 開場鐵捲門 | `src/components/modals/ShutterOverlay.tsx` | 保留 `TITLE_LOCKED` 判斷、`audioManager.init()` / `unlock()` 首次手勢解鎖與 `animate-shutter-lift` 開門轉場。 |
+| 每日打烊結算頁 | `src/components/modals/StageSettleModal.tsx` | 保留 `STAGE_SETTLE` 勝敗雙態（過關發薪明細 vs. 失敗重開）、`proceedToShop` / `proceedToNextDay` / `restartRun`。 |
+| 修仙批發市場 | `src/components/modals/ShopModal.tsx` | 保留 `SHOP_PHASE` 雙欄響應式結構（`max-w-[430px]` / `lg:max-w-3xl`）、重骰費用計算、買賣 Joker 與食譜升級呼叫。 |
+| 劇情對話框 | `src/components/modals/DialogueModal.tsx` | 保留 `DIALOGUE_LOCK` 底部對齊（不遮擋上方盒庭立牌）、`advanceDialogue` 與 `skipDialogue` 事件冒泡隔離。 |
 
 ### 回填完成後的標準驗收指令
 1. `npm run build` — 零 TypeScript 與 Vite 打包錯誤。
