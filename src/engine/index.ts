@@ -16,6 +16,8 @@ export {
   getEmptyPlayableCells,
   countEmptyPlayableCells,
   getNeighbors,
+  findCorridorPath,
+  doesPathTouchSpiritVein,
   initializeStageBoard,
   tapSpawner,
   canMergeItems,

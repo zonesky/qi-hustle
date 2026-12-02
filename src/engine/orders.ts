@@ -301,6 +301,7 @@ export function fulfillOrder(params: {
   const nextBoard = cloneBoard(params.board);
   for (const cell of check.matchedCells) {
     nextBoard[cell.row][cell.col].itemId = null;
+    nextBoard[cell.row][cell.col].spiritInfused = false;
   }
 
   const replacement = generateOrderForSlot({

@@ -7,6 +7,11 @@ export type CellTerrain =
 
 export type CellObstacle = 'NONE' | 'WEB' | 'ICE' | 'RUBBLE';
 
+export interface GridCoord {
+  row: number;
+  col: number;
+}
+
 export interface BoardCell {
   row: number;
   col: number;
@@ -14,6 +19,7 @@ export interface BoardCell {
   obstacle: CellObstacle;
   itemId: string | null;
   isLocked: boolean;
+  spiritInfused?: boolean;
 }
 
 export interface VoidDecoration {
