@@ -3,7 +3,6 @@ import {
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
   SPAWNERS_BY_ID,
-  STAGES_BY_DAY,
   STARTERS,
   STARTERS_BY_ID,
 } from '../src/data';
@@ -26,9 +25,12 @@ import {
   getEmptyPlayableCells,
   getNeighbors,
   getPlayableCells,
+  getStageConfigForDay,
   initializeStageBoard,
+  moveGoblin,
   recycleCell,
   rollShopJokers,
+  spreadToxicMist,
   tapSpawner,
   triggerAhongFlipTable,
   mergeOrSwapCells,
@@ -55,7 +57,7 @@ function parseArgs(argv: string[]): {
       }
     } else if (arg.startsWith('--days=')) {
       const parsed = Number(arg.slice('--days='.length));
-      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 7) maxDay = Math.floor(parsed);
+      if (Number.isFinite(parsed) && parsed >= 1) maxDay = Math.floor(parsed);
     }
   }
 
@@ -295,7 +297,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
   let lastScore = 0;
 
   for (let day = 1; day <= maxDay; day++) {
-    const stage = STAGES_BY_DAY[day];
+    const stage = getStageConfigForDay(day);
     const layout = LAYOUTS_BY_ID[stage.layoutId];
     const effectiveSpawners = stage.activeSpawners.filter((s) =>
       starter.activeSpawners.includes(s)
@@ -485,6 +487,18 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         const thunder = applyThunderStrike(board, prng);
         board = thunder.board;
         prng = thunder.prng;
+      }
+
+      if (stage.mechanics.hasToxicMist && stepsTaken % 5 === 0) {
+        const mist = spreadToxicMist(board, prng);
+        board = mist.board;
+        prng = mist.prng;
+      }
+
+      if (stage.mechanics.hasMovingGoblin && stepsTaken % 4 === 0) {
+        const goblin = moveGoblin(board, prng);
+        board = goblin.board;
+        prng = goblin.prng;
       }
 
       if (starter.autoMergeIntervalSteps && stepsTaken % starter.autoMergeIntervalSteps === 0) {

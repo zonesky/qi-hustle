@@ -27,11 +27,17 @@ export {
   remapItemsToNewLayout,
   applyThunderStrike,
   applyAutoMerge,
+  spreadToxicMist,
+  moveGoblin,
+  generateEndlessStage,
+  getStageConfigForDay,
   type TapSpawnerResult,
   type MergeOrSwapResult,
   type RecycleResult,
   type ThunderStrikeResult,
   type AutoMergeResult,
+  type ToxicMistSpreadResult,
+  type GoblinMoveResult,
 } from './board';
 
 export {

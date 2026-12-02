@@ -1,9 +1,12 @@
 import {
   ITEMS_BY_ID,
+  LAYOUTS,
   SPAWNERS_BY_ID,
+  STAGES_BY_DAY,
   STARTERS_BY_ID,
   findDarkRecipe,
   getNextMergeItemId,
+  getUnlockedFeaturesForDay,
 } from '../data';
 import type {
   BoardCell,
@@ -14,6 +17,7 @@ import type {
   GridCoord,
   PrngState,
   ShopBoosterId,
+  StageConfig,
   StarterId,
 } from '../types/board';
 import { nextFloat, pickOne } from './prng';
@@ -72,6 +76,21 @@ export interface AutoMergeResult {
   resultItemId: string | null;
   bonusScore: number;
   board: BoardCell[][];
+}
+
+export interface ToxicMistSpreadResult {
+  spread: boolean;
+  target: GridCoord | null;
+  board: BoardCell[][];
+  prng: PrngState;
+}
+
+export interface GoblinMoveResult {
+  moved: boolean;
+  from: GridCoord | null;
+  to: GridCoord | null;
+  board: BoardCell[][];
+  prng: PrngState;
 }
 
 function charToCellSpec(ch: string): {
@@ -1084,4 +1103,138 @@ export function applyAutoMerge(board: BoardCell[][], maxLevel = 3): AutoMergeRes
     bonusScore: 0,
     board,
   };
+}
+
+/**
+ * Spread toxic mist from an existing TOXIC_MIST cell to an adjacent non-VOID playable cell.
+ * Safe no-op if no eligible adjacent cell exists.
+ */
+export function spreadToxicMist(board: BoardCell[][], prng: PrngState): ToxicMistSpreadResult {
+  const mistCells = getPlayableCells(board).filter((c) => c.terrain === 'TOXIC_MIST');
+  if (mistCells.length === 0) {
+    return { spread: false, target: null, board, prng };
+  }
+
+  const candidateMap = new Map<string, BoardCell>();
+  for (const mistCell of mistCells) {
+    for (const neighbor of getNeighbors(board, mistCell.row, mistCell.col)) {
+      if (
+        neighbor.terrain !== 'VOID' &&
+        neighbor.terrain !== 'TOXIC_MIST' &&
+        neighbor.terrain !== 'SPIRIT_VEIN' &&
+        neighbor.obstacle === 'NONE' &&
+        (!neighbor.itemId || !SPAWNERS_BY_ID[neighbor.itemId])
+      ) {
+        candidateMap.set(`${neighbor.row},${neighbor.col}`, neighbor);
+      }
+    }
+  }
+
+  const candidates = Array.from(candidateMap.values());
+  if (candidates.length === 0) {
+    return { spread: false, target: null, board, prng };
+  }
+
+  const { item: target, nextPrng } = pickOne(prng, candidates);
+  const nextBoard = cloneBoard(board);
+  nextBoard[target.row][target.col].terrain = 'TOXIC_MIST';
+
+  return {
+    spread: true,
+    target: { row: target.row, col: target.col },
+    board: nextBoard,
+    prng: nextPrng,
+  };
+}
+
+/**
+ * Move an existing goblin (RUBBLE) obstacle to an adjacent empty non-VOID cell.
+ * Safe no-op if no goblin obstacle exists or all are blocked.
+ */
+export function moveGoblin(board: BoardCell[][], prng: PrngState): GoblinMoveResult {
+  const goblinCells = getPlayableCells(board).filter((c) => c.obstacle === 'RUBBLE');
+  if (goblinCells.length === 0) {
+    return { moved: false, from: null, to: null, board, prng };
+  }
+
+  const validMoves: Array<{ from: GridCoord; to: GridCoord }> = [];
+  for (const fromCell of goblinCells) {
+    for (const neighbor of getNeighbors(board, fromCell.row, fromCell.col)) {
+      if (
+        neighbor.terrain !== 'VOID' &&
+        neighbor.obstacle === 'NONE' &&
+        !neighbor.isLocked &&
+        neighbor.itemId === null
+      ) {
+        validMoves.push({
+          from: { row: fromCell.row, col: fromCell.col },
+          to: { row: neighbor.row, col: neighbor.col },
+        });
+      }
+    }
+  }
+
+  if (validMoves.length === 0) {
+    return { moved: false, from: null, to: null, board, prng };
+  }
+
+  const { item: chosen, nextPrng } = pickOne(prng, validMoves);
+  const nextBoard = cloneBoard(board);
+  nextBoard[chosen.from.row][chosen.from.col].obstacle = 'NONE';
+  nextBoard[chosen.from.row][chosen.from.col].isLocked = false;
+  nextBoard[chosen.to.row][chosen.to.col].obstacle = 'RUBBLE';
+  nextBoard[chosen.to.row][chosen.to.col].isLocked = true;
+
+  return {
+    moved: true,
+    from: chosen.from,
+    to: chosen.to,
+    board: nextBoard,
+    prng: nextPrng,
+  };
+}
+
+/**
+ * Generate a scaled StageConfig for Endless Mode (day > 7: 24H 無盡大夜班).
+ */
+export function generateEndlessStage(day: number): StageConfig {
+  const safeDay = Math.max(8, Math.floor(day));
+  const endlessIndex = safeDay - 7;
+  const baseTarget = STAGES_BY_DAY[7]?.targetScore ?? 120000;
+  const scaledTarget = Math.min(
+    Number.MAX_SAFE_INTEGER,
+    Math.round(baseTarget * Math.pow(1.45, endlessIndex))
+  );
+  const maxSteps = 35 + Math.min(10, Math.floor(endlessIndex / 2));
+
+  // Cycle through the richer Day 3-7 layouts for endless variety
+  const endlessLayouts = LAYOUTS.length > 2 ? LAYOUTS.slice(2) : LAYOUTS;
+  const layout = endlessLayouts[(endlessIndex - 1) % endlessLayouts.length];
+
+  return {
+    day: safeDay,
+    title: `24H 無盡大夜班：第 ${safeDay} 夜`,
+    targetScore: scaledTarget,
+    maxSteps,
+    layoutId: layout.id,
+    activeSpawners: ['spawner_tea', 'spawner_alchemy'],
+    unlockedFeatures: getUnlockedFeaturesForDay(safeDay),
+    mechanics: {
+      hasThunderStrikes: true,
+      hasToxicMist: true,
+      hasMovingGoblin: true,
+      hasFeverMode: true,
+    },
+  };
+}
+
+/**
+ * Resolve StageConfig for any day (1-7 story stages, 8+ Endless Mode).
+ */
+export function getStageConfigForDay(day: number): StageConfig {
+  const safeDay = Math.max(1, Math.floor(day));
+  if (safeDay <= 7) {
+    return STAGES_BY_DAY[safeDay] ?? STAGES_BY_DAY[1];
+  }
+  return generateEndlessStage(safeDay);
 }
