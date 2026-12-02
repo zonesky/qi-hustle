@@ -196,27 +196,77 @@ WIN STATE LAYOUT (top to bottom):
 
 ---
 
-### Prompt E：修仙批發市場（`ShopModal` — `SHOP_PHASE`）
+### Prompt E-1：夜市法寶雜貨舖 — 桌機版（`ShopModal v2` Desktop `1280×800`）
 
 ```text
-Design a responsive wholesale shop modal ("修仙批發市場") over a #4A3525/60 backdrop for "Qi Hustle" (煉氣打工仔：巷口靈茶舖): full-height single-column sheet (max-width 430px) on mobile, and centered 2-column arcade modal (max-width 768px, rounded-3xl, 0 8px 0 #4A3525 shadow) on desktop.
+Design a desktop widescreen (1280x800) between-day shop modal ("夜市法寶雜貨舖") floating inside a warm #EFE2CF paper desk background for "Qi Hustle" (煉氣打工仔：巷口靈茶舖), blending "Yoshi's Crafted World" layered papercraft diorama aesthetics with crisp die-cut paper-sticker cards.
 
 STRICT COLOR PALETTE (NEVER use pure black #000000):
-- Modal tray: #F5E6D3, inner panels #FFF8EE, item cards #F7EFE2, borders & text #4A3525, secondary #8C5E35, gold badge #F4B942, primary CTA #E85D4A.
+- Outlines, text, hard-edge shadows: dark cocoa brown #4A3525 (2px borders, 0 6px 0 #4A3525 outer modal shadow).
+- Outer modal frame: #FFF8EE / #F5E6D3, inner shelves: #E8D5BE / #C89B6E wooden shelf lip, card surfaces: #FFF8EE and #F7EFE2.
+- Accents: spirit gold #F4B942, vermilion CTA #E85D4A, highlight cream #FFF3C4, info ice-blue #A8D8EA, mult warm-orange #F7A072, tea-green #D8E8C8, alchemy-mint #CFE8D5.
 
-LAYOUT:
-1. Top Header Bar (#FFF8EE, rounded-xl, #4A3525 border):
-   - Left: eyebrow "Day 2 過關" + title "修仙批發市場".
-   - Right: chunky gold purse pill (#F4B942): "💰 38 金".
-2. Left Column / Top Section — Joker Shelf (#FFF8EE panel):
-   - Header: "鎮店之寶貨架（3/5 槽）" + reroll button (#F7EFE2): "重骰（2 金）".
-   - 3 stacked Joker cards (#F7EFE2, rounded-xl, #4A3525 border): each shows Joker name, concise effect description, and a right-aligned #F4B942 price button (e.g. "6 金", >=44px tap target).
-3. Right Column / Bottom Section:
-   - Panel A — "秘傳食譜升級（每次 3 金）": 2-column grid of tactile upgrade cards:
-     - Card 1 (#D8E8C8): "🧋 靈茶食譜 Lv.2" + "基礎 +40% / 倍率 +0.5"
-     - Card 2 (#CFE8D5): "💊 煉丹食譜 Lv.1" + "基礎 +40% / 倍率 +0.5"
-   - Panel B — "已持有鎮店之寶（點擊半價賣出）": wrap row of compact #F5E6D3 sellable chips (e.g. "老茶壺 (+3金)").
-4. Bottom Full-Width CTA (#E85D4A, #FFF8EE text, >=48px height, 0 4px 0 #4A3525 shadow): "開啟隔日營業".
+TOP HEADER BAR (full width inside rounded-3xl container):
+- Left: badge "Day 2 結算" (#F4B942) + bold title "夜市法寶雜貨舖".
+- Right: 3 compact controls — gold purse pill "💰 零用錢 18" (#FFF3C4), reroll button "🔄 刷新貨架 2金" (#A8D8EA), and primary advance button "前往 Day 3 →" (#E85D4A, #FFF8EE text).
+
+TWO-COLUMN BODY (40% Left / 60% Right, 16px gap):
+LEFT COLUMN:
+1. Top — 2.5D Papercraft Shopkeeper Vignette (aspect-ratio 16:9, rounded-2xl #4A3525 border):
+   - Yoshi's Crafted World layered cardboard night-market tea-relic stall backdrop with warm hanging paper lanterns.
+   - Cute chibi cardboard standee character "靈貓掌櫃" (white die-cut paper border, soft layered shadow) + top speech bubble: "「Day 2 辛苦啦！挑個順手的法寶再上工吧！」".
+2. Bottom — Equipped Joker List ("目前裝備欄 (3 / 5)" + helper hint "點擊可查看或半價出售"):
+   - 3 stacked horizontal sticker rows (#FFF8EE, #4A3525 border):
+     - "雙倍茶韻 · 靈茶交單加成" | pill "+2倍" (#F7A072)
+     - "靈石小費 · 每筆訂單額外靈石" | pill "+30" (#A8D8EA)
+     - "連擊手搖 · 雪克滿格時倍率" | pill "×1.5" (#F4B942)
+   - Bottom 2-column row of empty/locked slots:
+     - Left: dashed slot "空位 #4（可裝備）"
+     - Right: locked slot "🔒 空位 #5（未解鎖）" (muted #E8D5BE, dashed border, lock icon)
+
+RIGHT COLUMN:
+1. Top Shelf — "✨ 鎮店法寶架（三選一或購買）" + right pill "永久被動效果":
+   - 3 vertical paper cards taped at the top with translucent washi tape strips on a wooden #C89B6E shelf:
+     - Card 1 (selected state, #FFF3C4 + #E85D4A ring): top tag "店長推薦" (#E85D4A), teapot icon, "靈泉茶壺", "每次合成 +5 靈石", gold price pill "💰 5 金".
+     - Card 2 (#FFF8EE): top tag "急單特化" (#A8D8EA), bell icon, "招財靈貓鈴", "急單獎勵 +35%", gold price pill "💰 7 金".
+     - Card 3 (#FFF8EE): top tag "盤面輔助" (#F7A072), jade cup icon, "寒冰玉盞", "凍結格自動解鎖", gold price pill "💰 6 金".
+2. Middle Shelf (2+2 Hybrid Grid) — "📜 秘傳食譜與茶料補給" + right pill "永久升級 / 明日戰術補給":
+   - 4 compact square-ish cards in a 4-column row:
+     - Card 1 (#D8E8C8, Recipe Upgrade): "🧋 靈茶食譜 Lv.2", "基礎+40% / 倍率+0.5", price pill "💰 3 金".
+     - Card 2 (#CFE8D5, Recipe Upgrade): "💊 煉丹食譜 Lv.1", "基礎+40% / 倍率+0.5", price pill "💰 3 金".
+     - Card 3 (#FFF8EE, One-time Booster): "🧹 除網掃帚", "明日開局清蛛網", price pill "💰 4 金".
+     - Card 4 (#FFF3C4, Slot Unlock): "➕ 擴充卡槽券", "解鎖第 5 法寶槽", price pill "💰 10 金".
+3. Bottom Inspector & Confirm Bar (#FFF8EE rounded-xl bar, #4A3525 border):
+   - Left: selected item summary "靈泉茶壺 (💰 5 金) — 每次在盤面成功合成 Lv.2 以上茶飲，額外獲得 +5 靈石。"
+   - Right: chunky confirm button (#E85D4A, #FFF8EE text, >=44px height): "🛒 購買裝備" (changes to "💰 半價出售 +3金" when inspecting an equipped slot).
+```
+
+---
+
+### Prompt E-2：夜市法寶雜貨舖 — 手機版（`ShopModal v2` Mobile `390×844`）
+
+```text
+Design a mobile portrait (390x844, 9:16) between-day shop screen ("夜市法寶雜貨舖") for "Qi Hustle" (煉氣打工仔：巷口靈茶舖), matching the exact Yoshi's Crafted World papercraft & die-cut sticker system and small-integer economy of the desktop Shop v2.
+
+STRICT COLOR PALETTE (NEVER use pure black #000000):
+- Outlines, text, hard-edge shadows: #4A3525.
+- Surfaces: #F5E6D3 tray, #FFF8EE / #F7EFE2 cards, #FFF3C4 selected highlight, #F4B942 gold, #E85D4A vermilion CTA, #A8D8EA reroll/chips, #D8E8C8 tea recipe, #CFE8D5 alchemy recipe.
+
+LAYOUT HIERARCHY (top to bottom inside 390x844, zero horizontal overflow):
+1. Sticky Top Header (#FFF8EE, #4A3525 border):
+   - Left: "Day 2 結算" badge + "夜市法寶雜貨舖".
+   - Right: "💰18" gold pill + compact "🔄2金" reroll button (>=44px tap target).
+2. Compact Papercraft Shopkeeper Banner (height ~84px, rounded-xl #4A3525 border):
+   - Mini 2.5D Yoshi-style night-market stall with chibi "靈貓掌櫃" cardboard standee on the right and speech bubble on the left: "「挑個順手的法寶再上工吧！」".
+3. Scrollable Middle Content:
+   - Equipped Slots Strip ("目前裝備 3/5 · 點擊可賣"): horizontal 5-slot mini pill row showing 3 equipped icons/badges ("+2倍", "+30", "×1.5"), 1 dashed "空位 #4", and 1 locked "🔒#5".
+   - Joker Shelf ("✨ 鎮店法寶架"): 3-column compact washi-taped cards ("靈泉茶壺 5金" selected with #E85D4A border, "招財靈貓鈴 7金", "寒冰玉盞 6金") with tiny top category tags ("店長推薦", "急單特化", "盤面輔助").
+   - 2x2 Hybrid Grid ("📜 食譜升級與茶料補給"):
+     - Top row (Recipes): "🧋 靈茶 Lv.2 (3金)" (#D8E8C8) & "💊 煉丹 Lv.1 (3金)" (#CFE8D5).
+     - Bottom row (Boosters/Unlock): "🧹 除網掃帚 (4金)" & "➕ 擴充卡槽券 (10金)".
+4. Sticky Bottom Inspector + Action Footer (#FFF8EE, top 2px #4A3525 border):
+   - Compact selected detail line: "靈泉茶壺：合成 Lv.2+ 茶飲額外 +5 靈石".
+   - Split CTA row (both >=44px height): Left primary button "🛒 購買裝備 (5金)" (#F4B942 or #E85D4A) + Right advance button "前往 Day 3 →" (#E85D4A).
 ```
 
 ---
@@ -264,7 +314,7 @@ LAYOUT (inside bottom dialogue card):
 | 自適應不規則盤面 | `src/components/board/GameBoard.tsx` | 保留 `ResizeObserver` 動態格寬計算、`VOID` 剔除、`findCorridorPath` 路徑預覽、回收區與 `prefers-reduced-motion` 規範。 |
 | 開場鐵捲門 | `src/components/modals/ShutterOverlay.tsx` | 保留 `TITLE_LOCKED` 判斷、`audioManager.init()` / `unlock()` 首次手勢解鎖與 `animate-shutter-lift` 開門轉場。 |
 | 每日打烊結算頁 | `src/components/modals/StageSettleModal.tsx` | 保留 `STAGE_SETTLE` 勝敗雙態（過關發薪明細 vs. 失敗重開）、`proceedToShop` / `proceedToNextDay` / `restartRun`。 |
-| 修仙批發市場 | `src/components/modals/ShopModal.tsx` | 保留 `SHOP_PHASE` 雙欄響應式結構（`max-w-[430px]` / `lg:max-w-3xl`）、重骰費用計算、買賣 Joker 與食譜升級呼叫。 |
+| 夜市法寶雜貨舖（原批發市場） | `src/components/modals/ShopModal.tsx` | 保留 `SHOP_PHASE` 重骰費用、買賣 Joker 與食譜升級呼叫；**Shop v2 引擎擴充待辦**：擴充 `maxJokerSlots`（預設 4 槽＋擴充卡槽券解鎖第 5 槽）、明日單次戰術補給（如除網掃帚／開局送茶），以及點擊選取卡片後於底部詳情欄確認購買／半價出售的互動狀態。 |
 | 劇情對話框 | `src/components/modals/DialogueModal.tsx` | 保留 `DIALOGUE_LOCK` 底部對齊（不遮擋上方盒庭立牌）、`advanceDialogue` 與 `skipDialogue` 事件冒泡隔離。 |
 
 ### 回填完成後的標準驗收指令
