@@ -205,7 +205,12 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   }
 
   const feverMult = isFeverActive ? 2.0 : 1.0;
-  const productMult = terrainMult * jokerMulMult * feverMult * coopResonanceMult;
+  const rushMult =
+    order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
+      ? order.rushMult
+      : 1.0;
+  const productMult =
+    terrainMult * jokerMulMult * feverMult * rushMult * coopResonanceMult;
   const rawFinal = (baseChips + addedChips) * (baseMult + addedMult) * productMult;
   const finalScore = Number.isFinite(rawFinal) ? Math.max(0, Math.round(rawFinal)) : 0;
 
@@ -217,6 +222,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       addedMult: Number(addedMult.toFixed(2)),
       terrainMult: Number(terrainMult.toFixed(2)),
       feverMult,
+      ...(rushMult > 1 ? { rushMult } : {}),
       productMult: Number(productMult.toFixed(2)),
       finalScore,
       jokerSteps,

@@ -40,6 +40,8 @@ export function GameBoard() {
   const day = useGameStore((s) => s.day);
   const phase = useGameStore((s) => s.phase);
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
+  const highlightedSpawnerId = useGameStore((s) => s.highlightedSpawnerId);
+  const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
   const softlockWarning = useGameStore((s) => s.softlockWarning);
   const hintPair = useGameStore((s) => s.hintPair);
   const lastActionToast = useGameStore((s) => s.lastActionToast);
@@ -229,6 +231,9 @@ export function GameBoard() {
   };
 
   const inspectedDef = inspectedTarget ? ITEMS_BY_ID[inspectedTarget.itemId] : null;
+  const inspectedNextDef =
+    inspectedDef?.nextLevelId ? ITEMS_BY_ID[inspectedDef.nextLevelId] : null;
+  const discoveredSet = new Set(discoveredItemIds);
   const ghostItem = dragGhost ? ITEMS_BY_ID[dragGhost.itemId] : null;
   const ghostAsset = ghostItem ? getAssetEntry(ghostItem.assetKey) : null;
 
@@ -244,7 +249,20 @@ export function GameBoard() {
                 {inspectedDef.name} (Lv.{inspectedDef.level})
               </span>
               <span className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">
-                基礎 {inspectedDef.baseScore}
+                {inspectedDef.line === 'tea'
+                  ? '🫖靈茶線'
+                  : inspectedDef.line === 'alchemy'
+                    ? '🔥煉丹線'
+                    : '💀黑暗線'}{' '}
+                · 基礎 {inspectedDef.baseScore}
+                {inspectedDef.line !== 'dark_cuisine' &&
+                  (inspectedNextDef
+                    ? ` → 下階: ${
+                        discoveredSet.has(inspectedNextDef.id)
+                          ? `${inspectedNextDef.emoji}${inspectedNextDef.shortLabel}`
+                          : '❓???'
+                      }`
+                    : ' · 已滿階')}
               </span>
             </div>
             <button
@@ -306,6 +324,8 @@ export function GameBoard() {
               const isHinted = hintPair?.some(
                 (h) => h.row === cell.row && h.col === cell.col
               );
+              const isHighlightedSpawner =
+                Boolean(spawner) && highlightedSpawnerId === spawner?.id;
 
               const terrainBg =
                 cell.terrain === 'SPIRIT_VEIN'
@@ -324,8 +344,8 @@ export function GameBoard() {
                   onPointerUp={handleCellPointerUp}
                   style={{ width: cellSize, height: cellSize }}
                   className={`relative flex items-center justify-center rounded-xl border-2 shadow-[0_3px_0_#4A3525] ${terrainBg} ${
-                    isHinted ? 'animate-hint-pulse' : ''
-                  }`}
+                    isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
+                  } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''}`}
                 >
                   {/* 地形角標 */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
@@ -345,13 +365,21 @@ export function GameBoard() {
                   {/* 道具渲染（已簽核實圖優先，載入失敗自動退回灰盒佔位） */}
                   {asset && !isBeingDragged && (
                     <div
-                      className="relative flex h-[84%] w-[84%] flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525]"
-                      style={{ backgroundColor: asset.fallbackColor }}
+                      className={`relative flex h-[84%] w-[84%] flex-col items-center justify-center overflow-hidden rounded-lg border-2 ${
+                        spawner
+                          ? spawner.line === 'tea'
+                            ? 'border-[#5C8D4A] bg-[#E8F4DC]'
+                            : 'border-[#C87A3E] bg-[#FCEBD9]'
+                          : 'border-[#4A3525]'
+                      }`}
+                      style={
+                        spawner ? undefined : { backgroundColor: asset.fallbackColor }
+                      }
                     >
                       <span className="text-base leading-none lg:text-3xl">{asset.fallbackEmoji}</span>
                       <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-black text-[#4A3525] lg:text-xs">
                         {spawner
-                          ? spawner.name.slice(0, 2)
+                          ? spawner.shortLabel ?? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
                       </span>
                       {shouldRenderRealAsset(asset) && (

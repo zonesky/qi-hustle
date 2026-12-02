@@ -10,11 +10,14 @@ import {
   initializeStageBoard,
 } from '../engine';
 import {
+  DEFAULT_DISCOVERED_ITEMS,
   type GameStoreState,
   type InspectTarget,
   type SettlementSummary,
   computeBoardHint,
+  extractBoardItemIds,
   getEffectiveSpawners,
+  mergeDiscoveredItems,
 } from './storeHelpers';
 import { createLifecycleSlice } from './slices/lifecycleSlice';
 import { createBoardSlice } from './slices/boardSlice';
@@ -59,20 +62,27 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   prdByproductMisses: 0,
   prdShopRerollMisses: 0,
   unlockedUiFeatures: getUnlockedFeaturesForDay(1),
+  discoveredItemIds: mergeDiscoveredItems(
+    DEFAULT_DISCOVERED_ITEMS,
+    extractBoardItemIds(initBoardRes.board)
+  ),
 
   pendingQueue: [],
   activeEpisode: null,
   dialogueLineIndex: 0,
   inspectedTarget: null,
+  highlightedSpawnerId: null,
   softlockWarning: false,
   hintPair: null,
   draggingFrom: null,
   resolvingBreakdown: null,
+  lastScoreBreakdown: null,
   activeJokerHighlightIndex: null,
   shopOfferings: [],
   shopRerollCount: 0,
   settlement: null,
   showStarterSelect: false,
+  showRecipeBook: false,
   feverRemainingMs: 0,
   lastActionToast: null,
   audioUnlocked: false,

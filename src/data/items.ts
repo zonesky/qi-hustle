@@ -4,6 +4,7 @@ export const SPAWNERS: SpawnerDefinition[] = [
   {
     id: 'spawner_tea',
     name: '靈茶灶台',
+    shortLabel: '茶灶',
     line: 'tea',
     primaryItemId: 'tea_1',
     byproductItemId: 'tea_2',
@@ -15,6 +16,7 @@ export const SPAWNERS: SpawnerDefinition[] = [
   {
     id: 'spawner_alchemy',
     name: '平價丹爐',
+    shortLabel: '丹爐',
     line: 'alchemy',
     primaryItemId: 'alchemy_1',
     byproductItemId: 'alchemy_2',

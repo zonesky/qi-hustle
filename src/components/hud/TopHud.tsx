@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { STAGES_BY_DAY } from '../../data';
 import { audioManager } from '../../audio/audioManager';
@@ -22,10 +22,25 @@ export function TopHud() {
   const activateFever = useGameStore((s) => s.activateFever);
   const endFever = useGameStore((s) => s.endFever);
   const resolvingBreakdown = useGameStore((s) => s.resolvingBreakdown);
+  const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
+  const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
+  const [showGoldInfo, setShowGoldInfo] = useState(false);
 
   const stage = STAGES_BY_DAY[day];
   const progressPct = Math.min(100, Math.round((stageScore / Math.max(1, targetScore)) * 100));
   const showFever = unlockedUiFeatures.includes('fever_shaker_bar') || day >= 3;
+  const activeBreakdown = resolvingBreakdown ?? lastScoreBreakdown;
+  const displayChips = activeBreakdown
+    ? activeBreakdown.baseChips + activeBreakdown.addedChips
+    : 0;
+  const displayMult = activeBreakdown
+    ? Number(
+        (
+          (activeBreakdown.baseMult + activeBreakdown.addedMult) *
+          activeBreakdown.productMult
+        ).toFixed(2)
+      )
+    : 1;
 
   useEffect(() => {
     if (phase !== 'FEVER_ACTIVE') return;
@@ -46,9 +61,16 @@ export function TopHud() {
             <p className="truncate text-xs font-black text-[#4A3525] lg:text-base">
               {stage?.title ?? '巷口靈茶舖'}
             </p>
+            <button
+              type="button"
+              onClick={() => setShowRecipeBook(true)}
+              className="ml-auto shrink-0 rounded-md border border-[#4A3525] bg-[#FFF8EE] px-1.5 py-0.5 text-[11px] font-black text-[#4A3525] hover:bg-[#FFF3C4] lg:px-2.5 lg:py-0.5 lg:text-sm"
+            >
+              📖 圖鑑
+            </button>
           </div>
 
-          {/* 雙軌計分進度條：營業業績 */}
+          {/* 雙軌計分進度條：今日目標業績 */}
           <div className="mt-1 flex items-center gap-1.5 lg:mt-2">
             <div className="relative h-4 flex-1 overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#F7EFE2] lg:h-7">
               <div
@@ -56,39 +78,82 @@ export function TopHud() {
                 style={{ width: `${progressPct}%` }}
               />
               <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-[#4A3525] lg:text-base">
-                業績 {formatCompactScore(stageScore)} / {formatCompactScore(targetScore)}
+                今日目標業績 {formatCompactScore(stageScore)} / {formatCompactScore(targetScore)}
               </span>
             </div>
-            {resolvingBreakdown && (
+            {activeBreakdown && (
               <span className="animate-score-pop rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2 lg:text-sm">
-                +{resolvingBreakdown.finalScore}
+                +{activeBreakdown.finalScore}
               </span>
             )}
           </div>
         </div>
 
         {/* 右側雙指標：零用錢 ＋ 剩餘步數 */}
-        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-          <div className="rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-center lg:px-3 lg:py-1.5">
-            <p className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">零用錢</p>
-            <p className="text-xs font-black text-[#4A3525] lg:text-lg">💰{shopGold}</p>
-          </div>
+        <div className="relative flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            onClick={() => setShowGoldInfo((v) => !v)}
+            title="點擊查看零用錢說明"
+            className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-center transition hover:bg-[#FFF3C4] lg:px-3 lg:py-1.5"
+          >
+            <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">零用錢 ⓘ</p>
+            <p className="text-xs font-black text-[#4A3525] lg:text-base">💰{shopGold}</p>
+          </button>
+          {showGoldInfo && (
+            <div
+              role="tooltip"
+              onClick={() => setShowGoldInfo(false)}
+              className="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-[11px] font-bold leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:w-72 lg:text-xs"
+            >
+              過關發薪（底薪 + 剩餘步數獎金 + 利息）→ 批發市場買 Joker／升食譜
+            </div>
+          )}
           <div
-            className={`rounded-xl border-2 border-[#4A3525] px-2.5 py-1 text-center lg:px-3.5 lg:py-1.5 ${
+            className={`rounded-xl border-2 border-[#4A3525] px-2 py-1 text-center lg:px-3 lg:py-1.5 ${
               stepsLeft === 0
                 ? 'bg-[#E85D4A] text-[#FFF8EE]'
-                : stepsLeft <= 3
-                  ? 'bg-[#F4B942] text-[#4A3525]'
+                : stepsLeft <= 5
+                  ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
                   : 'bg-[#FFF8EE] text-[#4A3525]'
             }`}
           >
-            <p className="text-[11px] font-bold lg:text-sm">
-              {stepsLeft === 0 ? '收割中' : '步數'}
+            <p className="text-[10px] font-bold lg:text-xs">
+              {stepsLeft === 0 ? '收割中' : '剩餘步數'}
             </p>
-            <p className="text-xs font-black lg:text-lg">{stepsLeft}</p>
+            <p className="text-xs font-black leading-tight lg:text-base">{stepsLeft}</p>
+            <p
+              className={`text-[9px] font-black leading-none lg:text-[11px] ${
+                stepsLeft === 0 ? 'text-[#FFF8EE]' : 'text-[#8C5E35]'
+              }`}
+            >
+              過關 +{stepsLeft}金
+            </p>
           </div>
         </div>
       </div>
+
+      {/* Balatro 靈石 × 倍率 = +業績 公式拆解條 */}
+      {activeBreakdown && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-1 text-[11px] font-black text-[#4A3525] shadow-[0_2px_0_#4A3525] lg:mt-1.5 lg:text-sm">
+          <span className="rounded bg-[#A8D8EA] px-1.5 py-0.5 border border-[#4A3525]">
+            靈石 {displayChips}
+          </span>
+          <span>×</span>
+          <span className="rounded bg-[#F7A072] px-1.5 py-0.5 border border-[#4A3525]">
+            倍率 {displayMult}
+          </span>
+          {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
+            <span className="rounded bg-[#F4B942] px-1.5 py-0.5 border border-[#4A3525]">
+              ⚡急單×{activeBreakdown.rushMult}
+            </span>
+          )}
+          <span>=</span>
+          <span className="rounded bg-[#E85D4A] px-1.5 py-0.5 text-[#FFF8EE] border border-[#4A3525]">
+            +{activeBreakdown.finalScore} 業績
+          </span>
+        </div>
+      )}
 
       {/* Fever 雪克條 */}
       {showFever && (

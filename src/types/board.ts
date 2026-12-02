@@ -92,6 +92,7 @@ export interface ItemDefinition {
 export interface SpawnerDefinition {
   id: string;
   name: string;
+  shortLabel?: string;
   line: 'tea' | 'alchemy';
   primaryItemId: string;
   byproductItemId: string;
@@ -126,6 +127,8 @@ export interface CustomerOrder {
   requirements: OrderRequirement[];
   bonusChips: number;
   fulfilled: boolean;
+  rushStepsLeft?: number;
+  rushMult?: number;
 }
 
 export type StarterId =
@@ -193,6 +196,7 @@ export interface ScoreBreakdown {
   addedMult: number;
   terrainMult: number;
   feverMult: number;
+  rushMult?: number;
   productMult: number;
   finalScore: number;
   jokerSteps: JokerTriggerStep[];
@@ -236,6 +240,7 @@ export interface ActiveRunSnapshot {
   prdByproductMisses: number;
   prdShopRerollMisses: number;
   unlockedUiFeatures: UiFeatureFlag[];
+  discoveredItemIds?: string[];
   phase: GamePhase;
   updatedAt: number;
 }

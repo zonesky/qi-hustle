@@ -12,12 +12,40 @@ import type {
   UiFeatureFlag,
 } from '../types/board';
 import type { StoryEpisode } from '../types/narrative';
-import { STAGES_BY_DAY, STARTERS_BY_ID } from '../data';
+import { SPAWNERS_BY_ID, STAGES_BY_DAY, STARTERS_BY_ID } from '../data';
 import { detectSoftlock, findValidMerges, triggerAhongFlipTable } from '../engine';
 
 export const STORAGE_KEY = 'qi_hustle_active_run_v1';
 export const META_UNLOCKED_KEY = 'qi_hustle_meta_unlocked_v1';
 export const SCHEMA_VERSION = 1;
+export const DEFAULT_DISCOVERED_ITEMS: string[] = ['tea_1', 'alchemy_1'];
+
+export function mergeDiscoveredItems(
+  existing: readonly string[],
+  candidates: ReadonlyArray<string | null | undefined>
+): string[] {
+  const set = new Set(existing);
+  let changed = false;
+  for (const id of candidates) {
+    if (id && !SPAWNERS_BY_ID[id] && !set.has(id)) {
+      set.add(id);
+      changed = true;
+    }
+  }
+  return changed ? Array.from(set) : (existing as string[]);
+}
+
+export function extractBoardItemIds(board: BoardCell[][]): string[] {
+  const ids: string[] = [];
+  for (const row of board) {
+    for (const cell of row) {
+      if (cell.terrain !== 'VOID' && cell.itemId && !SPAWNERS_BY_ID[cell.itemId]) {
+        ids.push(cell.itemId);
+      }
+    }
+  }
+  return ids;
+}
 
 export interface InspectTarget {
   row: number;
@@ -57,21 +85,25 @@ export interface GameStoreState {
   prdByproductMisses: number;
   prdShopRerollMisses: number;
   unlockedUiFeatures: UiFeatureFlag[];
+  discoveredItemIds: string[];
 
   // Runtime & UI Transient State
   pendingQueue: QueuedEvent[];
   activeEpisode: StoryEpisode | null;
   dialogueLineIndex: number;
   inspectedTarget: InspectTarget | null;
+  highlightedSpawnerId: 'spawner_tea' | 'spawner_alchemy' | null;
   softlockWarning: boolean;
   hintPair: Array<{ row: number; col: number }> | null;
   draggingFrom: { row: number; col: number } | null;
   resolvingBreakdown: ScoreBreakdown | null;
+  lastScoreBreakdown: ScoreBreakdown | null;
   activeJokerHighlightIndex: number | null;
   shopOfferings: string[];
   shopRerollCount: number;
   settlement: SettlementSummary | null;
   showStarterSelect: boolean;
+  showRecipeBook: boolean;
   feverRemainingMs: number;
   lastActionToast: string | null;
   audioUnlocked: boolean;
@@ -117,6 +149,8 @@ export interface GameStoreState {
   flushPendingQueue: () => void;
   setHintPair: (pair: Array<{ row: number; col: number }> | null) => void;
   setHapticsEnabled: (enabled: boolean) => void;
+  setHighlightedSpawnerId: (id: 'spawner_tea' | 'spawner_alchemy' | null) => void;
+  setShowRecipeBook: (open: boolean) => void;
 
   // Debug Actions (used by DebugDrawer)
   debugJumpDay: (day: number) => void;
@@ -154,6 +188,7 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       prdByproductMisses: state.prdByproductMisses,
       prdShopRerollMisses: state.prdShopRerollMisses,
       unlockedUiFeatures: state.unlockedUiFeatures,
+      discoveredItemIds: state.discoveredItemIds,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };
