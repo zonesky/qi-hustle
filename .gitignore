@@ -8,3 +8,5 @@ dist/
 qa_output/
 __pycache__/
 *.pyc
+raw_assets/stitch/
+*:Zone.Identifier

@@ -13,7 +13,7 @@ function getLineVisuals(line: ItemLine | undefined): {
   if (line === 'alchemy') {
     return {
       icon: '🔥',
-      pillClass: 'border-[#C87A3E] bg-[#FCEBD9] text-[#6B3A18]',
+      pillClass: 'border-[#8C5E35] bg-[#FCEBD9] text-[#6B3A18]',
       spawnerId: 'spawner_alchemy',
       spawnerLabel: '🔥丹爐',
     };
@@ -28,7 +28,7 @@ function getLineVisuals(line: ItemLine | undefined): {
   }
   return {
     icon: '🫖',
-    pillClass: 'border-[#5C8D4A] bg-[#E8F4DC] text-[#2F4F24]',
+    pillClass: 'border-[#2F6B3D] bg-[#E8F4DC] text-[#2F4F24]',
     spawnerId: 'spawner_tea',
     spawnerLabel: '🫖茶灶',
   };
@@ -90,7 +90,7 @@ export function OrderCards() {
   };
 
   return (
-    <section className="grid grid-cols-3 gap-1.5 px-2.5 py-1 lg:col-start-1 lg:row-start-3 lg:min-h-0 lg:grid-cols-1 lg:content-start lg:gap-2.5 lg:overflow-y-auto lg:px-0 lg:py-0">
+    <section className="grid grid-cols-3 gap-1.5 px-2 py-1 lg:col-start-1 lg:row-start-3 lg:min-h-0 lg:grid-cols-1 lg:content-start lg:gap-2.5 lg:overflow-y-auto lg:px-0 lg:py-0">
       {orders.map((order) => {
         const ready = order.requirements.every(
           (req) => (counts[req.itemId] ?? 0) >= req.count
@@ -103,32 +103,32 @@ export function OrderCards() {
           <div
             key={order.id}
             onClick={() => handleToggleOrder(order.id, primaryReq?.itemId)}
-            className={`flex cursor-pointer flex-col justify-between rounded-xl border-2 p-1.5 transition lg:p-3 ${
+            className={`qh-sticker-shadow-sm flex cursor-pointer flex-col justify-between rounded-xl border-2 p-1.5 transition lg:p-2.5 ${
               isSelected
-                ? 'border-[#E85D4A] bg-[#FFF3C4] shadow-[0_3px_0_#4A3525]'
+                ? 'border-[#E85D4A] bg-[#FFF3C4]'
                 : ready
-                  ? 'border-[#4A3525] bg-[#FFF3C4] shadow-[0_2px_0_#4A3525]'
+                  ? 'border-[#4A3525] bg-[#FFF3C4]'
                   : 'border-[#4A3525] bg-[#FFF8EE]'
             }`}
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-[11px] font-black text-[#4A3525] lg:text-base">
+              <span className="truncate text-[11px] font-black text-[#4A3525] lg:text-sm">
                 {order.customerName}
               </span>
-              <span className="shrink-0 text-[10px] font-bold text-[#E85D4A] lg:text-sm">
+              <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-[#E85D4A] lg:text-xs">
                 +{order.bonusChips}
               </span>
             </div>
 
             {hasRush && (
               <div className="mt-0.5 flex items-center">
-                <span className="rounded border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 text-[9px] font-black text-[#4A3525] lg:px-1.5 lg:text-xs">
-                  ⚡ 急單 {order.rushStepsLeft}步內 ×{order.rushMult ?? 1.5}
+                <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 font-mono text-[9px] font-bold tabular-nums text-[#4A3525] lg:px-1.5 lg:text-xs">
+                  ⚡急單 {order.rushStepsLeft}步內 ×{order.rushMult ?? 1.5}
                 </span>
               </div>
             )}
 
-            <div className="my-1 flex flex-wrap items-center gap-1 lg:my-2 lg:gap-1.5">
+            <div className="my-1 flex flex-wrap items-center gap-1 lg:my-1.5 lg:gap-1.5">
               {order.requirements.map((req) => {
                 const def = ITEMS_BY_ID[req.itemId];
                 const have = counts[req.itemId] ?? 0;
@@ -142,21 +142,21 @@ export function OrderCards() {
                 return (
                   <span
                     key={req.itemId}
-                    className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-bold lg:gap-1 lg:px-2.5 lg:py-1 lg:text-sm ${
+                    className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-bold lg:gap-1 lg:px-2 lg:py-0.5 lg:text-xs ${
                       ok
                         ? 'border-[#4A3525] bg-[#D8E8C8] text-[#4A3525]'
                         : visuals.pillClass
                     }`}
                   >
                     <span>{pillLabel}</span>
-                    {req.count > 1 && <span>×{req.count}</span>}
+                    {req.count > 1 && <span className="font-mono tabular-nums">×{req.count}</span>}
                   </span>
                 );
               })}
             </div>
 
             {isSelected && primaryReq && (
-              <div className="mb-1 rounded-md border border-[#C89B6E] bg-[#F7EFE2] px-1.5 py-1 text-[9px] font-bold leading-tight text-[#4A3525] lg:mb-2 lg:px-2 lg:text-xs">
+              <div className="mb-1 rounded-lg border border-dashed border-[#C89B6E] bg-[#F7EFE2] px-1.5 py-1 text-[9px] font-bold leading-tight text-[#4A3525] lg:mb-1.5 lg:px-2 lg:text-xs">
                 {buildMergePathText(primaryReq.itemId, discoveredSet)}
               </div>
             )}
@@ -170,10 +170,10 @@ export function OrderCards() {
                 setSelectedOrderId(null);
                 submitOrder(order.id);
               }}
-              className={`w-full rounded-lg border border-[#4A3525] py-1 text-[10px] font-black lg:py-2 lg:text-sm ${
+              className={`qh-sticker-press w-full rounded-lg border-2 border-[#4A3525] py-1 text-[10px] font-black lg:py-1.5 lg:text-xs ${
                 ready
-                  ? 'cursor-pointer bg-[#E85D4A] text-[#FFF8EE]'
-                  : 'bg-[#F5E6D3] text-[#8C5E35] opacity-60'
+                  ? 'cursor-pointer bg-[#B83A2A] text-[#FFF8EE] qh-sticker-shadow-sm hover:bg-[#E85D4A]'
+                  : 'bg-[#E8D5BE] text-[#8C5E35] opacity-70'
               }`}
             >
               {ready ? '交單！(0步)' : '製作中'}

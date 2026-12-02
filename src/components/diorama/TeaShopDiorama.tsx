@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
-import { getAssetEntry } from '../../data/assetsManifest';
+import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { DEFAULT_LOADOUTS } from '../../data/gacha';
 import type { CharacterLoadout } from '../../types/cosmetics';
 import type { ExpressionId } from '../../types/narrative';
@@ -39,6 +39,10 @@ export function TeaShopDiorama({
   const rigMapRef = useRef<Map<string, CharacterRigContainer>>(new Map());
   const shutterRef = useRef<Container | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
+  const [bgImgError, setBgImgError] = useState(false);
+
+  const streetMeta = getAssetEntry('diorama_street_bg');
+  const useRealBg = shouldRenderRealAsset(streetMeta) && !bgImgError;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -53,7 +57,7 @@ export function TeaShopDiorama({
         await instance.init({
           width: LOGICAL_WIDTH,
           height: LOGICAL_HEIGHT,
-          backgroundColor: PAPER_BG,
+          ...(useRealBg ? { backgroundAlpha: 0 } : { backgroundColor: PAPER_BG }),
           antialias: true,
           resolution: Math.min(window.devicePixelRatio || 1, 2),
           autoDensity: true,
@@ -75,54 +79,55 @@ export function TeaShopDiorama({
         const stage = instance.stage;
         stage.sortableChildren = true;
 
-        // 1. Isometric street backdrop & floor tiles (via assetsManifest fallback tokens)
-        const streetMeta = getAssetEntry('diorama_street_bg');
+        // 1. Isometric street backdrop & floor tiles (shown only when real backdrop is unavailable)
         const counterMeta = getAssetEntry('diorama_counter');
 
-        const bgLayer = new Container();
-        bgLayer.zIndex = 1;
-        const sky = new Graphics();
-        sky.rect(0, 0, LOGICAL_WIDTH, 112);
-        sky.fill(Number(streetMeta.fallbackColor.replace('#', '0x')) || PAPER_BG);
+        if (!useRealBg) {
+          const bgLayer = new Container();
+          bgLayer.zIndex = 1;
+          const sky = new Graphics();
+          sky.rect(0, 0, LOGICAL_WIDTH, 112);
+          sky.fill(Number(streetMeta.fallbackColor.replace('#', '0x')) || PAPER_BG);
 
-        // Isometric street floor
-        const floor = new Graphics();
-        floor.rect(0, 112, LOGICAL_WIDTH, 64);
-        floor.fill(0xe8d5bc);
-        floor.moveTo(0, 112);
-        floor.lineTo(LOGICAL_WIDTH, 112);
-        floor.stroke({ width: 2.5, color: OUTLINE });
+          // Isometric street floor
+          const floor = new Graphics();
+          floor.rect(0, 112, LOGICAL_WIDTH, 64);
+          floor.fill(0xe8d5bc);
+          floor.moveTo(0, 112);
+          floor.lineTo(LOGICAL_WIDTH, 112);
+          floor.stroke({ width: 2.5, color: OUTLINE });
 
-        // Isometric tile seams
-        for (let x = -40; x < LOGICAL_WIDTH + 40; x += 56) {
-          floor.moveTo(x, 112);
-          floor.lineTo(x + 36, 176);
-          floor.stroke({ width: 1.5, color: WOOD_DARK, alpha: 0.35 });
+          // Isometric tile seams
+          for (let x = -40; x < LOGICAL_WIDTH + 40; x += 56) {
+            floor.moveTo(x, 112);
+            floor.lineTo(x + 36, 176);
+            floor.stroke({ width: 1.5, color: WOOD_DARK, alpha: 0.35 });
+          }
+
+          // Shop awning & hanging lantern
+          const shopFrame = new Graphics();
+          shopFrame.roundRect(14, 14, 154, 34, 10);
+          shopFrame.fill(VERMILION);
+          shopFrame.stroke({ width: 2.5, color: OUTLINE });
+
+          const signText = new Text({
+            text: `${streetMeta.fallbackEmoji} 巷口靈茶舖`,
+            style: new TextStyle({
+              fontSize: 14,
+              fontWeight: 'bold',
+              fill: PAPER_BG,
+            }),
+          });
+          signText.position.set(26, 22);
+
+          const lantern = new Graphics();
+          lantern.circle(384, 38, 16);
+          lantern.fill(GOLD);
+          lantern.stroke({ width: 2.5, color: OUTLINE });
+
+          bgLayer.addChild(sky, floor, shopFrame, signText, lantern);
+          stage.addChild(bgLayer);
         }
-
-        // Shop awning & hanging lantern
-        const shopFrame = new Graphics();
-        shopFrame.roundRect(14, 14, 154, 34, 10);
-        shopFrame.fill(VERMILION);
-        shopFrame.stroke({ width: 2.5, color: OUTLINE });
-
-        const signText = new Text({
-          text: `${streetMeta.fallbackEmoji} 巷口靈茶舖`,
-          style: new TextStyle({
-            fontSize: 14,
-            fontWeight: 'bold',
-            fill: PAPER_BG,
-          }),
-        });
-        signText.position.set(26, 22);
-
-        const lantern = new Graphics();
-        lantern.circle(384, 38, 16);
-        lantern.fill(GOLD);
-        lantern.stroke({ width: 2.5, color: OUTLINE });
-
-        bgLayer.addChild(sky, floor, shopFrame, signText, lantern);
-        stage.addChild(bgLayer);
 
         // 2. 2.5D Isometric wooden tea counter
         const counterLayer = new Container();
@@ -226,7 +231,7 @@ export function TeaShopDiorama({
         app.destroy(true, { children: true });
       }
     };
-  }, [activeCharacterId, partnerCharacterId]);
+  }, [activeCharacterId, partnerCharacterId, useRealBg]);
 
   useEffect(() => {
     const mainRig = rigMapRef.current.get(activeCharacterId);
@@ -252,12 +257,21 @@ export function TeaShopDiorama({
   if (fallbackMode) {
     return (
       <div
-        className={`relative flex h-[176px] w-full items-center justify-between overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F7EFE2] px-4 text-[#4A3525] ${className}`}
+        data-testid="tea-shop-diorama"
+        className={`relative flex h-full w-full items-center justify-between overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F7EFE2] px-4 text-[#4A3525] ${className}`}
       >
-        <div className="rounded-lg border-2 border-[#4A3525] bg-[#E85D4A] px-2.5 py-1 text-xs font-bold text-[#F7EFE2]">
+        {useRealBg && (
+          <img
+            src={streetMeta.path}
+            alt="巷口靈茶舖立體紙雕佈景"
+            onError={() => setBgImgError(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+        )}
+        <div className="relative z-10 rounded-lg border-2 border-[#4A3525] bg-[#E85D4A] px-2.5 py-1 text-xs font-bold text-[#F7EFE2]">
           🏮 巷口靈茶舖
         </div>
-        <div className="rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] px-4 py-2 text-xs font-bold">
+        <div className="relative z-10 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] px-4 py-2 text-xs font-bold">
           🍡 {activeCharacterId} · {expression}
         </div>
       </div>
@@ -266,9 +280,18 @@ export function TeaShopDiorama({
 
   return (
     <div
-      ref={hostRef}
       data-testid="tea-shop-diorama"
-      className={`relative h-[176px] w-full overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#F7EFE2] ${className}`}
-    />
+      className={`relative h-full w-full overflow-hidden bg-[#F7EFE2] ${className}`}
+    >
+      {useRealBg && (
+        <img
+          src={streetMeta.path}
+          alt="巷口靈茶舖立體紙雕佈景"
+          onError={() => setBgImgError(true)}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+      )}
+      <div ref={hostRef} className="relative z-10 h-full w-full" />
+    </div>
   );
 }

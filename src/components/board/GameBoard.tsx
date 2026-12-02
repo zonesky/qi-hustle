@@ -96,8 +96,9 @@ export function GameBoard() {
       const isDesktop = window.innerWidth >= 1024;
       const gap = isDesktop ? 6 : 4;
       const maxCap = isDesktop ? 92 : 64;
-      const w = Math.max(180, rect.width - 12 - Math.max(0, cols - 1) * gap);
-      const h = Math.max(180, rect.height - 12 - Math.max(0, rows - 1) * gap);
+      const wellPad = isDesktop ? 32 : 24;
+      const w = Math.max(180, rect.width - wellPad - Math.max(0, cols - 1) * gap);
+      const h = Math.max(180, rect.height - wellPad - Math.max(0, rows - 1) * gap);
       const computed = Math.min(
         Math.floor(w / Math.max(1, cols)),
         Math.floor(h / Math.max(1, rows)),
@@ -367,7 +368,7 @@ export function GameBoard() {
       {/* 狀態提示 / 單擊檢視資訊條 */}
       <div className="flex h-8 w-full items-center justify-between gap-2 lg:h-10">
         {inspectedDef && inspectedTarget ? (
-          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
             <div className="flex items-center gap-1.5 truncate">
               <span>{inspectedDef.emoji}</span>
               <span className="font-black text-[#4A3525]">
@@ -394,13 +395,13 @@ export function GameBoard() {
             <button
               type="button"
               onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
-              className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[11px] font-black text-[#FFF8EE] lg:px-3 lg:py-1 lg:text-sm"
+              className="qh-sticker-press shrink-0 cursor-pointer rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[11px] font-black text-[#FFF8EE] lg:px-3 lg:py-1 lg:text-sm"
             >
               回收 +1金
             </button>
           </div>
         ) : inspectedEmptyGuide && inspectedTarget ? (
-          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs lg:px-3.5 lg:py-1.5 lg:text-sm">
             <div className="flex items-center gap-1.5 truncate">
               <span>{inspectedEmptyGuide.icon}</span>
               <span className="font-black text-[#4A3525]">
@@ -413,13 +414,13 @@ export function GameBoard() {
             <button
               type="button"
               onClick={clearInspection}
-              className="shrink-0 rounded-md border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2.5 lg:py-1 lg:text-xs"
+              className="qh-sticker-press shrink-0 cursor-pointer rounded-md border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2.5 lg:py-1 lg:text-xs"
             >
               ✕
             </button>
           </div>
         ) : lastActionToast ? (
-          <div className="w-full rounded-xl border border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525] lg:px-3.5 lg:py-1.5 lg:text-sm">
+          <div className="qh-sticker-shadow-sm w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525] lg:px-3.5 lg:py-1.5 lg:text-sm">
             {lastActionToast}
           </div>
         ) : (
@@ -429,19 +430,20 @@ export function GameBoard() {
         )}
       </div>
 
-      {/* 自適應不規則木磚盤面 */}
+      {/* 自適應不規則木磚盤面（內嵌木質凹槽） */}
       <div
         ref={containerRef}
-        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center"
+        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center py-1"
       >
-        <div
-          ref={gridRef}
-          className="relative grid gap-1 lg:gap-1.5"
-          style={{
-            gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
-            gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
-          }}
-        >
+        <div className="qh-board-well rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:p-3">
+          <div
+            ref={gridRef}
+            className="relative grid gap-1 lg:gap-1.5"
+            style={{
+              gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+              gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+            }}
+          >
           {board.map((rowArr) =>
             rowArr.map((cell) => {
               if (cell.terrain === 'VOID') {
@@ -494,7 +496,7 @@ export function GameBoard() {
                   onPointerMove={handleCellPointerMove}
                   onPointerUp={handleCellPointerUp}
                   style={{ width: cellSize, height: cellSize }}
-                  className={`relative flex items-center justify-center rounded-xl border-2 shadow-[0_3px_0_#4A3525] ${terrainBg} ${
+                  className={`qh-tile-25d relative flex items-center justify-center rounded-xl border-2 ${terrainBg} ${
                     isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
                   } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
                     isBlockedHover
@@ -641,6 +643,7 @@ export function GameBoard() {
               })()}
             </svg>
           )}
+          </div>
         </div>
       </div>
 
@@ -648,7 +651,7 @@ export function GameBoard() {
       <div className="flex w-full items-center justify-between pt-1 lg:pt-2">
         <div
           ref={recycleRef}
-          className={`flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition lg:px-4 lg:py-2 lg:text-sm ${
+          className={`qh-sticker-shadow-sm flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition lg:px-4 lg:py-2 lg:text-sm ${
             softlockWarning
               ? 'animate-hint-pulse bg-[#E85D4A] text-[#FFF8EE]'
               : 'bg-[#FFF8EE] text-[#4A3525]'
