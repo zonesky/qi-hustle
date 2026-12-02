@@ -74,18 +74,19 @@ qi-hustle/
 ├── ART_GATE_STATUS.json         # 美術批次量產鎖（預設 batchUnlocked: false）
 ├── tools/                       # 本機免費自動化腳本（Python / TS）
 │   ├── requirements.txt         # pillow, numpy, rembg, pydub
-│   ├── asset_pipeline.py        # 3×3 切圖 + rembg 去背 + 暖色 LUT + 2px #4A3525 外框 + WebP
+│   ├── asset_pipeline.py        # 3×3 切圖 + #FF00FF 洋紅/rembg 複合去背 + Union BBox 對齊 + 暖色 LUT + 2px #4A3525 外框 + WebP
 │   ├── qa_contact_sheet.py      # 48×48px 手機盤面縮圖辨識度驗收器
 │   ├── paperdoll_qa.py          # 紙娃娃 20 組隨機混搭防穿模驗收器
 │   ├── audio_pipeline.py        # LUFS 響度標準化 + 無縫 Loop + Audio Sprite 打包
+│   ├── playtest_qa.ts           # Playwright 390×844 無頭試玩 + 原子快照還原驗收器
 │   └── balance_sim.ts           # 無頭千局貪婪 Bot 數值與死局率驗收器
 └── src/
     ├── types/                   # 強型別契約（board, narrative, cosmetics, audio, database）
-    ├── data/                    # 資料驅動設定檔（items, recipes, starters, jokers, stages, gacha, assetsManifest, narrative/）
+    ├── data/                    # 資料驅動設定檔（items, recipes, starters, jokers, stages, gacha, tuning, art_tokens, assetsManifest, narrative/）
     ├── engine/                  # 純 TS 無頭核心（prng, gridEngine, jokerPipeline, orderGenerator, feverSystem）
     ├── audio/                   # audioManager.ts (Howler) + synthSfx.ts (Web Audio 動態升調)
     ├── services/                # firebase.ts, saveService.ts, coopSync.ts, shareService.ts
-    ├── store/                   # useGameStore.ts (9 狀態 FSM + pendingQueue + 原子快照)
+    ├── store/                   # useGameStore.ts + slices/ (lifecycle, board, economy, debug) 領域切片 + 原子快照
     └── components/              # diorama/ (PixiJS), board/, hud/, modals/, debug/ (?debug=1), sandbox/ (/art-sandbox)
 ```
 
@@ -152,8 +153,8 @@ qi-hustle/
 
 ## 5. 美術簽核閘道與 $0 管線
 
-* **鎖定色盤**：全局手繪描邊 **`#4A3525`**（嚴禁純黑 `#000000`）；宣紙 `#F7EFE2`、原木 `#C89B6E` / `#8C5E35`、朱紅 `#E85D4A`、靈金 `#F4B942`。AI 生圖一律使用 `#00FF00` 純綠幕去背。
-* **灰盒先行 ＋ 三道簽核鎖（`ART_GATE_STATUS.json`）**：
+* **鎖定色盤**：全局手繪描邊 **`#4A3525`**（嚴禁純黑 `#000000`）；宣紙 `#F7EFE2`、原木 `#C89B6E` / `#8C5E35`、朱紅 `#E85D4A`、靈金 `#F4B942`。AI 生圖一律鎖定 `src/data/art_tokens.json` 並採用 **`#FF00FF` 純洋紅鍵值 ＋ `rembg` 複合去背 ＋ Union Bounding Box 對齊**（避免吃掉茶葉與阿宏綠圍裙）。
+* **灰盒先行 ＋ 三道簽核鎖（`ART_GATE_STATUS.json`）**：`src/data/assetsManifest.ts` 支援 `status: 'placeholder' | 'approved'` 單資產漸進熱替換：
   1. **Gate 1（`/art-sandbox`）**：僅產 1 隻波波素體 ＋ 2 表情 SVG、茶飲 Lv.1/3/5 `48×48px` 縮圖、1 組基礎 UI、1 塊局部街景。
   2. **Gate 2**：依 5 維度（描邊、色溫、48px 辨識度、顏藝、材質）微調收斂。
   3. **Gate 3（Golden Lock）**：寫死 `art_tokens.json`、存 `raw_assets/golden_style_ref.png`，將 `batchUnlocked` 改為 `true` 後始得批量產出。
@@ -176,3 +177,4 @@ qi-hustle/
 3. `?debug=1` 可秒切不規則地形、生成道具與測試 5 個 Joker 左右拖曳改寫分數。
 4. 瀏覽器中途重整後，盤面、步數與 `prngState` 100% 原地還原。
 5. `/art-sandbox` 可正常預覽 Gate 1 美術樣板，等待人工簽核。
+6. `npm run qa:playtest` 零 Console/Page Error 通過，並產出 `qa_output/playtest_contact_sheet.png` 供視覺驗收。

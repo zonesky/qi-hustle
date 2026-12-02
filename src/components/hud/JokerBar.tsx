@@ -1,0 +1,122 @@
+import { useRef, useState } from 'react';
+import { useGameStore } from '../../store/useGameStore';
+import { JOKERS_BY_ID } from '../../data';
+import { audioManager } from '../../audio/audioManager';
+
+export function JokerBar() {
+  const jokers = useGameStore((s) => s.jokers);
+  const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
+  const day = useGameStore((s) => s.day);
+  const activeIndex = useGameStore((s) => s.activeJokerHighlightIndex);
+  const phase = useGameStore((s) => s.phase);
+  const reorderJokers = useGameStore((s) => s.reorderJokers);
+  const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
+
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [selectedTip, setSelectedTip] = useState<string | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const startXRef = useRef(0);
+
+  const visible = unlockedUiFeatures.includes('joker_bar_5slot') || day >= 2 || jokers.length > 0;
+  if (!visible) return null;
+
+  const handlePointerDown = (idx: number, e: React.PointerEvent) => {
+    if (phase === 'RESOLVING_MERGE') {
+      skipScoreAnimation();
+      return;
+    }
+    if (!jokers[idx]) return;
+    startXRef.current = e.clientX;
+    setDragIdx(idx);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerUp = (idx: number, e: React.PointerEvent) => {
+    if (dragIdx === null) return;
+    const dx = e.clientX - startXRef.current;
+    if (Math.abs(dx) < 8) {
+      const def = JOKERS_BY_ID[jokers[idx]];
+      if (def) {
+        audioManager.playSfx('sfx_ui_click');
+        setSelectedTip((prev) => (prev === def.description ? null : def.description));
+      }
+      setDragIdx(null);
+      return;
+    }
+
+    if (barRef.current) {
+      const rect = barRef.current.getBoundingClientRect();
+      const slotWidth = rect.width / 5;
+      const targetSlot = Math.max(
+        0,
+        Math.min(jokers.length - 1, Math.floor((e.clientX - rect.left) / slotWidth))
+      );
+      if (targetSlot !== dragIdx) {
+        audioManager.playSfx('sfx_ui_click');
+        reorderJokers(dragIdx, targetSlot);
+      }
+    }
+    setDragIdx(null);
+  };
+
+  return (
+    <section className="px-2.5 py-1">
+      <div
+        ref={barRef}
+        onClick={() => {
+          if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
+        }}
+        className="qh-board-surface grid grid-cols-5 gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5"
+      >
+        {Array.from({ length: 5 }).map((_, idx) => {
+          const jId = jokers[idx];
+          const def = jId ? JOKERS_BY_ID[jId] : null;
+          const isHighlighted = activeIndex === idx;
+          const isDraggingThis = dragIdx === idx;
+
+          if (!def) {
+            return (
+              <div
+                key={`empty-${idx}`}
+                className="flex h-11 items-center justify-center rounded-lg border border-dashed border-[#8C5E35]/60 bg-[#F7EFE2]/50 text-[10px] font-bold text-[#8C5E35]"
+              >
+                空位
+              </div>
+            );
+          }
+
+          return (
+            <div
+              key={`${jId}-${idx}`}
+              onPointerDown={(e) => handlePointerDown(idx, e)}
+              onPointerUp={(e) => handlePointerUp(idx, e)}
+              className={`flex h-11 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform ${
+                isHighlighted
+                  ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
+                  : isDraggingThis
+                    ? 'scale-105 bg-[#FFF8EE] opacity-80'
+                    : 'bg-[#FFF8EE]'
+              }`}
+            >
+              <span className="w-full truncate text-[9px] font-black text-[#4A3525]">
+                {def.name}
+              </span>
+              <span className="text-[9px] font-bold text-[#E85D4A]">
+                {def.effectType === 'add_chips'
+                  ? `+${def.value}`
+                  : def.effectType === 'add_mult'
+                    ? `+${def.value}倍`
+                    : `×${def.value}`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {selectedTip && (
+        <p className="mt-1 rounded-lg border border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-[10px] font-bold text-[#4A3525]">
+          💡 {selectedTip}（左右拖曳可調整觸發順序）
+        </p>
+      )}
+    </section>
+  );
+}

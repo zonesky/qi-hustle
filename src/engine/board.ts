@@ -1,0 +1,867 @@
+import {
+  ITEMS_BY_ID,
+  SPAWNERS_BY_ID,
+  STARTERS_BY_ID,
+  findDarkRecipe,
+  getNextMergeItemId,
+} from '../data';
+import type {
+  BoardCell,
+  BoardLayoutConfig,
+  CellObstacle,
+  CellTerrain,
+  DarkRecipeDefinition,
+  PrngState,
+  StarterId,
+} from '../types/board';
+import { nextFloat, pickOne } from './prng';
+
+export const MAX_BOARD_DIM = 8;
+
+export interface TapSpawnerResult {
+  success: boolean;
+  reason?: 'NO_STEPS' | 'BOARD_FULL' | 'INVALID_SPAWNER' | 'SPAWNER_DISABLED';
+  board: BoardCell[][];
+  stepsLeft: number;
+  spawnedItemId: string | null;
+  spawnedAt: { row: number; col: number } | null;
+  isByproduct: boolean;
+  prdByproductMisses: number;
+  prng: PrngState;
+}
+
+export interface MergeOrSwapResult {
+  success: boolean;
+  action: 'NONE' | 'MOVE' | 'MERGE' | 'DARK_MERGE' | 'SWAP';
+  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL';
+  board: BoardCell[][];
+  resultItemId: string | null;
+  clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
+  quenchedScorched: boolean;
+  feverDelta: number;
+  skippedLevel: boolean;
+  darkRecipe: DarkRecipeDefinition | null;
+  prng: PrngState;
+}
+
+export interface RecycleResult {
+  success: boolean;
+  reason?: 'INVALID_CELL' | 'EMPTY_CELL' | 'LOCKED_CELL' | 'CANNOT_RECYCLE_SPAWNER';
+  board: BoardCell[][];
+  recycledItemId: string | null;
+  goldEarned: number;
+}
+
+export interface ThunderStrikeResult {
+  triggered: boolean;
+  target: { row: number; col: number } | null;
+  outcome: 'UPGRADED' | 'SCORCHED' | 'NONE';
+  board: BoardCell[][];
+  prng: PrngState;
+}
+
+export interface AutoMergeResult {
+  merged: boolean;
+  from: { row: number; col: number } | null;
+  to: { row: number; col: number } | null;
+  resultItemId: string | null;
+  bonusScore: number;
+  board: BoardCell[][];
+}
+
+function charToCellSpec(ch: string): {
+  terrain: CellTerrain;
+  obstacle: CellObstacle;
+  isLocked: boolean;
+} {
+  switch (ch) {
+    case '_':
+      return { terrain: 'VOID', obstacle: 'NONE', isLocked: false };
+    case 'V':
+      return { terrain: 'SPIRIT_VEIN', obstacle: 'NONE', isLocked: false };
+    case 'S':
+      return { terrain: 'SCORCHED', obstacle: 'NONE', isLocked: false };
+    case 'T':
+      return { terrain: 'TOXIC_MIST', obstacle: 'NONE', isLocked: false };
+    case 'W':
+      return { terrain: 'NORMAL', obstacle: 'WEB', isLocked: true };
+    case 'I':
+      return { terrain: 'NORMAL', obstacle: 'ICE', isLocked: true };
+    case 'R':
+      return { terrain: 'NORMAL', obstacle: 'RUBBLE', isLocked: true };
+    case '.':
+    default:
+      return { terrain: 'NORMAL', obstacle: 'NONE', isLocked: false };
+  }
+}
+
+export function cloneBoard(board: BoardCell[][]): BoardCell[][] {
+  return board.map((row) => row.map((cell) => ({ ...cell })));
+}
+
+/**
+ * Parse an irregular ASCII layout into a 2D BoardCell matrix (up to 8x8).
+ */
+export function createBoardFromLayout(layout: BoardLayoutConfig): {
+  board: BoardCell[][];
+  rows: number;
+  cols: number;
+} {
+  const rows = Math.min(layout.asciiMap.length, MAX_BOARD_DIM);
+  const cols = Math.min(
+    layout.asciiMap.reduce((max, line) => Math.max(max, line.length), 0),
+    MAX_BOARD_DIM
+  );
+
+  const board: BoardCell[][] = [];
+  for (let r = 0; r < rows; r++) {
+    const line = layout.asciiMap[r] ?? '';
+    const rowCells: BoardCell[] = [];
+    for (let c = 0; c < cols; c++) {
+      const ch = c < line.length ? line[c] : '_';
+      const spec = charToCellSpec(ch);
+      rowCells.push({
+        row: r,
+        col: c,
+        terrain: spec.terrain,
+        obstacle: spec.obstacle,
+        itemId: null,
+        isLocked: spec.isLocked,
+      });
+    }
+    board.push(rowCells);
+  }
+
+  return { board, rows, cols };
+}
+
+export function isValidCoord(board: BoardCell[][], row: number, col: number): boolean {
+  return row >= 0 && row < board.length && col >= 0 && col < (board[0]?.length ?? 0);
+}
+
+/**
+ * Return all non-VOID cells on the board.
+ */
+export function getPlayableCells(board: BoardCell[][]): BoardCell[] {
+  const result: BoardCell[] = [];
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
+      if (board[r][c].terrain !== 'VOID') {
+        result.push(board[r][c]);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Return all non-VOID, obstacle-free, empty cells on the board.
+ */
+export function getEmptyPlayableCells(board: BoardCell[][]): BoardCell[] {
+  const result: BoardCell[] = [];
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
+      const cell = board[r][c];
+      if (cell.terrain !== 'VOID' && cell.obstacle === 'NONE' && cell.itemId === null) {
+        result.push(cell);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Count empty playable cells (strictly excludes VOID and obstacles).
+ */
+export function countEmptyPlayableCells(board: BoardCell[][]): number {
+  return getEmptyPlayableCells(board).length;
+}
+
+/**
+ * Orthogonal neighbors strictly excluding out-of-bounds and VOID cells.
+ */
+export function getNeighbors(board: BoardCell[][], row: number, col: number): BoardCell[] {
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ];
+  const neighbors: BoardCell[] = [];
+  for (const [dr, dc] of dirs) {
+    const nr = row + dr;
+    const nc = col + dc;
+    if (isValidCoord(board, nr, nc) && board[nr][nc].terrain !== 'VOID') {
+      neighbors.push(board[nr][nc]);
+    }
+  }
+  return neighbors;
+}
+
+/**
+ * Place active spawners and starter-specific terrain/items on a fresh board.
+ */
+export function initializeStageBoard(params: {
+  layout: BoardLayoutConfig;
+  activeSpawners: Array<'spawner_tea' | 'spawner_alchemy'>;
+  starterId: StarterId;
+  prng: PrngState;
+}): {
+  board: BoardCell[][];
+  rows: number;
+  cols: number;
+  prng: PrngState;
+} {
+  const { board, rows, cols } = createBoardFromLayout(params.layout);
+  let currentPrng = params.prng;
+  const starter = STARTERS_BY_ID[params.starterId];
+
+  // Effective spawners respect both stage config and starter whitelist (e.g. boba king disables alchemy)
+  const effectiveSpawners = params.activeSpawners.filter((s) =>
+    starter.activeSpawners.includes(s)
+  );
+
+  // Place spawners on clean NORMAL/SPIRIT_VEIN cells, preferring top/center playable slots
+  const emptyCells = getEmptyPlayableCells(board);
+  for (let i = 0; i < effectiveSpawners.length && emptyCells.length > 0; i++) {
+    const spawnerId = effectiveSpawners[i];
+    // Pick deterministic well-spaced positions: first near top-left/center, second near top-right/center
+    const targetIdx =
+      i === 0
+        ? Math.min(1, emptyCells.length - 1)
+        : Math.max(0, Math.min(emptyCells.length - 1, Math.floor(emptyCells.length / 2)));
+    const chosen = emptyCells.splice(targetIdx, 1)[0];
+    board[chosen.row][chosen.col].itemId = spawnerId;
+  }
+
+  // Starter: dark alchemy spawns initial TOXIC_MIST cells
+  if (starter.initialToxicMistCells > 0) {
+    const candidates = getEmptyPlayableCells(board).filter((c) => c.terrain === 'NORMAL');
+    let placed = 0;
+    let pool = [...candidates];
+    while (placed < starter.initialToxicMistCells && pool.length > 0) {
+      const { item: picked, nextPrng } = pickOne(currentPrng, pool);
+      currentPrng = nextPrng;
+      board[picked.row][picked.col].terrain = 'TOXIC_MIST';
+      pool = pool.filter((c) => !(c.row === picked.row && c.col === picked.col));
+      placed++;
+    }
+  }
+
+  return { board, rows, cols, prng: currentPrng };
+}
+
+/**
+ * Tap a spawner on the board. Costs -1 step.
+ * Uses PRD for byproduct chance (base 15%, +15% per miss, guaranteed on 6th).
+ */
+export function tapSpawner(params: {
+  board: BoardCell[][];
+  row: number;
+  col: number;
+  stepsLeft: number;
+  prng: PrngState;
+  prdByproductMisses: number;
+  starterId: StarterId;
+}): TapSpawnerResult {
+  const { board, row, col, stepsLeft, prng, prdByproductMisses, starterId } = params;
+
+  if (!isValidCoord(board, row, col)) {
+    return {
+      success: false,
+      reason: 'INVALID_SPAWNER',
+      board,
+      stepsLeft,
+      spawnedItemId: null,
+      spawnedAt: null,
+      isByproduct: false,
+      prdByproductMisses,
+      prng,
+    };
+  }
+
+  const cell = board[row][col];
+  const spawnerId = cell.itemId;
+  const spawner = spawnerId ? SPAWNERS_BY_ID[spawnerId] : undefined;
+  if (!spawner || cell.terrain === 'VOID') {
+    return {
+      success: false,
+      reason: 'INVALID_SPAWNER',
+      board,
+      stepsLeft,
+      spawnedItemId: null,
+      spawnedAt: null,
+      isByproduct: false,
+      prdByproductMisses,
+      prng,
+    };
+  }
+
+  const starter = STARTERS_BY_ID[starterId];
+  if (!starter.activeSpawners.includes(spawner.id as 'spawner_tea' | 'spawner_alchemy')) {
+    return {
+      success: false,
+      reason: 'SPAWNER_DISABLED',
+      board,
+      stepsLeft,
+      spawnedItemId: null,
+      spawnedAt: null,
+      isByproduct: false,
+      prdByproductMisses,
+      prng,
+    };
+  }
+
+  if (stepsLeft <= 0) {
+    return {
+      success: false,
+      reason: 'NO_STEPS',
+      board,
+      stepsLeft,
+      spawnedItemId: null,
+      spawnedAt: null,
+      isByproduct: false,
+      prdByproductMisses,
+      prng,
+    };
+  }
+
+  const emptyCells = getEmptyPlayableCells(board);
+  if (emptyCells.length === 0) {
+    return {
+      success: false,
+      reason: 'BOARD_FULL',
+      board,
+      stepsLeft,
+      spawnedItemId: null,
+      spawnedAt: null,
+      isByproduct: false,
+      prdByproductMisses,
+      prng,
+    };
+  }
+
+  // Prefer empty playable cells adjacent to the spawner if available, else any empty playable cell
+  const adjacentEmpty = getNeighbors(board, row, col).filter(
+    (n) => n.obstacle === 'NONE' && n.itemId === null
+  );
+  const candidatePool = adjacentEmpty.length > 0 ? adjacentEmpty : emptyCells;
+
+  const { item: targetCell, nextPrng: prngAfterPick } = pickOne(prng, candidatePool);
+
+  // PRD byproduct roll: base 0.15 + 0.15 * misses (6th attempt -> 0.15 + 0.75 = 0.90, 7th >= 1.0;
+  // spec says "第 6 次必出" => at misses >= 5, force guaranteed!)
+  const chance = prdByproductMisses >= 5 ? 1.0 : spawner.byproductBaseChance + prdByproductMisses * 0.15;
+  const { value: roll, nextPrng: prngAfterRoll } = nextFloat(prngAfterPick);
+  const isByproduct = roll < chance;
+  const spawnedItemId = isByproduct ? spawner.byproductItemId : spawner.primaryItemId;
+  const nextMisses = isByproduct ? 0 : prdByproductMisses + 1;
+
+  const nextBoard = cloneBoard(board);
+  nextBoard[targetCell.row][targetCell.col].itemId = spawnedItemId;
+
+  return {
+    success: true,
+    board: nextBoard,
+    stepsLeft: stepsLeft - 1,
+    spawnedItemId,
+    spawnedAt: { row: targetCell.row, col: targetCell.col },
+    isByproduct,
+    prdByproductMisses: nextMisses,
+    prng: prngAfterRoll,
+  };
+}
+
+/**
+ * Check if two item IDs can merge (standard same-item merge or cross-line dark cuisine).
+ */
+export function canMergeItems(
+  itemAId: string,
+  itemBId: string
+): {
+  canMerge: boolean;
+  resultItemId: string | null;
+  isDarkCuisine: boolean;
+  darkRecipe: DarkRecipeDefinition | null;
+} {
+  if (SPAWNERS_BY_ID[itemAId] || SPAWNERS_BY_ID[itemBId]) {
+    return { canMerge: false, resultItemId: null, isDarkCuisine: false, darkRecipe: null };
+  }
+
+  if (itemAId === itemBId) {
+    const nextId = getNextMergeItemId(itemAId);
+    if (nextId) {
+      return { canMerge: true, resultItemId: nextId, isDarkCuisine: false, darkRecipe: null };
+    }
+    return { canMerge: false, resultItemId: null, isDarkCuisine: false, darkRecipe: null };
+  }
+
+  const dark = findDarkRecipe(itemAId, itemBId);
+  if (dark) {
+    return {
+      canMerge: true,
+      resultItemId: dark.resultItemId,
+      isDarkCuisine: true,
+      darkRecipe: dark,
+    };
+  }
+
+  return { canMerge: false, resultItemId: null, isDarkCuisine: false, darkRecipe: null };
+}
+
+/**
+ * Move, merge, dark-merge, or swap two cells. Costs 0 steps.
+ */
+export function mergeOrSwapCells(params: {
+  board: BoardCell[][];
+  fromRow: number;
+  fromCol: number;
+  toRow: number;
+  toCol: number;
+  prng: PrngState;
+  starterId: StarterId;
+}): MergeOrSwapResult {
+  const { board, fromRow, fromCol, toRow, toCol, prng, starterId } = params;
+
+  if (!isValidCoord(board, fromRow, fromCol) || !isValidCoord(board, toRow, toCol)) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'INVALID_CELL',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  if (fromRow === toRow && fromCol === toCol) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'SAME_CELL',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  const fromCell = board[fromRow][fromCol];
+  const toCell = board[toRow][toCol];
+
+  if (fromCell.terrain === 'VOID' || toCell.terrain === 'VOID') {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'INVALID_CELL',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  if (
+    fromCell.isLocked ||
+    fromCell.obstacle !== 'NONE' ||
+    toCell.isLocked ||
+    toCell.obstacle !== 'NONE'
+  ) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'LOCKED_CELL',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  if (!fromCell.itemId) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'EMPTY_SOURCE',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  const nextBoard = cloneBoard(board);
+
+  // Move to empty cell
+  if (!toCell.itemId) {
+    nextBoard[toRow][toCol].itemId = fromCell.itemId;
+    nextBoard[fromRow][fromCol].itemId = null;
+    return {
+      success: true,
+      action: 'MOVE',
+      board: nextBoard,
+      resultItemId: fromCell.itemId,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      prng,
+    };
+  }
+
+  // Check merge
+  const mergeCheck = canMergeItems(fromCell.itemId, toCell.itemId);
+  if (mergeCheck.canMerge && mergeCheck.resultItemId) {
+    let finalResultId = mergeCheck.resultItemId;
+    let currentPrng = prng;
+    let skippedLevel = false;
+
+    // Starter: Boba King has teaSkipLevelChance to jump +1 extra level on tea merge
+    if (!mergeCheck.isDarkCuisine) {
+      const starter = STARTERS_BY_ID[starterId];
+      const resultItem = ITEMS_BY_ID[finalResultId];
+      if (
+        starter.teaSkipLevelChance > 0 &&
+        resultItem?.line === 'tea' &&
+        resultItem.nextLevelId
+      ) {
+        const { value: roll, nextPrng } = nextFloat(currentPrng);
+        currentPrng = nextPrng;
+        if (roll < starter.teaSkipLevelChance) {
+          finalResultId = resultItem.nextLevelId;
+          skippedLevel = true;
+        }
+      }
+    }
+
+    nextBoard[toRow][toCol].itemId = finalResultId;
+    nextBoard[fromRow][fromCol].itemId = null;
+
+    // Clear orthogonal obstacles around merge target (excluding VOID)
+    const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
+    for (const neighbor of getNeighbors(nextBoard, toRow, toCol)) {
+      if (neighbor.obstacle !== 'NONE') {
+        clearedObstacles.push({
+          row: neighbor.row,
+          col: neighbor.col,
+          obstacle: neighbor.obstacle,
+        });
+        nextBoard[neighbor.row][neighbor.col].obstacle = 'NONE';
+        nextBoard[neighbor.row][neighbor.col].isLocked = false;
+      }
+    }
+
+    // Quench SCORCHED terrain if tea item is merged onto it
+    let quenchedScorched = false;
+    let feverDelta = mergeCheck.isDarkCuisine ? 15 : 10;
+    const finalItem = ITEMS_BY_ID[finalResultId];
+    if (nextBoard[toRow][toCol].terrain === 'SCORCHED' && finalItem?.line === 'tea') {
+      nextBoard[toRow][toCol].terrain = 'NORMAL';
+      quenchedScorched = true;
+      feverDelta += 15;
+    }
+
+    return {
+      success: true,
+      action: mergeCheck.isDarkCuisine ? 'DARK_MERGE' : 'MERGE',
+      board: nextBoard,
+      resultItemId: finalResultId,
+      clearedObstacles,
+      quenchedScorched,
+      feverDelta,
+      skippedLevel,
+      darkRecipe: mergeCheck.darkRecipe,
+      prng: currentPrng,
+    };
+  }
+
+  // Otherwise swap
+  nextBoard[toRow][toCol].itemId = fromCell.itemId;
+  nextBoard[fromRow][fromCol].itemId = toCell.itemId;
+
+  return {
+    success: true,
+    action: 'SWAP',
+    board: nextBoard,
+    resultItemId: toCell.itemId,
+    clearedObstacles: [],
+    quenchedScorched: false,
+    feverDelta: 0,
+    skippedLevel: false,
+    darkRecipe: null,
+    prng,
+  };
+}
+
+/**
+ * Recycle an unlocked non-spawner item for +1 shopGold (0 steps).
+ */
+export function recycleCell(board: BoardCell[][], row: number, col: number): RecycleResult {
+  if (!isValidCoord(board, row, col) || board[row][col].terrain === 'VOID') {
+    return {
+      success: false,
+      reason: 'INVALID_CELL',
+      board,
+      recycledItemId: null,
+      goldEarned: 0,
+    };
+  }
+
+  const cell = board[row][col];
+  if (!cell.itemId) {
+    return {
+      success: false,
+      reason: 'EMPTY_CELL',
+      board,
+      recycledItemId: null,
+      goldEarned: 0,
+    };
+  }
+
+  if (cell.isLocked || cell.obstacle !== 'NONE') {
+    return {
+      success: false,
+      reason: 'LOCKED_CELL',
+      board,
+      recycledItemId: null,
+      goldEarned: 0,
+    };
+  }
+
+  if (SPAWNERS_BY_ID[cell.itemId]) {
+    return {
+      success: false,
+      reason: 'CANNOT_RECYCLE_SPAWNER',
+      board,
+      recycledItemId: null,
+      goldEarned: 0,
+    };
+  }
+
+  const nextBoard = cloneBoard(board);
+  const recycledItemId = nextBoard[row][col].itemId;
+  nextBoard[row][col].itemId = null;
+
+  return {
+    success: true,
+    board: nextBoard,
+    recycledItemId,
+    goldEarned: 1,
+  };
+}
+
+/**
+ * Gravity drop within columns, strictly skipping VOID and locked/obstacle cells.
+ */
+export function applyGravityDrop(board: BoardCell[][]): BoardCell[][] {
+  const nextBoard = cloneBoard(board);
+  const rows = nextBoard.length;
+  const cols = nextBoard[0]?.length ?? 0;
+
+  for (let c = 0; c < cols; c++) {
+    // Scan bottom-up; items can fall into lower empty playable cells in the same contiguous non-VOID/non-locked segment
+    let writeRow = rows - 1;
+    while (writeRow >= 0) {
+      const target = nextBoard[writeRow][c];
+      if (target.terrain === 'VOID' || target.obstacle !== 'NONE' || target.isLocked) {
+        writeRow--;
+        continue;
+      }
+      if (target.itemId !== null) {
+        writeRow--;
+        continue;
+      }
+
+      // Find nearest movable item above in the same column without crossing VOID/obstacles
+      let readRow = writeRow - 1;
+      let foundRow = -1;
+      while (readRow >= 0) {
+        const src = nextBoard[readRow][c];
+        if (src.terrain === 'VOID' || src.obstacle !== 'NONE' || src.isLocked) {
+          break;
+        }
+        if (src.itemId !== null && !SPAWNERS_BY_ID[src.itemId]) {
+          foundRow = readRow;
+          break;
+        }
+        readRow--;
+      }
+
+      if (foundRow !== -1) {
+        nextBoard[writeRow][c].itemId = nextBoard[foundRow][c].itemId;
+        nextBoard[foundRow][c].itemId = null;
+        writeRow--;
+      } else {
+        writeRow--;
+      }
+    }
+  }
+
+  return nextBoard;
+}
+
+/**
+ * Remap retained items from a previous stage board to a new layout, never landing on VOID.
+ */
+export function remapItemsToNewLayout(params: {
+  oldBoard: BoardCell[][];
+  newLayout: BoardLayoutConfig;
+  activeSpawners: Array<'spawner_tea' | 'spawner_alchemy'>;
+  starterId: StarterId;
+  prng: PrngState;
+}): {
+  board: BoardCell[][];
+  rows: number;
+  cols: number;
+  prng: PrngState;
+} {
+  const init = initializeStageBoard({
+    layout: params.newLayout,
+    activeSpawners: params.activeSpawners,
+    starterId: params.starterId,
+    prng: params.prng,
+  });
+
+  // Collect non-spawner items from oldBoard
+  const retainedItems: Array<{ itemId: string; oldRow: number; oldCol: number }> = [];
+  for (let r = 0; r < params.oldBoard.length; r++) {
+    for (let c = 0; c < params.oldBoard[r].length; c++) {
+      const cell = params.oldBoard[r][c];
+      if (cell.terrain !== 'VOID' && cell.itemId && !SPAWNERS_BY_ID[cell.itemId]) {
+        retainedItems.push({ itemId: cell.itemId, oldRow: r, oldCol: c });
+      }
+    }
+  }
+
+  const nextBoard = cloneBoard(init.board);
+  for (const item of retainedItems) {
+    const empty = getEmptyPlayableCells(nextBoard);
+    if (empty.length === 0) break;
+    // Map to nearest valid empty playable cell by Manhattan distance
+    empty.sort(
+      (a, b) =>
+        Math.abs(a.row - item.oldRow) +
+        Math.abs(a.col - item.oldCol) -
+        (Math.abs(b.row - item.oldRow) + Math.abs(b.col - item.oldCol))
+    );
+    const dest = empty[0];
+    nextBoard[dest.row][dest.col].itemId = item.itemId;
+  }
+
+  return {
+    board: nextBoard,
+    rows: init.rows,
+    cols: init.cols,
+    prng: init.prng,
+  };
+}
+
+/**
+ * Thunder strike mechanic (strictly operates on playableCells, never VOID).
+ */
+export function applyThunderStrike(board: BoardCell[][], prng: PrngState): ThunderStrikeResult {
+  const candidates = getPlayableCells(board).filter(
+    (c) => c.obstacle === 'NONE' && (!c.itemId || !SPAWNERS_BY_ID[c.itemId])
+  );
+  if (candidates.length === 0) {
+    return { triggered: false, target: null, outcome: 'NONE', board, prng };
+  }
+
+  const { item: target, nextPrng: prng1 } = pickOne(prng, candidates);
+  const { value: roll, nextPrng: prng2 } = nextFloat(prng1);
+  const nextBoard = cloneBoard(board);
+
+  if (target.itemId) {
+    const item = ITEMS_BY_ID[target.itemId];
+    if (item && item.level <= 3 && roll < 0.55) {
+      const upgradedId = item.line === 'alchemy' ? 'alchemy_4' : 'tea_4';
+      nextBoard[target.row][target.col].itemId = upgradedId;
+      return {
+        triggered: true,
+        target: { row: target.row, col: target.col },
+        outcome: 'UPGRADED',
+        board: nextBoard,
+        prng: prng2,
+      };
+    }
+  }
+
+  nextBoard[target.row][target.col].terrain = 'SCORCHED';
+  return {
+    triggered: true,
+    target: { row: target.row, col: target.col },
+    outcome: 'SCORCHED',
+    board: nextBoard,
+    prng: prng2,
+  };
+}
+
+/**
+ * Auto-merge two identical low-level items (for Chill Mart / Danny's Cats).
+ */
+export function applyAutoMerge(board: BoardCell[][], maxLevel = 3): AutoMergeResult {
+  const byItemId = new Map<string, BoardCell[]>();
+  for (const cell of getPlayableCells(board)) {
+    if (!cell.itemId || cell.isLocked || cell.obstacle !== 'NONE') continue;
+    if (SPAWNERS_BY_ID[cell.itemId]) continue;
+    const def = ITEMS_BY_ID[cell.itemId];
+    if (!def || def.level > maxLevel || !def.nextLevelId) continue;
+
+    const list = byItemId.get(cell.itemId) ?? [];
+    list.push(cell);
+    byItemId.set(cell.itemId, list);
+  }
+
+  for (const [, cells] of byItemId) {
+    if (cells.length >= 2) {
+      const [first, second] = cells;
+      const nextId = getNextMergeItemId(first.itemId!);
+      if (!nextId) continue;
+
+      const nextBoard = cloneBoard(board);
+      nextBoard[first.row][first.col].itemId = null;
+      nextBoard[second.row][second.col].itemId = nextId;
+      const upgradedDef = ITEMS_BY_ID[nextId];
+
+      return {
+        merged: true,
+        from: { row: first.row, col: first.col },
+        to: { row: second.row, col: second.col },
+        resultItemId: nextId,
+        bonusScore: upgradedDef ? Math.round(upgradedDef.baseScore * 0.5) : 20,
+        board: nextBoard,
+      };
+    }
+  }
+
+  return {
+    merged: false,
+    from: null,
+    to: null,
+    resultItemId: null,
+    bonusScore: 0,
+    board,
+  };
+}

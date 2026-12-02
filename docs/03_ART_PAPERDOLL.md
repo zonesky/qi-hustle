@@ -108,18 +108,18 @@ export interface CharacterLoadout {
 ## 3. $0 美術生產 Workflow 與 Master Prompt 模板庫
 
 ### 3.1 防吞色與標準流程
-* **嚴禁純白底**：因 `bobo` 與靈茶杯帶有白色，AI 生圖一律使用 **`#00FF00` 純綠幕背景** 搭配 `rembg` 去背。
-* **新角色 3 步驟上架 SOP**：`characters.json` 建檔 → 生出綠幕素體跑 `asset_pipeline.py` → 填寫 7 組 `AnchorTransform` 並跑 `paperdoll_qa.py` 驗收，立即繼承全遊戲所有通用配件。
+* **嚴禁純白底與綠幕**：因 `bobo` 與靈茶杯帶有白色，且茶葉、煉丹草藥與阿宏圍裙皆含綠色，AI 生圖一律使用 **`#FF00FF` 純洋紅鍵值背景** 搭配 `rembg` 複合去背與 Union Bounding Box 對齊（統一使用 `src/data/art_tokens.json` 的 `buildAssetPrompt()` 鎖定畫風）。
+* **新角色 3 步驟上架 SOP**：`characters.json` 建檔 → 生出 `#FF00FF` 洋紅底素體跑 `asset_pipeline.py` → 填寫 7 組 `AnchorTransform` 並跑 `paperdoll_qa.py` 驗收，立即繼承全遊戲所有通用配件。
 
 ### 3.2 Master Prompt 模板（固定掛載 `raw_assets/golden_style_ref.png`）
 * **全域風格前綴（`[Global Style Prefix]`）**：
   > `Warm hand-painted watercolor indie game art, cozy Taiwanese Xianxia street aesthetic, thick slightly wobbly dark brown ink outlines (#4A3525), soft pastel warm color palette, gentle top-left lighting, charming sticker-like aesthetic, no 3D render, no photorealism, no metallic RPG gloss.`
 * **3×3 道具網格模板**：
-  > `[Global Style Prefix]. A clean 3x3 grid sprite sheet of 9 game item icons on a solid flat #00FF00 chroma-key green background, clearly separated with generous margins, no grid lines, no text labels. Showing evolution from Lv.1 to Lv.9 of [產線描述]. Consistent 3/4 top-down icon view, bold readable silhouettes.`
+  > `[Global Style Prefix]. A clean 3x3 grid sprite sheet of 9 game item icons on a solid flat #FF00FF chroma-key magenta background, clearly separated with generous margins, no grid lines, no text labels. Showing evolution from Lv.1 to Lv.9 of [產線描述]. Consistent 3/4 top-down icon view, bold readable silhouettes.`
 * **2.5D 獨立家具模板**：
-  > `[Global Style Prefix]. Single isometric 2.5D game prop in strict 45-degree dimetric projection, isolated on solid flat #00FF00 green background, cast shadow omitted. Subject: [單一家具描述]. Hand-painted cozy texture.`
+  > `[Global Style Prefix]. Single isometric 2.5D game prop in strict 45-degree dimetric projection, isolated on solid flat #FF00FF magenta background, cast shadow omitted. Subject: [單一家具描述]. Hand-painted cozy texture.`
 * **2D 獨立角色素體模板（鎖定五人性別與剪影關鍵字）**：
-  > `[Global Style Prefix]. Cute chubby comedic 2D paper cutout game character sprite, front-facing slight 3/4 view, isolated on solid flat #00FF00 green background, blank face or minimal dot eyes for expression overlay. Character: [替換下方角色關鍵字]. Thick wobbly dark brown outline, flat pastel shading.`
+  > `[Global Style Prefix]. Cute chubby comedic 2D paper cutout game character sprite, front-facing slight 3/4 view, isolated on solid flat #FF00FF magenta background, blank face or minimal dot eyes for expression overlay. Character: [替換下方角色關鍵字]. Thick wobbly dark brown outline, flat pastel shading.`
   * **`bobo`**：`cute chubby female mochi spirit girl, soft pastel rosy cheeks, small cute ribbon or sprout accent`
   * **`ahong`**：`tired Taiwanese male convenience store worker in loose Taoist robe and green apron, slightly slouched posture, chicken-leg bento box on waist`
   * **`dandan`**：`glamorous tall female Xianxia socialite lady, chic fur-trimmed Taoist robe, hand on hip confident pose, sparkling jewelry accents`
@@ -130,7 +130,7 @@ export interface CharacterLoadout {
 
 ## 4. Python 自動化後處理與 QA 腳本規格（`tools/`）
 
-1. **`tools/asset_pipeline.py`**：讀取 `raw_assets/config.json` → 3×3 網格切圖 → `rembg`（`birefnet-general`）免費去背 ＋ 綠幕消殘色（Despill）→ 套用統一暖色 LUT → 膨脹 Alpha 繪製 `2px #4A3525` 貼紙外框 → 輸出 WebP（道具 `128×128px`）至 `public/assets/` 並自動更新 `src/data/assetsManifest.ts`。
+1. **`tools/asset_pipeline.py`**：讀取 `src/data/art_tokens.json` 規格 → 3×3 網格切圖 → `#FF00FF` 洋紅鍵值消除 ＋ `rembg` 免費去背 → 套用統一暖色 LUT → 膨脹 Alpha 繪製 `2px #4A3525` 貼紙外框 → Union Bounding Box 統一對齊 → 輸出 WebP（道具 `128×128px`）至 `public/assets/` 並於 `src/data/assetsManifest.ts` 將對應項目改為 `approved`。
 2. **`tools/qa_contact_sheet.py`**：將處理完的道具縮小為 `48×48px` 貼上模擬木質盤面輸出 `qa_preview.png`，驗收手機端辨識度。
 3. **`tools/paperdoll_qa.py`**：讀取 `CharacterRigConfig` 與配件，隨機混搭生成 20 組極端穿搭輸出 `qa_paperdoll_grid.png`，驗收錨點與防穿模。
 

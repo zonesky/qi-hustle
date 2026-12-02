@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
+  "outlineHex": "#4A3525",
+  "chromaKeyHex": "#FF00FF",
+  "palette": {
+    "paper": "#F7EFE2",
+    "woodLight": "#C89B6E",
+    "woodDark": "#8C5E35",
+    "vermilion": "#E85D4A",
+    "spiritGold": "#F4B942"
+  },
+  "styleDirection": {
+    "medium": "2D hand-drawn warm gouache and thick rounded ink lineart in dark cocoa brown (#4A3525, strictly never pure black #000000), cozy Taiwanese street-market wuxia sticker illustration",
+    "silhouette": "chibi rounded mochi proportions with bold readable silhouette at 48x48px mobile icon scale, expressive slapstick anime face features",
+    "paletteHierarchy": "warm xuan-paper cream (#F7EFE2) and light wood (#C89B6E) base, medium dark wood (#8C5E35) props, high-contrast vermilion (#E85D4A) and spirit gold (#F4B942) focal signals",
+    "lightingMood": "soft warm afternoon lantern daylight, gentle cel-shaded volume without harsh shadows or photorealistic reflections",
+    "perspective": "clean flat frontal 2D icon/character sheet view for sprites; warm 2.5D cozy isometric tea-shop view for diorama props"
+  },
+  "stylePrefix": "2D hand-drawn warm gouache sticker illustration, thick rounded dark cocoa brown (#4A3525) ink lineart, zero pure black (#000000), cozy Taiwanese street-market xuanxia aesthetic, bold chibi silhouette readable at 48px, warm xuan-paper cream (#F7EFE2) and light wood (#C89B6E) palette with vermilion (#E85D4A) and spirit gold (#F4B942) accents, soft cel-shading",
+  "negativePrompt": "photorealistic, 3D render, pure black #000000 outline, neon cyberpunk, cluttered background, text, watermark, cropped subject, multiple characters, green screen",
+  "categoryFraming": {
+    "item_icon": "single centered game item icon, full object inside frame with at least 12% margin on all sides, isolated on flat uniform #FF00FF solid magenta chroma-key background, no drop shadow on background",
+    "character_base": "single full-body character standing front-facing in neutral idle pose, full head-to-toe inside frame with at least 10% top and bottom margin, isolated on flat uniform #FF00FF solid magenta chroma-key background, no cast shadow on floor",
+    "diorama_prop": "single isometric 2.5D Taiwanese wooden tea-shop prop, clean silhouette, isolated on flat uniform #FF00FF solid magenta chroma-key background"
+  }
+}

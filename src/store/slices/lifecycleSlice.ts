@@ -1,0 +1,249 @@
+import type { ActiveRunSnapshot } from '../../types/board';
+import {
+  EPISODES_BY_ID,
+  LAYOUTS_BY_ID,
+  STAGES_BY_DAY,
+  getUnlockedFeaturesForDay,
+} from '../../data';
+import {
+  applyThunderStrike,
+  cloneBoard,
+  createPrng,
+  generateOrdersForStage,
+  getPlayableCells,
+  initializeStageBoard,
+} from '../../engine';
+import { audioManager } from '../../audio/audioManager';
+import {
+  SCHEMA_VERSION,
+  STORAGE_KEY,
+  type GameSliceCreator,
+  type GameStoreState,
+  getEffectiveSpawners,
+  loadMetaUnlocked,
+  writeAtomicSnapshot,
+} from '../storeHelpers';
+
+export type LifecycleSlice = Pick<
+  GameStoreState,
+  | 'hydrateFromStorage'
+  | 'unlockShutter'
+  | 'startNewRun'
+  | 'selectStarterAndStart'
+  | 'advanceDialogue'
+  | 'skipDialogue'
+  | 'restartRun'
+  | 'enqueueEvent'
+  | 'flushPendingQueue'
+  | 'setHintPair'
+  | 'setHapticsEnabled'
+>;
+
+export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get) => ({
+  hydrateFromStorage: () => {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const snap = JSON.parse(raw) as ActiveRunSnapshot;
+      if (snap.schemaVersion !== SCHEMA_VERSION || !Array.isArray(snap.board)) return;
+      set({
+        prngState: snap.prngState,
+        day: snap.day,
+        starterId: snap.starterId,
+        board: snap.board,
+        rows: snap.rows,
+        cols: snap.cols,
+        jokers: snap.jokers,
+        stepsLeft: snap.stepsLeft,
+        stageScore: snap.stageScore,
+        targetScore: snap.targetScore,
+        shopGold: snap.shopGold,
+        orders: snap.orders,
+        recipeLevels: snap.recipeLevels,
+        feverCharge: snap.feverCharge,
+        flipTableUsed: snap.flipTableUsed,
+        prdByproductMisses: snap.prdByproductMisses,
+        prdShopRerollMisses: snap.prdShopRerollMisses,
+        unlockedUiFeatures: snap.unlockedUiFeatures,
+      });
+    } catch {
+      // Corrupted save fallback
+    }
+  },
+
+  unlockShutter: () => {
+    const state = get();
+    const hasSavedRun =
+      typeof window !== 'undefined' && Boolean(window.localStorage.getItem(STORAGE_KEY));
+    if (hasSavedRun) {
+      set({ phase: 'IDLE', audioUnlocked: true });
+      return;
+    }
+    const stage = STAGES_BY_DAY[state.day];
+    const introEp = stage?.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
+    if (introEp) {
+      set({
+        phase: 'DIALOGUE_LOCK',
+        activeEpisode: introEp,
+        dialogueLineIndex: 0,
+        audioUnlocked: true,
+      });
+    } else {
+      set({ phase: 'IDLE', audioUnlocked: true });
+      writeAtomicSnapshot(get());
+    }
+  },
+
+  startNewRun: (starterId, startDay = 1) => {
+    const stage = STAGES_BY_DAY[startDay] ?? STAGES_BY_DAY[1];
+    const layout = LAYOUTS_BY_ID[stage.layoutId];
+    const prng0 = createPrng(`qi-hustle-${Date.now()}`);
+    const built = initializeStageBoard({
+      layout,
+      activeSpawners: stage.activeSpawners,
+      starterId,
+      prng: prng0,
+    });
+    const ord = generateOrdersForStage({
+      day: startDay,
+      activeSpawners: getEffectiveSpawners(startDay, starterId),
+      prng: built.prng,
+    });
+    const metaUnlocked = loadMetaUnlocked();
+    const features = metaUnlocked
+      ? getUnlockedFeaturesForDay(7)
+      : getUnlockedFeaturesForDay(startDay);
+
+    const introEp = stage.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
+
+    set({
+      day: startDay,
+      starterId,
+      prngState: ord.nextPrng,
+      board: built.board,
+      rows: built.rows,
+      cols: built.cols,
+      jokers: [],
+      stepsLeft: stage.maxSteps,
+      stageScore: 0,
+      targetScore: stage.targetScore,
+      shopGold: 0,
+      orders: ord.orders,
+      recipeLevels: { tea: 1, alchemy: 1 },
+      feverCharge: 0,
+      flipTableUsed: false,
+      prdByproductMisses: 0,
+      prdShopRerollMisses: 0,
+      unlockedUiFeatures: features,
+      pendingQueue: [],
+      inspectedTarget: null,
+      softlockWarning: false,
+      hintPair: null,
+      settlement: null,
+      showStarterSelect: false,
+      activeEpisode: introEp ?? null,
+      dialogueLineIndex: 0,
+      phase: introEp ? 'DIALOGUE_LOCK' : 'IDLE',
+    });
+
+    if (!introEp) {
+      writeAtomicSnapshot(get());
+    }
+  },
+
+  selectStarterAndStart: (starterId) => {
+    get().startNewRun(starterId, 1);
+  },
+
+  advanceDialogue: () => {
+    const state = get();
+    if (!state.activeEpisode) {
+      set({ phase: 'IDLE', dialogueLineIndex: 0 });
+      writeAtomicSnapshot(get());
+      return;
+    }
+    const nextIdx = state.dialogueLineIndex + 1;
+    if (nextIdx < state.activeEpisode.lines.length) {
+      set({ dialogueLineIndex: nextIdx });
+    } else {
+      set({ activeEpisode: null, dialogueLineIndex: 0, phase: 'IDLE' });
+      writeAtomicSnapshot(get());
+      get().flushPendingQueue();
+    }
+  },
+
+  skipDialogue: () => {
+    set({ activeEpisode: null, dialogueLineIndex: 0, phase: 'IDLE' });
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  restartRun: () => {
+    set({ showStarterSelect: true, settlement: null });
+  },
+
+  enqueueEvent: (event) => {
+    const state = get();
+    if (state.phase === 'DRAGGING' || state.phase === 'RESOLVING_MERGE') {
+      set({ pendingQueue: [...state.pendingQueue, event] });
+      return;
+    }
+    set({ pendingQueue: [...state.pendingQueue, event] });
+    if (state.phase === 'IDLE') {
+      get().flushPendingQueue();
+    }
+  },
+
+  flushPendingQueue: () => {
+    const state = get();
+    if (state.phase !== 'IDLE' || state.pendingQueue.length === 0) return;
+    const [nextEvent, ...rest] = state.pendingQueue;
+    set({ phase: 'ENV_TICK', pendingQueue: rest });
+
+    window.setTimeout(() => {
+      const cur = get();
+      if (nextEvent.type === 'TRIGGER_DIALOGUE') {
+        const ep = EPISODES_BY_ID[nextEvent.episodeId];
+        if (ep) {
+          set({ phase: 'DIALOGUE_LOCK', activeEpisode: ep, dialogueLineIndex: 0 });
+          return;
+        }
+      }
+      if (nextEvent.type === 'THUNDER_STRIKE') {
+        const strike = applyThunderStrike(cur.board, cur.prngState);
+        if (strike.triggered) {
+          audioManager.playSfx('sfx_thunder_zap');
+          set({
+            board: strike.board,
+            prngState: strike.prng,
+            lastActionToast:
+              strike.outcome === 'UPGRADED' ? '雷劫神助！道具劈升一階！' : '雷劫劈焦了格子！',
+          });
+        }
+      }
+      if (nextEvent.type === 'FRIEND_DELIVERY') {
+        const empty = getPlayableCells(cur.board).find(
+          (c) => c.itemId === null && c.obstacle === 'NONE'
+        );
+        if (empty) {
+          const nextBoard = cloneBoard(cur.board);
+          nextBoard[empty.row][empty.col].itemId = nextEvent.itemId;
+          audioManager.playSfx('sfx_sword_whoosh');
+          set({
+            board: nextBoard,
+            lastActionToast: `收到 ${nextEvent.fromNickname} 飛劍外送！`,
+          });
+        }
+      }
+      set({ phase: 'IDLE' });
+      writeAtomicSnapshot(get());
+      if (get().pendingQueue.length > 0) {
+        get().flushPendingQueue();
+      }
+    }, 300);
+  },
+
+  setHintPair: (pair) => set({ hintPair: pair }),
+  setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
+});
