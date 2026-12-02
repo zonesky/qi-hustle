@@ -191,6 +191,8 @@ async function main(): Promise<void> {
       await desktopPage.evaluate(() => {
         window.__qiGame!.sendAction('jumpDay', 3);
         window.__qiGame!.sendAction('dismissDayGuide');
+        window.__qiGame!.sendAction('addJoker', 'joker_bobo_smile');
+        window.__qiGame!.sendAction('addJoker', 'joker_ahong_bento');
         window.__qiGame!.sendAction('addResources', { steps: 10, gold: 30, fever: 50 });
         window.__qiGame!.sendAction('openShop');
       });

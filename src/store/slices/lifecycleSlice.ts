@@ -1,5 +1,6 @@
 import type { ActiveRunSnapshot } from '../../types/board';
 import {
+  DEFAULT_MAX_JOKER_SLOTS,
   EPISODES_BY_ID,
   LAYOUTS_BY_ID,
   STAGES_BY_DAY,
@@ -80,6 +81,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
           extractBoardItemIds(snap.board)
         ),
         seenGuideDays: Array.isArray(snap.seenGuideDays) ? snap.seenGuideDays : [],
+        maxJokerSlots: snap.maxJokerSlots ?? DEFAULT_MAX_JOKER_SLOTS,
+        pendingBoosters: Array.isArray(snap.pendingBoosters) ? snap.pendingBoosters : [],
+        overdraftStepsUsed: snap.overdraftStepsUsed ?? 0,
       });
     } catch {
       // Corrupted save fallback
@@ -164,6 +168,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         extractBoardItemIds(built.board)
       ),
       seenGuideDays: [],
+      maxJokerSlots: DEFAULT_MAX_JOKER_SLOTS,
+      pendingBoosters: [],
+      overdraftStepsUsed: 0,
       pendingQueue: [],
       inspectedTarget: null,
       highlightedSpawnerId: null,

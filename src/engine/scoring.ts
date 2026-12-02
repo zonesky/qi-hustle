@@ -255,29 +255,60 @@ export function reorderJokers(
 }
 
 /**
+ * Aggregate overdraft allowance and penalty/interest rules across equipped Jokers.
+ */
+export function getOverdraftConfig(jokers: readonly string[]): {
+  maxOverdraftSteps: number;
+  penaltyPerStep: number;
+  interestFlat: number;
+} {
+  let maxOverdraftSteps = 0;
+  let penaltyPerStep = 0;
+  let interestFlat = 0;
+  for (const jokerId of jokers) {
+    const def = JOKERS_BY_ID[jokerId];
+    if (!def) continue;
+    maxOverdraftSteps += def.overdraftLimit ?? 0;
+    penaltyPerStep += def.overdraftPenaltyPerStep ?? 0;
+    interestFlat += def.overdraftInterestFlat ?? 0;
+  }
+  return { maxOverdraftSteps, penaltyPerStep, interestFlat };
+}
+
+/**
  * Compute end-of-stage shopGold payout (strictly separated from stageScore).
  */
 export function calculateStageSettleGold(params: {
   currentGold: number;
   stepsLeft: number;
   basePay?: number;
+  overdraftStepsUsed?: number;
+  overdraftPenaltyPerStep?: number;
+  overdraftInterestFlat?: number;
 }): {
   basePay: number;
   stepsBonus: number;
   interest: number;
+  overdraftPenalty: number;
+  overdraftInterest: number;
   totalEarned: number;
   nextShopGold: number;
 } {
   const basePay = params.basePay ?? 5;
   const stepsBonus = Math.max(0, Math.floor(params.stepsLeft / 3));
   const interest = Math.min(5, Math.max(0, Math.floor(params.currentGold / 5)));
-  const totalEarned = basePay + stepsBonus + interest;
+  const used = Math.max(0, params.overdraftStepsUsed ?? 0);
+  const overdraftPenalty = used > 0 ? used * (params.overdraftPenaltyPerStep ?? 0) : 0;
+  const overdraftInterest = used > 0 ? (params.overdraftInterestFlat ?? 0) : 0;
+  const totalEarned = basePay + stepsBonus + interest - overdraftPenalty - overdraftInterest;
   return {
     basePay,
     stepsBonus,
     interest,
+    overdraftPenalty,
+    overdraftInterest,
     totalEarned,
-    nextShopGold: params.currentGold + totalEarned,
+    nextShopGold: Math.max(0, params.currentGold + totalEarned),
   };
 }
 

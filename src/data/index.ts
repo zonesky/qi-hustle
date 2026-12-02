@@ -10,3 +10,4 @@ export * from './gacha';
 export * from './narrative';
 export * from './tuning';
 export * from './guides';
+export * from './shopBoosters';

@@ -1,168 +1,812 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { JOKERS_BY_ID } from '../../data';
+import {
+  JOKERS_BY_ID,
+  MAX_JOKER_SLOTS_CAP,
+  RECIPE_UPGRADE_COST,
+  SHOP_BOOSTERS_BY_ID,
+  SLOT_UNLOCK_COST,
+} from '../../data';
+import type { JokerDefinition, ShopBoosterId } from '../../types/board';
 import { audioManager } from '../../audio/audioManager';
+import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
+
+type ShopSelection =
+  | { kind: 'joker'; jokerId: string }
+  | { kind: 'recipe'; line: 'tea' | 'alchemy' }
+  | { kind: 'booster'; boosterId: ShopBoosterId }
+  | { kind: 'slot_unlock' }
+  | { kind: 'equipped'; slotIndex: number }
+  | null;
+
+function formatJokerEffectBadge(def: JokerDefinition): string {
+  if (def.effectType === 'add_chips') return `+${def.value}`;
+  if (def.effectType === 'add_mult') return `+${def.value}倍`;
+  return `×${def.value}`;
+}
+
+function getJokerEffectShort(def: JokerDefinition): string {
+  if (def.overdraftLimit) return `透支${def.overdraftLimit}步 · ${formatJokerEffectBadge(def)}`;
+  if (def.condition.kind === 'item_line') {
+    return `${def.condition.line === 'tea' ? '靈茶' : '煉丹'} ${formatJokerEffectBadge(def)}`;
+  }
+  if (def.condition.kind === 'empty_cells_each') return `每空格 +${def.value}`;
+  if (def.condition.kind === 'dark_cuisine') return `暗黑料理 ×${def.value}`;
+  if (def.condition.kind === 'fever_active') return `狂熱 ×${def.value}`;
+  if (def.condition.kind === 'min_level') return `Lv.${def.condition.minLevel}+ ${formatJokerEffectBadge(def)}`;
+  if (def.condition.kind === 'probability_min_level') return `Lv.${def.condition.minLevel}+ 機率×${def.value}`;
+  return `交單 ${formatJokerEffectBadge(def)}`;
+}
+
+function getEffectBadgeColor(def: JokerDefinition): string {
+  if (def.effectType === 'add_chips') return 'bg-[#A8D8EA] text-[#4A3525]';
+  if (def.effectType === 'add_mult') return 'bg-[#F7A072] text-[#4A3525]';
+  return 'bg-[#F4B942] text-[#4A3525]';
+}
+
+function getCategoryTagColor(tag?: string): string {
+  if (tag === '店長推薦' || tag === '透支風險') return 'bg-[#B83A2A] text-[#FFF8EE]';
+  if (tag === '急單特化' || tag === '盤面輔助' || tag === '狂熱爆發') return 'bg-[#A8D8EA] text-[#4A3525]';
+  return 'bg-[#F7A072] text-[#4A3525]';
+}
+
+function JokerStickerIcon({ def }: { def: JokerDefinition }) {
+  if (def.overdraftLimit) {
+    return (
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="6" y="5" width="20" height="22" rx="3" fill="#FFF3C4" stroke="#4A3525" strokeWidth="2.2" />
+        <path d="M11 11h10M11 16h10M11 21h6" stroke="#B83A2A" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="23" cy="22" r="4" fill="#F4B942" stroke="#4A3525" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (def.effectType === 'add_chips') {
+    return (
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M12 8h8l1 3H11l1-3Z" fill="#F4B942" stroke="#4A3525" strokeWidth="2" />
+        <ellipse cx="16" cy="18" rx="8" ry="7" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+        <path d="M8 16L4 13v4l4 2" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M24 14c3 0 4 2 4 4s-1 4-4 4" stroke="#4A3525" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (def.effectType === 'add_mult') {
+    return (
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="17" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+        <path d="M10 15h12" stroke="#4A3525" strokeWidth="2" />
+        <circle cx="16" cy="20" r="2" fill="#4A3525" />
+        <path d="M16 5v3" stroke="#4A3525" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M7 10h18l-2 10a7 7 0 0 1-14 0L7 10Z" fill="#A8D8EA" stroke="#4A3525" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M12 25h8M16 20v5" stroke="#4A3525" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ShopkeeperCatSvg() {
+  return (
+    <svg width="64" height="72" viewBox="0 0 80 88" fill="none" aria-label="靈貓掌櫃紙板立牌" className="lg:h-[80px] lg:w-[72px]">
+      <path
+        d="M18 22 L14 8 L28 16 C35 13 45 13 52 16 L66 8 L62 22 C67 28 69 36 66 44 C70 52 68 68 62 76 L18 76 C12 68 10 52 14 44 C11 36 13 28 18 22 Z"
+        fill="#FFF8EE"
+        stroke="#FFF8EE"
+        strokeWidth="6"
+        strokeLinejoin="round"
+      />
+      <path d="M20 24 L17 11 L30 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M60 24 L63 11 L50 18 Z" fill="#F7EFE2" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M21 21 L19.5 14.5 L26 18 Z" fill="#F7A072" />
+      <path d="M59 21 L60.5 14.5 L54 18 Z" fill="#F7A072" />
+      <ellipse cx="40" cy="31" rx="21" ry="16" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.5" />
+      <path d="M25 20 C31 15 39 15 44 18 C39 23 30 24 25 20 Z" fill="#F7A072" stroke="#4A3525" strokeWidth="1.8" />
+      <circle cx="40" cy="21" r="4" fill="#F4B942" stroke="#4A3525" strokeWidth="1.8" />
+      <circle cx="32" cy="32" r="2.3" fill="#4A3525" />
+      <circle cx="48" cy="32" r="2.3" fill="#4A3525" />
+      <ellipse cx="26" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
+      <ellipse cx="54" cy="36" rx="3" ry="1.8" fill="#F7A072" opacity="0.75" />
+      <path d="M36 36 Q40 39.5 44 36" stroke="#4A3525" strokeWidth="2" strokeLinecap="round" />
+      <path d="M22 46 C22 43 58 43 58 46 L62 74 L18 74 Z" fill="#E85D4A" stroke="#4A3525" strokeWidth="2.5" strokeLinejoin="round" />
+      <rect x="27" y="51" width="26" height="23" rx="3" fill="#FFF3C4" stroke="#4A3525" strokeWidth="2" />
+      <circle cx="24" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
+      <circle cx="56" cy="57" r="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
+      <rect x="14" y="74" width="52" height="7" rx="3.5" fill="#C89B6E" stroke="#4A3525" strokeWidth="2.2" />
+    </svg>
+  );
+}
 
 export function ShopModal() {
   const phase = useGameStore((s) => s.phase);
   const day = useGameStore((s) => s.day);
   const shopGold = useGameStore((s) => s.shopGold);
   const jokers = useGameStore((s) => s.jokers);
+  const maxJokerSlots = useGameStore((s) => s.maxJokerSlots);
+  const pendingBoosters = useGameStore((s) => s.pendingBoosters);
   const shopOfferings = useGameStore((s) => s.shopOfferings);
   const shopRerollCount = useGameStore((s) => s.shopRerollCount);
   const recipeLevels = useGameStore((s) => s.recipeLevels);
   const buyShopJoker = useGameStore((s) => s.buyShopJoker);
   const sellJoker = useGameStore((s) => s.sellJoker);
   const upgradeRecipe = useGameStore((s) => s.upgradeRecipe);
+  const buyShopBooster = useGameStore((s) => s.buyShopBooster);
+  const unlockFifthJokerSlot = useGameStore((s) => s.unlockFifthJokerSlot);
   const rerollShop = useGameStore((s) => s.rerollShop);
   const proceedToNextDay = useGameStore((s) => s.proceedToNextDay);
+
+  const [bgError, setBgError] = useState(false);
+  const [selected, setSelected] = useState<ShopSelection>(null);
+  const [shopSpeech, setShopSpeech] = useState<string>('');
+
+  // Keep default selection valid whenever shop opens or offerings change
+  useEffect(() => {
+    if (phase !== 'SHOP_PHASE') return;
+    setShopSpeech(`「Day ${day} 辛苦啦！挑個順手的法寶再上工吧！」`);
+    if (shopOfferings.length > 0) {
+      setSelected({ kind: 'joker', jokerId: shopOfferings[0] });
+    } else {
+      setSelected({ kind: 'recipe', line: 'tea' });
+    }
+  }, [phase, day]);
+
+  useEffect(() => {
+    if (selected?.kind === 'joker' && !shopOfferings.includes(selected.jokerId)) {
+      if (shopOfferings.length > 0) {
+        setSelected({ kind: 'joker', jokerId: shopOfferings[0] });
+      } else {
+        setSelected({ kind: 'recipe', line: 'tea' });
+      }
+    }
+  }, [shopOfferings, selected]);
+
+  const inspectorInfo = useMemo(() => {
+    if (!selected) {
+      return {
+        title: '尚未選擇商品',
+        subtitle: '點擊貨架上的法寶、食譜或已裝備槽位即可查看詳情。',
+        ctaLabel: '請先點選項目',
+        disabled: true,
+        isSell: false,
+      };
+    }
+
+    if (selected.kind === 'joker') {
+      const def = JOKERS_BY_ID[selected.jokerId];
+      if (!def) {
+        return { title: '法寶', subtitle: '', ctaLabel: '不可購買', disabled: true, isSell: false };
+      }
+      const slotsFull = jokers.length >= maxJokerSlots;
+      const lackGold = shopGold < def.costGold;
+      return {
+        title: `${def.name}（${def.costGold} 金）`,
+        subtitle: def.description,
+        ctaLabel: slotsFull ? '裝備欄已滿' : lackGold ? '零用錢不足' : '購買裝備',
+        disabled: slotsFull || lackGold,
+        isSell: false,
+      };
+    }
+
+    if (selected.kind === 'recipe') {
+      const isTea = selected.line === 'tea';
+      const lv = recipeLevels[selected.line] ?? 1;
+      const lackGold = shopGold < RECIPE_UPGRADE_COST;
+      return {
+        title: `${isTea ? '靈茶食譜' : '煉丹食譜'} Lv.${lv}（${RECIPE_UPGRADE_COST} 金）`,
+        subtitle: `永久提升${isTea ? '靈茶' : '丹藥'}系列配方：基礎靈石 +40%，交單倍率 +0.5。`,
+        ctaLabel: lackGold ? '零用錢不足' : '升級食譜',
+        disabled: lackGold,
+        isSell: false,
+      };
+    }
+
+    if (selected.kind === 'booster') {
+      const def = SHOP_BOOSTERS_BY_ID[selected.boosterId];
+      const owned = pendingBoosters.includes(selected.boosterId);
+      const lackGold = shopGold < def.costGold;
+      return {
+        title: `${def.name}（${def.costGold} 金）`,
+        subtitle: def.description,
+        ctaLabel: owned ? '明日已備妥 ✓' : lackGold ? '零用錢不足' : '購買補給',
+        disabled: owned || lackGold,
+        isSell: false,
+      };
+    }
+
+    if (selected.kind === 'slot_unlock') {
+      const unlocked = maxJokerSlots >= MAX_JOKER_SLOTS_CAP;
+      const lackGold = shopGold < SLOT_UNLOCK_COST;
+      return {
+        title: `擴充卡槽券（${SLOT_UNLOCK_COST} 金）`,
+        subtitle: '立即解鎖第 5 個鎮店法寶裝備槽位，容納更多被動加成組合。',
+        ctaLabel: unlocked ? '第 5 槽已解鎖' : lackGold ? '零用錢不足' : '解鎖第 5 槽',
+        disabled: unlocked || lackGold,
+        isSell: false,
+      };
+    }
+
+    // equipped
+    const jId = jokers[selected.slotIndex];
+    const def = jId ? JOKERS_BY_ID[jId] : null;
+    if (!def) {
+      return { title: '空位', subtitle: '點擊貨架法寶即可購入裝備。', ctaLabel: '請先點選項目', disabled: true, isSell: false };
+    }
+    const refund = Math.floor(def.costGold * 0.5);
+    return {
+      title: `${def.name}（已裝備）`,
+      subtitle: def.description,
+      ctaLabel: `半價出售 +${refund}金`,
+      disabled: false,
+      isSell: true,
+    };
+  }, [selected, jokers, maxJokerSlots, shopGold, recipeLevels, pendingBoosters]);
 
   if (phase !== 'SHOP_PHASE') return null;
 
   const rerollCost = 2 + shopRerollCount;
+  const nightMarketMeta = getAssetEntry('diorama_night_market_bg');
+  const showNightMarketBg = shouldRenderRealAsset(nightMarketMeta) && !bgError;
+  const nextDay = Math.min(7, day + 1);
+  const teaLv = recipeLevels.tea ?? 1;
+  const alchemyLv = recipeLevels.alchemy ?? 1;
+  const broomOwned = pendingBoosters.includes('booster_web_broom');
+  const teaPackOwned = pendingBoosters.includes('booster_tea_pack');
+
+  const handleConfirmAction = () => {
+    if (!selected || inspectorInfo.disabled) return;
+    if (selected.kind === 'joker') {
+      const def = JOKERS_BY_ID[selected.jokerId];
+      audioManager.playSfx('sfx_joker_trigger');
+      buyShopJoker(selected.jokerId);
+      setShopSpeech(`「好眼光！『${def?.name ?? '法寶'}』就交給你保管啦！」`);
+    } else if (selected.kind === 'recipe') {
+      audioManager.playSfx('sfx_ui_click');
+      upgradeRecipe(selected.line);
+      setShopSpeech(`「食譜精進成功，明天客人一定大排長龍！」`);
+    } else if (selected.kind === 'booster') {
+      const def = SHOP_BOOSTERS_BY_ID[selected.boosterId];
+      audioManager.playSfx('sfx_ui_click');
+      buyShopBooster(selected.boosterId);
+      setShopSpeech(`「${def.name}幫你打包好了，明天開門立刻生效！」`);
+    } else if (selected.kind === 'slot_unlock') {
+      audioManager.playSfx('sfx_joker_trigger');
+      unlockFifthJokerSlot();
+      setShopSpeech('「木架擴建完成！現在可以掛滿 5 件鎮店法寶囉！」');
+      setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+    } else if (selected.kind === 'equipped') {
+      const jId = jokers[selected.slotIndex];
+      const def = jId ? JOKERS_BY_ID[jId] : null;
+      audioManager.playSfx('sfx_coin_cascade');
+      sellJoker(selected.slotIndex);
+      setShopSpeech(`「回收『${def?.name ?? '法寶'}』！零用錢拿好！」`);
+      setSelected(shopOfferings[0] ? { kind: 'joker', jokerId: shopOfferings[0] } : null);
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#4A3525]/60 lg:p-6">
-      <div className="flex h-full w-full max-w-[430px] flex-col justify-between bg-[#F5E6D3] p-4 lg:h-auto lg:max-h-[90dvh] lg:max-w-3xl lg:rounded-3xl lg:border-2 lg:border-[#4A3525] lg:p-6 lg:shadow-[0_8px_0_#4A3525]">
-        <div className="flex items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-3 py-2 lg:px-4 lg:py-3">
-          <div>
-            <p className="text-xs font-bold text-[#8C5E35] lg:text-sm">Day {day} 過關</p>
-            <h2 className="text-base font-black text-[#4A3525] lg:text-xl">修仙批發市場</h2>
-          </div>
-          <div className="rounded-lg border-2 border-[#4A3525] bg-[#F4B942] px-3 py-1 text-sm font-black text-[#4A3525] lg:px-4 lg:py-1.5 lg:text-base">
-            💰 {shopGold} 金
-          </div>
-        </div>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#4A3525]/65 p-2 lg:p-4">
+      <main
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="night-market-title"
+        className="qh-corrugated-rim qh-cabinet-shadow relative flex h-full max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,92dvh)] lg:max-w-[1248px] lg:rounded-3xl lg:p-2"
+      >
+        <span
+          aria-hidden="true"
+          className="qh-washi-tape pointer-events-none absolute -top-2 left-10 z-20 hidden h-3.5 w-16 -rotate-3 rounded-sm lg:block"
+        />
+        <span
+          aria-hidden="true"
+          className="qh-washi-tape-mint pointer-events-none absolute -top-2 right-12 z-20 hidden h-3.5 w-14 rotate-2 rounded-sm lg:block"
+        />
 
-        {/* 鎮店之寶選購 & 食譜升級 */}
-        <div className="mt-3 flex-1 space-y-3 overflow-y-auto lg:mt-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
-          <div className="rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3 lg:p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-[#4A3525] lg:text-base">
-                鎮店之寶貨架（{jokers.length}/5 槽）
-              </span>
+        <div className="flex h-full flex-col gap-2 overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#F5E6D3] p-2 lg:gap-3 lg:p-3">
+          {/* 1. TOP HEADER BAR */}
+          <header className="qh-sticker-shadow-sm flex shrink-0 flex-col gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1.5 lg:flex-row lg:items-center lg:justify-between lg:px-3 lg:py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="qh-sticker-shadow-sm flex items-center gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#C89B6E] px-2 py-1 lg:-rotate-[0.4deg] lg:gap-2 lg:px-3">
+                <span aria-hidden="true" className="hidden h-2 w-2 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block" />
+                <span className="rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:border-2 lg:text-xs">
+                  Day {day} 結算
+                </span>
+                <h1 id="night-market-title" className="text-sm font-black text-[#4A3525] lg:text-xl">
+                  夜市法寶雜貨舖
+                </h1>
+                <span aria-hidden="true" className="hidden h-2 w-2 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block" />
+              </div>
+
+              {/* Mobile Gold Pill */}
+              <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-xs font-black text-[#4A3525] lg:hidden">
+                <span>零用錢</span>
+                <span className="font-mono font-bold tabular-nums">{shopGold}</span>
+              </div>
+            </div>
+
+            {/* Action Controls */}
+            <div className="grid grid-cols-2 gap-1.5 lg:flex lg:items-center lg:gap-2">
+              {/* Desktop Gold Pill */}
+              <div className="qh-sticker-shadow-sm hidden items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1.5 text-xs font-black text-[#4A3525] lg:inline-flex">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+                  <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
+                </svg>
+                <span>零用錢</span>
+                <span className="font-mono text-base font-bold tabular-nums">{shopGold}</span>
+              </div>
+
               <button
                 type="button"
                 disabled={shopGold < rerollCost}
                 onClick={() => {
                   audioManager.playSfx('sfx_ui_click');
                   rerollShop();
+                  setShopSpeech('「剛拆封的新貨！快看看有沒有合適的！」');
                 }}
-                className="rounded-lg border border-[#4A3525] bg-[#F7EFE2] px-2.5 py-1 text-xs font-bold text-[#4A3525] disabled:opacity-40 lg:px-3 lg:py-1.5 lg:text-sm"
+                className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#A8D8EA] px-2.5 py-1.5 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:rounded-full lg:px-3.5"
               >
-                重骰（{rerollCost} 金）
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M20 4v4.5h-4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M4 20v-4.5h4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>刷新貨架 {rerollCost}金</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playSfx('sfx_store_chime');
+                  proceedToNextDay();
+                }}
+                className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] px-3 py-1.5 text-xs font-black text-[#FFF8EE] hover:bg-[#E85D4A] lg:px-4"
+              >
+                前往 Day {nextDay} →
               </button>
             </div>
+          </header>
 
-            <div className="mt-2 space-y-2 lg:mt-3 lg:space-y-2.5">
-              {shopOfferings.length === 0 ? (
-                <p className="py-3 text-center text-xs text-[#8C5E35] lg:text-sm">本輪貨架已售罄</p>
-              ) : (
-                shopOfferings.map((jId) => {
-                  const def = JOKERS_BY_ID[jId];
-                  if (!def) return null;
-                  const canBuy = jokers.length < 5 && shopGold >= def.costGold;
-                  return (
-                    <div
-                      key={jId}
-                      className="flex items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-2.5 lg:p-3"
-                    >
-                      <div className="pr-2">
-                        <p className="text-xs font-black text-[#4A3525] lg:text-sm">{def.name}</p>
-                        <p className="text-[11px] text-[#8C5E35] lg:text-xs">{def.description}</p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!canBuy}
-                        onClick={() => {
-                          audioManager.playSfx('sfx_joker_trigger');
-                          buyShopJoker(jId);
-                        }}
-                        className="shrink-0 rounded-lg border-2 border-[#4A3525] bg-[#F4B942] px-2.5 py-1.5 text-xs font-black text-[#4A3525] disabled:opacity-40 lg:px-3 lg:py-2 lg:text-sm"
-                      >
-                        {def.costGold} 金
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+          {/* 2. TWO-COLUMN BODY */}
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4 lg:overflow-hidden">
+            {/* LEFT COLUMN: 2.5D Shopkeeper Vignette + Equipped Pegboard */}
+            <section className="qh-sticker-shadow-sm flex flex-col gap-2 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-2 lg:min-h-0">
+              {/* 2.5D Papercraft Shopkeeper Vignette */}
+              <div className="qh-sticker-shadow-sm relative h-24 shrink-0 overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#8C5E35] lg:h-auto lg:aspect-video">
+                {showNightMarketBg && (
+                  <img
+                    src={nightMarketMeta.path}
+                    alt="夜市法寶雜貨舖紙藝立體場景"
+                    onError={() => setBgError(true)}
+                    className="h-full w-full object-cover object-center"
+                  />
+                )}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#4A3525]/45 to-transparent"
+                />
 
-          <div className="space-y-3 lg:space-y-4">
-            {/* 秘傳食譜升級 */}
-            <div className="rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3 lg:p-4">
-              <p className="text-xs font-black text-[#4A3525] lg:text-base">秘傳食譜升級（每次 3 金）</p>
-              <div className="mt-2 grid grid-cols-2 gap-2 lg:mt-3 lg:gap-3">
-                <button
-                  type="button"
-                  disabled={shopGold < 3}
-                  onClick={() => {
-                    audioManager.playSfx('sfx_ui_click');
-                    upgradeRecipe('tea');
-                  }}
-                  className="rounded-xl border-2 border-[#4A3525] bg-[#D8E8C8] p-2 text-left disabled:opacity-40 lg:p-3"
+                {/* Speech Bubble */}
+                <div className="absolute top-1.5 left-2 right-20 flex justify-start lg:top-2.5 lg:right-3 lg:left-3 lg:justify-center">
+                  <div className="qh-sticker-shadow-sm relative max-w-full rounded-md border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-1 lg:-rotate-[0.5deg] lg:max-w-[92%] lg:px-3">
+                    <span
+                      aria-hidden="true"
+                      className="qh-washi-tape pointer-events-none absolute -top-2 left-6 hidden h-2 w-8 -rotate-3 rounded-sm lg:block"
+                    />
+                    <p className="text-[11px] font-bold leading-snug text-[#4A3525] lg:text-center lg:text-xs">
+                      {shopSpeech}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Chibi Standee: 靈貓掌櫃 */}
+                <div className="absolute right-2 bottom-2 flex flex-col items-center drop-shadow-[0_3px_0_rgba(74,53,37,0.55)] lg:right-4 lg:bottom-3.5">
+                  <ShopkeeperCatSvg />
+                  <span className="-mt-1.5 rounded-full border-2 border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+                    靈貓掌櫃
+                  </span>
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 flex h-3 items-center justify-center border-t-2 border-[#4A3525] bg-[#C89B6E] lg:h-4"
                 >
-                  <p className="text-xs font-black text-[#4A3525] lg:text-sm">
-                    🧋 靈茶食譜 Lv.{recipeLevels.tea ?? 1}
-                  </p>
-                  <p className="text-[11px] text-[#4A3525] lg:text-xs">基礎 +40% / 倍率 +0.5</p>
-                </button>
-                <button
-                  type="button"
-                  disabled={shopGold < 3}
-                  onClick={() => {
-                    audioManager.playSfx('sfx_ui_click');
-                    upgradeRecipe('alchemy');
-                  }}
-                  className="rounded-xl border-2 border-[#4A3525] bg-[#CFE8D5] p-2 text-left disabled:opacity-40 lg:p-3"
-                >
-                  <p className="text-xs font-black text-[#4A3525] lg:text-sm">
-                    💊 煉丹食譜 Lv.{recipeLevels.alchemy ?? 1}
-                  </p>
-                  <p className="text-[11px] text-[#4A3525] lg:text-xs">基礎 +40% / 倍率 +0.5</p>
-                </button>
+                  <span className="h-1 w-24 rounded-full bg-[#8C5E35]/40" />
+                </div>
               </div>
-            </div>
 
-            {/* 已裝備 Joker（可半價賣出） */}
-            {jokers.length > 0 && (
-              <div className="rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3 lg:p-4">
-                <p className="text-xs font-black text-[#4A3525] lg:text-base">已持有鎮店之寶（點擊半價賣出）</p>
-                <div className="mt-2 flex flex-wrap gap-1.5 lg:mt-3 lg:gap-2">
+              {/* Equipped Joker Wooden Pegboard */}
+              <div className="qh-sticker-shadow-sm flex flex-col gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:min-h-0 lg:flex-1 lg:justify-between">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <h2 className="rounded-sm border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525] lg:text-sm">
+                    目前裝備欄 ({jokers.length} / {maxJokerSlots})
+                  </h2>
+                  <span className="text-[11px] font-bold text-[#4A3525]">
+                    點擊可查看或半價出售
+                  </span>
+                </div>
+
+                {/* Desktop Stacked Equipped Rows */}
+                <div className="hidden flex-col gap-1.5 overflow-y-auto lg:flex">
+                  {jokers.length === 0 ? (
+                    <div className="rounded-lg border-2 border-dashed border-[#4A3525]/45 bg-[#F7EFE2]/80 px-3 py-4 text-center text-xs font-bold text-[#8C5E35]">
+                      尚未裝備法寶，點選右側貨架即可購入！
+                    </div>
+                  ) : (
+                    jokers.map((jId, idx) => {
+                      const def = JOKERS_BY_ID[jId];
+                      if (!def) return null;
+                      const isSel = selected?.kind === 'equipped' && selected.slotIndex === idx;
+                      return (
+                        <button
+                          key={`${jId}-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            audioManager.playSfx('sfx_ui_click');
+                            setSelected({ kind: 'equipped', slotIndex: idx });
+                          }}
+                          className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-2 border-[#4A3525] px-2.5 py-1.5 text-left transition-colors ${
+                            isSel
+                              ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]'
+                              : 'bg-[#FFF8EE] hover:bg-[#FFF3C4]'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-[#4A3525] text-[10px] font-black ${getEffectBadgeColor(def)}`}
+                            >
+                              {formatJokerEffectBadge(def)}
+                            </span>
+                            <span className="truncate text-xs font-black text-[#4A3525]">
+                              {def.name}
+                            </span>
+                          </div>
+                          <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F7EFE2] px-2 py-0.5 font-mono text-[11px] font-bold text-[#8C5E35]">
+                            賣+{Math.floor(def.costGold * 0.5)}金
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Mobile Compact 3-col Equipped Grid */}
+                <div className="grid grid-cols-3 gap-1 lg:hidden">
                   {jokers.map((jId, idx) => {
                     const def = JOKERS_BY_ID[jId];
                     if (!def) return null;
+                    const isSel = selected?.kind === 'equipped' && selected.slotIndex === idx;
                     return (
                       <button
                         key={`${jId}-${idx}`}
                         type="button"
                         onClick={() => {
-                          audioManager.playSfx('sfx_coin_cascade');
-                          sellJoker(idx);
+                          audioManager.playSfx('sfx_ui_click');
+                          setSelected({ kind: 'equipped', slotIndex: idx });
                         }}
-                        className="rounded-lg border border-[#4A3525] bg-[#F5E6D3] px-2 py-1 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:py-1.5 lg:text-xs"
+                        className={`qh-sticker-press min-h-[44px] cursor-pointer rounded-md border-2 border-[#4A3525] p-1 text-center ${
+                          isSel ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]' : 'bg-[#FFF8EE]'
+                        }`}
                       >
-                        {def.name} (+{Math.floor(def.costGold * 0.5)}金)
+                        <span className="block font-mono text-[11px] font-bold text-[#B83A2A]">
+                          {formatJokerEffectBadge(def)}
+                        </span>
+                        <span className="block truncate text-[10px] font-black text-[#4A3525]">
+                          {def.name}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Remaining Empty & Locked Slots */}
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  {Array.from({ length: Math.max(0, maxJokerSlots - jokers.length) }).map((_, idx) => {
+                    const slotNum = jokers.length + idx + 1;
+                    return (
+                      <div
+                        key={`open-${slotNum}`}
+                        className="flex items-center justify-center rounded-md border-2 border-dashed border-[#4A3525]/50 bg-[#F7EFE2] px-2 py-1.5 text-[11px] font-bold text-[#8C5E35]"
+                      >
+                        空位 #{slotNum}（可裝備）
+                      </div>
+                    );
+                  })}
+                  {maxJokerSlots < MAX_JOKER_SLOTS_CAP && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playSfx('sfx_ui_click');
+                        setSelected({ kind: 'slot_unlock' });
+                      }}
+                      className="flex cursor-pointer items-center justify-center gap-1 rounded-md border-2 border-dashed border-[#4A3525]/55 bg-[#E8D5BE] px-2 py-1.5 text-[11px] font-bold text-[#4A3525] hover:bg-[#FFF3C4]"
+                    >
+                      <span>🔒</span>
+                      <span>空位 #5（未解鎖）</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
+            </section>
+
+            {/* RIGHT COLUMN: Multi-Tier Papercraft Wooden Shop Shelves */}
+            <section className="qh-sticker-shadow flex flex-col justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] p-2 lg:min-h-0 lg:gap-3 lg:p-3">
+              {/* 1. Top Shelf: 鎮店法寶架 */}
+              <div className="flex flex-col gap-1.5 lg:gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:-rotate-[0.4deg]">
+                    <span className="text-xs">✨</span>
+                    <h2 className="text-xs font-black lg:text-sm">鎮店法寶架（點擊選購）</h2>
+                  </div>
+                  <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
+                    永久被動效果
+                  </span>
+                </div>
+
+                <div className="relative pt-1">
+                  {shopOfferings.length === 0 ? (
+                    <div className="relative z-10 rounded-lg border-2 border-dashed border-[#4A3525]/50 bg-[#F7EFE2] py-6 text-center text-xs font-bold text-[#8C5E35]">
+                      本輪法寶已售罄，可點擊上方「刷新貨架」進新貨！
+                    </div>
+                  ) : (
+                    <div className="relative z-10 grid grid-cols-3 gap-1.5 px-0.5 lg:gap-3 lg:px-1">
+                      {shopOfferings.map((jId, idx) => {
+                        const def = JOKERS_BY_ID[jId];
+                        if (!def) return null;
+                        const isSel = selected?.kind === 'joker' && selected.jokerId === jId;
+                        const tiltClass =
+                          idx === 0
+                            ? 'lg:-rotate-[0.6deg]'
+                            : idx === 1
+                              ? 'lg:rotate-[0.5deg]'
+                              : 'lg:-rotate-[0.4deg]';
+
+                        return (
+                          <button
+                            key={jId}
+                            type="button"
+                            onClick={() => {
+                              audioManager.playSfx('sfx_ui_click');
+                              setSelected({ kind: 'joker', jokerId: jId });
+                            }}
+                            className={`qh-sticker-shadow qh-sticker-press relative flex cursor-pointer flex-col items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] p-1.5 text-center transition-transform hover:-translate-y-0.5 lg:gap-1.5 lg:p-2.5 ${tiltClass} ${
+                              isSel
+                                ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]'
+                                : 'bg-[#FFF8EE] hover:bg-[#FFF3C4]'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute -top-2 left-1/2 hidden h-2.5 w-11 -translate-x-1/2 rounded-sm lg:block ${
+                                idx % 2 === 0 ? 'qh-washi-tape -rotate-2' : 'qh-washi-tape-mint rotate-2'
+                              }`}
+                            />
+                            <span
+                              className={`rounded-full border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-black lg:border-2 lg:px-2 lg:text-[11px] ${getCategoryTagColor(def.categoryTag)}`}
+                            >
+                              {def.categoryTag ?? '鎮店法寶'}
+                            </span>
+
+                            <div className="hidden h-11 w-11 items-center justify-center rounded-md border-2 border-[#4A3525] bg-[#F7EFE2] lg:flex">
+                              <JokerStickerIcon def={def} />
+                            </div>
+
+                            <div className="flex w-full flex-col gap-0.5">
+                              <h3 className="truncate text-xs font-black text-[#4A3525] lg:text-sm">
+                                {def.name}
+                              </h3>
+                              <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">
+                                {getJokerEffectShort(def)}
+                              </p>
+                            </div>
+
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2 lg:px-2.5">
+                              {def.costGold} 金
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="qh-wood-plank relative z-0 -mt-1.5 h-3.5 rounded-md border-2 border-[#4A3525] lg:-mt-2 lg:h-4"
+                  />
+                </div>
+              </div>
+
+              {/* 2. Middle Shelf: 秘傳食譜與茶料補給 */}
+              <div className="flex flex-col gap-1.5 lg:gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:rotate-[0.3deg]">
+                    <span className="text-xs">📜</span>
+                    <h2 className="text-xs font-black lg:text-sm">秘傳食譜與茶料補給</h2>
+                  </div>
+                  <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
+                    永久升級 / 明日戰術補給
+                  </span>
+                </div>
+
+                <div className="relative pt-1">
+                  <div className="relative z-10 grid grid-cols-2 gap-1.5 px-0.5 lg:grid-cols-4 lg:gap-2 lg:px-1">
+                    {/* Recipe: Tea */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playSfx('sfx_ui_click');
+                        setSelected({ kind: 'recipe', line: 'tea' });
+                      }}
+                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#D8E8C8] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
+                        selected?.kind === 'recipe' && selected.line === 'tea'
+                          ? 'ring-2 ring-[#E85D4A]'
+                          : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate text-xs font-black text-[#4A3525]">
+                          🧋 靈茶食譜 Lv.{teaLv}
+                        </span>
+                        <span className="block text-[10px] font-bold text-[#4A3525]/85">
+                          基礎+40% / 倍率+0.5
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                        {RECIPE_UPGRADE_COST} 金
+                      </span>
+                    </button>
+
+                    {/* Recipe: Alchemy */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playSfx('sfx_ui_click');
+                        setSelected({ kind: 'recipe', line: 'alchemy' });
+                      }}
+                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#CFE8D5] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
+                        selected?.kind === 'recipe' && selected.line === 'alchemy'
+                          ? 'ring-2 ring-[#E85D4A]'
+                          : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate text-xs font-black text-[#4A3525]">
+                          💊 煉丹食譜 Lv.{alchemyLv}
+                        </span>
+                        <span className="block text-[10px] font-bold text-[#4A3525]/85">
+                          基礎+40% / 倍率+0.5
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                        {RECIPE_UPGRADE_COST} 金
+                      </span>
+                    </button>
+
+                    {/* Booster 1: Web Broom */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playSfx('sfx_ui_click');
+                        setSelected({ kind: 'booster', boosterId: 'booster_web_broom' });
+                      }}
+                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
+                        selected?.kind === 'booster' && selected.boosterId === 'booster_web_broom'
+                          ? 'ring-2 ring-[#E85D4A]'
+                          : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate text-xs font-black text-[#4A3525]">
+                          🧹 除網掃帚
+                        </span>
+                        <span className="block text-[10px] font-bold text-[#8C5E35]">
+                          {broomOwned ? '已備妥 ✓' : '明日開局清蛛網'}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border border-[#4A3525] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums lg:border-2 ${
+                          broomOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
+                        }`}
+                      >
+                        {broomOwned ? '已購' : '4 金'}
+                      </span>
+                    </button>
+
+                    {/* Slot 4: 擴充卡槽券 (before unlock) OR 特級茶葉包 (after unlock) */}
+                    {maxJokerSlots < MAX_JOKER_SLOTS_CAP ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioManager.playSfx('sfx_ui_click');
+                          setSelected({ kind: 'slot_unlock' });
+                        }}
+                        className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
+                          selected?.kind === 'slot_unlock' ? 'ring-2 ring-[#E85D4A]' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-black text-[#4A3525]">
+                            ➕ 擴充卡槽券
+                          </span>
+                          <span className="block text-[10px] font-bold text-[#8C5E35]">
+                            解鎖第 5 法寶槽
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                          {SLOT_UNLOCK_COST} 金
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioManager.playSfx('sfx_ui_click');
+                          setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+                        }}
+                        className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
+                          selected?.kind === 'booster' && selected.boosterId === 'booster_tea_pack'
+                            ? 'ring-2 ring-[#E85D4A]'
+                            : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-black text-[#4A3525]">
+                            🍃 特級茶葉包
+                          </span>
+                          <span className="block text-[10px] font-bold text-[#8C5E35]">
+                            {teaPackOwned ? '已備妥 ✓' : '明日開局送2茶'}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border border-[#4A3525] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums lg:border-2 ${
+                            teaPackOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
+                          }`}
+                        >
+                          {teaPackOwned ? '已購' : '4 金'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="qh-wood-plank relative z-0 -mt-1.5 h-3.5 rounded-md border-2 border-[#4A3525] lg:-mt-2 lg:h-4"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Bottom Inspector & Confirm Bar */}
+              <footer className="qh-sticker-shadow-sm flex shrink-0 items-center justify-between gap-2 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-2 lg:gap-3 lg:px-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] lg:flex">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2.2" />
+                      <path d="M16.5 16.5L21 21" stroke="#4A3525" strokeWidth="2.2" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  <p className="min-w-0 text-xs font-medium leading-snug text-[#4A3525]">
+                    <strong className="font-black">{inspectorInfo.title}</strong>
+                    {inspectorInfo.subtitle ? ` — ${inspectorInfo.subtitle}` : ''}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={inspectorInfo.disabled}
+                  onClick={handleConfirmAction}
+                  className={`qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-45 lg:px-4 ${
+                    inspectorInfo.isSell
+                      ? 'bg-[#F4B942] text-[#4A3525] hover:bg-[#FFF3C4]'
+                      : 'bg-[#B83A2A] text-[#FFF8EE] hover:bg-[#E85D4A]'
+                  }`}
+                >
+                  <span>{inspectorInfo.isSell ? '💰' : '🛒'}</span>
+                  <span>{inspectorInfo.ctaLabel}</span>
+                </button>
+              </footer>
+            </section>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            audioManager.playSfx('sfx_store_chime');
-            proceedToNextDay();
-          }}
-          className="mt-3 w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#E85D4A] py-3 text-sm font-black text-[#FFF8EE] shadow-[0_4px_0_#4A3525] active:translate-y-0.5 lg:mt-4 lg:py-3.5 lg:text-base"
-        >
-          開門做生意（前往 Day {Math.min(7, day + 1)}）
-        </button>
-      </div>
+      </main>
     </div>
   );
 }

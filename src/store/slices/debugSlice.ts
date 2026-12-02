@@ -59,7 +59,11 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
   debugAddJoker: (jokerId) => {
     const state = get();
     if (state.jokers.length >= 5) return;
-    set({ jokers: [...state.jokers, jokerId] });
+    const nextJokers = [...state.jokers, jokerId];
+    set({
+      jokers: nextJokers,
+      maxJokerSlots: Math.max(state.maxJokerSlots, nextJokers.length),
+    });
     writeAtomicSnapshot(get());
   },
 

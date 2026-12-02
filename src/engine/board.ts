@@ -13,6 +13,7 @@ import type {
   DarkRecipeDefinition,
   GridCoord,
   PrngState,
+  ShopBoosterId,
   StarterId,
 } from '../types/board';
 import { nextFloat, pickOne } from './prng';
@@ -28,6 +29,7 @@ export interface TapSpawnerResult {
   spawnedAt: { row: number; col: number } | null;
   isByproduct: boolean;
   prdByproductMisses: number;
+  usedOverdraft?: boolean;
   prng: PrngState;
 }
 
@@ -310,6 +312,7 @@ export function initializeStageBoard(params: {
   activeSpawners: Array<'spawner_tea' | 'spawner_alchemy'>;
   starterId: StarterId;
   prng: PrngState;
+  pendingBoosters?: ShopBoosterId[];
 }): {
   board: BoardCell[][];
   rows: number;
@@ -352,6 +355,29 @@ export function initializeStageBoard(params: {
     }
   }
 
+  // Shop v2 tactical booster: clear all WEB obstacles at start of day
+  if (params.pendingBoosters?.includes('booster_web_broom')) {
+    for (const row of board) {
+      for (const cell of row) {
+        if (cell.terrain !== 'VOID' && cell.obstacle === 'WEB') {
+          cell.obstacle = 'NONE';
+          cell.isLocked = false;
+        }
+      }
+    }
+  }
+
+  // Shop v2 tactical booster: spawn up to 2 Lv.1 tea items on empty playable cells
+  if (params.pendingBoosters?.includes('booster_tea_pack')) {
+    let pool = getEmptyPlayableCells(board);
+    for (let i = 0; i < 2 && pool.length > 0; i++) {
+      const { item: picked, nextPrng } = pickOne(currentPrng, pool);
+      currentPrng = nextPrng;
+      board[picked.row][picked.col].itemId = 'tea_1';
+      pool = pool.filter((c) => !(c.row === picked.row && c.col === picked.col));
+    }
+  }
+
   return { board, rows, cols, prng: currentPrng };
 }
 
@@ -367,8 +393,18 @@ export function tapSpawner(params: {
   prng: PrngState;
   prdByproductMisses: number;
   starterId: StarterId;
+  maxOverdraftSteps?: number;
 }): TapSpawnerResult {
-  const { board, row, col, stepsLeft, prng, prdByproductMisses, starterId } = params;
+  const {
+    board,
+    row,
+    col,
+    stepsLeft,
+    prng,
+    prdByproductMisses,
+    starterId,
+    maxOverdraftSteps = 0,
+  } = params;
 
   if (!isValidCoord(board, row, col)) {
     return {
@@ -416,7 +452,7 @@ export function tapSpawner(params: {
     };
   }
 
-  if (stepsLeft <= 0) {
+  if (stepsLeft <= -maxOverdraftSteps) {
     return {
       success: false,
       reason: 'NO_STEPS',
@@ -464,6 +500,8 @@ export function tapSpawner(params: {
   const nextBoard = cloneBoard(board);
   nextBoard[targetCell.row][targetCell.col].itemId = spawnedItemId;
 
+  const usedOverdraft = stepsLeft <= 0;
+
   return {
     success: true,
     board: nextBoard,
@@ -472,6 +510,7 @@ export function tapSpawner(params: {
     spawnedAt: { row: targetCell.row, col: targetCell.col },
     isByproduct,
     prdByproductMisses: nextMisses,
+    usedOverdraft,
     prng: prngAfterRoll,
   };
 }

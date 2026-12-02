@@ -31,6 +31,8 @@ export interface QiGameBridge {
     targetScore: number;
     shopGold: number;
     jokers: string[];
+    maxJokerSlots: number;
+    pendingBoosters: string[];
     ordersCount: number;
     playableCellCount: number;
     filledCellCount: number;
@@ -108,6 +110,8 @@ export function installQiGameBridge(): () => void {
         targetScore: s.targetScore,
         shopGold: s.shopGold,
         jokers: [...s.jokers],
+        maxJokerSlots: s.maxJokerSlots,
+        pendingBoosters: [...s.pendingBoosters],
         ordersCount: s.orders.length,
         playableCellCount,
         filledCellCount,
@@ -184,7 +188,7 @@ export function installQiGameBridge(): () => void {
           return { ok: true };
         }
         case 'addJoker': {
-          const jokerId = typeof payload === 'string' ? payload : 'dandan_black_card';
+          const jokerId = typeof payload === 'string' ? payload : 'joker_dandan_blackcard';
           s.debugAddJoker(jokerId);
           return { ok: true };
         }

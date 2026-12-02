@@ -110,13 +110,25 @@ export function StageSettleModal() {
               <span>存款利息（每 5 金 +1）</span>
               <span className="font-mono tabular-nums">+{settlement.interestBonus} 金</span>
             </div>
+            {(settlement.overdraftPenalty > 0 || settlement.overdraftInterest > 0) && (
+              <>
+                <div className="flex items-center justify-between gap-3 text-[#B83A2A]">
+                  <span>透支違約金（{settlement.overdraftStepsUsed} 步）</span>
+                  <span className="font-mono tabular-nums">-{settlement.overdraftPenalty} 金</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-[#B83A2A]">
+                  <span>透支帳款利息</span>
+                  <span className="font-mono tabular-nums">-{settlement.overdraftInterest} 金</span>
+                </div>
+              </>
+            )}
 
             <div className="my-0.5 border-b-2 border-dashed border-[#C89B6E]" aria-hidden="true" />
 
             <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-2">
               <span className="text-base font-black text-[#4A3525] lg:text-lg">實領零用錢</span>
               <span className="font-mono text-base font-bold tabular-nums text-[#E85D4A] lg:text-lg">
-                🪙 +{settlement.totalGoldEarned} 金
+                🪙 {settlement.totalGoldEarned >= 0 ? `+${settlement.totalGoldEarned}` : settlement.totalGoldEarned} 金
               </span>
             </div>
           </section>
@@ -128,6 +140,18 @@ export function StageSettleModal() {
                 -{shortfall.toLocaleString()} 靈石
               </span>
             </div>
+            {(settlement.overdraftPenalty > 0 || settlement.overdraftInterest > 0) && (
+              <>
+                <div className="flex items-center justify-between gap-3 text-[#B83A2A]">
+                  <span>透支違約金（{settlement.overdraftStepsUsed} 步）</span>
+                  <span className="font-mono tabular-nums">-{settlement.overdraftPenalty} 金</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-[#B83A2A]">
+                  <span>透支帳款利息</span>
+                  <span className="font-mono tabular-nums">-{settlement.overdraftInterest} 金</span>
+                </div>
+              </>
+            )}
             <p className="rounded-lg border border-dashed border-[#C89B6E] bg-[#FFF8EE] px-3 py-2 text-xs font-bold text-[#8C5E35] lg:text-sm">
               包租婆靈龜正在門口敲算盤，重整旗鼓再接再厲！
             </p>

@@ -130,16 +130,18 @@ export function detectSoftlock(params: {
   orders: CustomerOrder[];
   stepsLeft: number;
   flipTableUsed: boolean;
+  maxOverdraftSteps?: number;
 }): SoftlockReport {
-  const { board, orders, stepsLeft, flipTableUsed } = params;
+  const { board, orders, stepsLeft, flipTableUsed, maxOverdraftSteps = 0 } = params;
   const emptyCellCount = countEmptyPlayableCells(board);
   const validMerges = findValidMerges(board);
   const fulfillableOrderIds = findFulfillableOrderIds(board, orders);
   const hasRecyclable = hasRecyclableItems(board);
 
+  const effectiveStepsLeft = stepsLeft + maxOverdraftSteps;
   const canHarvestAtZeroSteps =
-    stepsLeft <= 0 && (validMerges.length > 0 || fulfillableOrderIds.length > 0);
-  const shouldSettleStage = stepsLeft <= 0 && !canHarvestAtZeroSteps;
+    effectiveStepsLeft <= 0 && (validMerges.length > 0 || fulfillableOrderIds.length > 0);
+  const shouldSettleStage = effectiveStepsLeft <= 0 && !canHarvestAtZeroSteps;
 
   if (
     emptyCellCount === 0 &&
