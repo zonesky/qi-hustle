@@ -25,10 +25,10 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 
 | Sub-Agent | 專屬寫入路徑（Owned） | 唯讀參考（Read-Only） |
 | :--- | :--- | :--- |
-| **Agent A（Architect & Data）** | `src/types/*`, `src/data/*`, `ART_GATE_STATUS.json` | `MASTER_PLAN.md` |
+| **Agent A（Architect & Data）** | `src/types/*`, `src/data/*`（含 `tuning.json` / `tuning.ts`、`art_tokens.json` / `artTokens.ts`、`assetsManifest.ts`）, `ART_GATE_STATUS.json` | `MASTER_PLAN.md` |
 | **Agent B（Headless Engine）** | `src/engine/*`, `tools/balance_sim.ts` | `src/types/*`, `src/data/*` |
-| **Agent C（Store & Mobile UI）** | `src/store/*`, `src/components/board/*`, `src/components/hud/*`, `src/components/modals/*`, `src/components/debug/*`, `src/App.tsx` | `src/types/*`, `src/data/*`, `src/engine/*` |
-| **Agent D（Diorama, Audio & Sandbox）** | `src/components/diorama/*`, `src/components/sandbox/*`, `src/audio/*`, `tools/*_pipeline.py`, `tools/*_qa.py` | `src/types/*`, `src/data/*` |
+| **Agent C（Store & Mobile UI）** | `src/store/*`（含 `slices/*`、`storeHelpers.ts`）, `src/components/board/*`, `src/components/hud/*`, `src/components/modals/*`, `src/components/debug/*`（含 `qiGameBridge.ts`）, `src/App.tsx` | `src/types/*`, `src/data/*`, `src/engine/*` |
+| **Agent D（Diorama, Audio & Sandbox）** | `src/components/diorama/*`, `src/components/sandbox/*`, `src/audio/*`, `tools/*_pipeline.py`, `tools/*_qa.py`, `tools/playtest_qa.ts` | `src/types/*`, `src/data/*` |
 | **Agent E（Cloud & Co-op）** | `src/services/*`, `firestore.rules` | `src/types/*`, `src/store/*` |
 
 ### 1.4 模組規格書按需讀取指引（省 Token 規則）
@@ -48,8 +48,15 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 * **步數與防死局**：點擊工作台 `-1 步`；合併、黑暗料理、交單、交換、回收 `0 步`。`stepsLeft === 0` 須保留收割寬限；每次回 `IDLE` 執行 `detectSoftlock()`。
 * **計分與經濟**：嚴格遵守 `(基礎靈石 + Σ加法靈石) × (基礎倍率 + Σ加法倍率) × Π乘法倍率`，Joker 由左至右觸發且支援左右拖曳排序；分離「營業業績」與「手頭零用錢」。
 * **9 狀態 FSM 與 `pendingQueue`**：處於 `DRAGGING` 或 `RESOLVING_MERGE` 時，所有外部事件一律排隊，嚴禁直接修改盤面；每次回 `IDLE` 寫入含 `prngState` 的 `localStorage` 原子快照。
-* **手機 9:16 與 PixiJS v8**：鎖定 `100dvh`、`overscroll-behavior: none`、`touch-action: none`；`< 8px && < 150ms` 觸發單擊檢視，`>= 8px` 進入拖曳；PixiJS 必須使用 v8 非同步 `await app.init(...)` 語法。
-* **除錯抽屜**：僅在 `import.meta.env.DEV` 或 `?debug=1` 載入，正式版須可 Tree-Shaking 移除。
+* **手機 9:16 與 PixiJS v8**：鎖定 `100dvh`、`overscroll-behavior: none`、`touch-action: none`；`< 8px && < 150ms` 觸發單擊檢視，`>= 8px` 進入拖曳（可透過 `src/data/tuning.json` 熱調）；PixiJS 必須使用 v8 非同步 `await app.init(...)` 語法。
+* **除錯抽屜與自動化橋接**：`DebugDrawer` 與 `window.__qiGame` 僅在 `import.meta.env.DEV` 或 `?debug=1` 載入，正式版須可 Tree-Shaking 移除。
+
+### 2.1 自動化品質閘道與視覺審查紅線（借鑑 OpenGame Review Rubric）
+* **390×844 零橫向溢位**：於手機直式視口與最高 HUD 密度下，`scrollWidth <= innerWidth + 1`；主要可點擊觸控目標尺寸建議 `≥ 44px`。
+* **首幀非阻塞渲染**：禁止在資源或雲端讀檔完成前卡死首幀；待載入資產須提供安全佔位或漸進式進度顯示。
+* **減敏動態尊重（`prefers-reduced-motion`）**：嚴禁高於 `3 Hz` 之全螢幕閃爍；支援減少動態偏好時應收斂強烈晃動與過場動畫。
+* **單輪上限 1 次視覺打磨（Polish Pass）**：自動化試玩產生 `Contact Sheet` 發現硬傷後修補並重跑確認，每個里程碑最多執行 1 次視覺微調，避免無止盡調整偏離規格。
+* **自動化與人工驗收分離**：`npm run qa:playtest` 與 `balance_sim.ts` 僅驗證程式邏輯、零 Console/Page Error 與版面無破版；**真實觸控手感、音效聽感與美術美感仍須人工把關**。
 
 ---
 
@@ -57,7 +64,8 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 
 * **角色性別與代名詞鎖定**：女性（`她`）=`bobo`（波波）、`dandan`（旦旦）、`mimi`（米米）；男性（`他`）=`ahong`（阿宏）、`danny`（丹尼）。
 * **獨立素體紙娃娃**：每位角色皆為獨立 `baseBodyAsset`（禁止共用公版人形）；`outfit` 採角色專屬並啟用 `replacesBaseBody: true`；其餘 6 槽透過 `AnchorTransform` 全角色通用。
-* **美術與敘事紅線**：全局描邊 `#4A3525`（嚴禁純黑 `#000000`）；AI 生圖一律採 `#00FF00` 綠幕去背；對話每句 **≤ 35 中文字**、嚴禁文言文。
+* **美術與敘事紅線**：全局描邊 `#4A3525`（嚴禁純黑 `#000000`）；AI 生圖一律鎖死 `src/data/art_tokens.json` 並採 **`#FF00FF` 純洋紅鍵值 ＋ `rembg` 複合去背 ＋ Union Bounding Box 對齊**（保護茶飲草藥與阿宏綠圍裙）；對話每句 **≤ 35 中文字**、嚴禁文言文。
+* **單資產漸進熱替換**：`src/data/assetsManifest.ts` 採單筆 `status: 'placeholder' | 'approved'` 控管，僅渲染已簽核資產且載入失敗自動退回灰盒佔位。
 * **音訊紅線**：首次 `pointerdown` 解鎖 `AudioContext`；監聽 `visibilitychange` 切頁靜音；連擊與 Joker 觸發動態調高 `playbackRate`（`1.0 → 1.6`）。
 
 ---
@@ -67,4 +75,5 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 完成任何開發里程碑後，必須執行對應指令並回報結果：
 1. `npm run build` — 零 TypeScript 與打包錯誤。
 2. `npx tsx tools/balance_sim.ts --runs=1000 --starter=all` — 死局率必須為 `0.0%`，Day 1～3 通關率 `> 90%`。
-3. `.venv/bin/python -c "import PIL, numpy, rembg, pydub; print('ASSET_TOOLS_OK')"` — 印出 `ASSET_TOOLS_OK`。
+3. `.venv/bin/python -c "import PIL, numpy, rembg, pydub; print('ASSET_TOOLS_OK')"` 與 `.venv/bin/python tools/asset_pipeline.py --self-test` — 印出 `ASSET_TOOLS_OK` 與 `ASSET_PIPELINE_SELF_TEST_OK`。
+4. `npm run qa:playtest` — 無頭瀏覽器 `390×844` 試玩全數通過（零 `console.error` / `pageerror`、`window.__qiGame.runSelfTests()` 全過、重整原子快照還原驗證通過），並產出且檢視 `qa_output/playtest_contact_sheet.png`。

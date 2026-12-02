@@ -1,0 +1,263 @@
+import {
+  ITEMS_BY_ID,
+  SPAWNERS_BY_ID,
+  getNextMergeItemId,
+  getTuning,
+} from '../../data';
+import {
+  cloneBoard,
+  mergeOrSwapCells,
+  recycleCell,
+  tapSpawner,
+} from '../../engine';
+import { audioManager } from '../../audio/audioManager';
+import {
+  type GameSliceCreator,
+  type GameStoreState,
+  applySoftlockCheck,
+  writeAtomicSnapshot,
+} from '../storeHelpers';
+
+export type BoardSlice = Pick<
+  GameStoreState,
+  | 'startDragging'
+  | 'endDragging'
+  | 'tapCell'
+  | 'clearInspection'
+  | 'dropItem'
+  | 'recycleItem'
+  | 'activateFever'
+  | 'feverTapCell'
+  | 'endFever'
+>;
+
+export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
+  startDragging: (row, col) => {
+    const state = get();
+    if (state.phase !== 'IDLE') return;
+    set({
+      phase: 'DRAGGING',
+      draggingFrom: { row, col },
+      inspectedTarget: null,
+      hintPair: null,
+    });
+  },
+
+  endDragging: () => {
+    const state = get();
+    if (state.phase !== 'DRAGGING') return;
+    set({ draggingFrom: null, phase: 'IDLE' });
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  tapCell: (row, col) => {
+    const state = get();
+    if (state.phase !== 'IDLE') return;
+    const cell = state.board[row]?.[col];
+    if (!cell || cell.terrain === 'VOID' || !cell.itemId) {
+      set({ inspectedTarget: null });
+      return;
+    }
+
+    const spawner = SPAWNERS_BY_ID[cell.itemId];
+    if (spawner) {
+      const res = tapSpawner({
+        board: state.board,
+        row,
+        col,
+        stepsLeft: state.stepsLeft,
+        prng: state.prngState,
+        prdByproductMisses: state.prdByproductMisses,
+        starterId: state.starterId,
+      });
+
+      if (!res.success) {
+        const msg =
+          res.reason === 'NO_STEPS'
+            ? '步數已歸零！請收割場上合併或交付訂單'
+            : res.reason === 'BOARD_FULL'
+              ? '盤面已滿！無法產出（不扣步）'
+              : '無法點擊此工作台';
+        set({
+          lastActionToast: msg,
+          softlockWarning: res.reason === 'BOARD_FULL' ? true : state.softlockWarning,
+        });
+        return;
+      }
+
+      audioManager.playSfx('sfx_item_pickup');
+      const sl = applySoftlockCheck(
+        res.board,
+        state.orders,
+        res.stepsLeft,
+        state.flipTableUsed
+      );
+
+      set({
+        board: sl.board,
+        stepsLeft: res.stepsLeft,
+        prngState: res.prng,
+        prdByproductMisses: res.prdByproductMisses,
+        flipTableUsed: sl.flipTableUsed,
+        softlockWarning: sl.softlockWarning,
+        inspectedTarget: null,
+        hintPair: null,
+        lastActionToast:
+          sl.toast ??
+          (res.isByproduct && res.spawnedItemId
+            ? `暴擊產出 ${ITEMS_BY_ID[res.spawnedItemId]?.name ?? res.spawnedItemId}！`
+            : null),
+      });
+
+      writeAtomicSnapshot(get());
+      return;
+    }
+
+    audioManager.playSfx('sfx_ui_click');
+    set({
+      inspectedTarget: { row, col, itemId: cell.itemId },
+      hintPair: null,
+    });
+  },
+
+  clearInspection: () => set({ inspectedTarget: null }),
+
+  dropItem: (fromRow, fromCol, toRow, toCol) => {
+    const state = get();
+    if (state.phase !== 'DRAGGING' && state.phase !== 'IDLE') return;
+
+    const res = mergeOrSwapCells({
+      board: state.board,
+      fromRow,
+      fromCol,
+      toRow,
+      toCol,
+      prng: state.prngState,
+      starterId: state.starterId,
+    });
+
+    if (!res.success) {
+      set({ draggingFrom: null, phase: 'IDLE' });
+      writeAtomicSnapshot(get());
+      get().flushPendingQueue();
+      return;
+    }
+
+    if (res.action === 'MERGE' || res.action === 'DARK_MERGE') {
+      audioManager.playSfx(
+        res.action === 'DARK_MERGE' ? 'sfx_dark_recipe' : 'sfx_merge_pop',
+        { comboStep: 1 }
+      );
+      if (state.hapticsEnabled) {
+        audioManager.triggerHaptic(getTuning().hapticPulseMs);
+      }
+    } else {
+      audioManager.playSfx('sfx_item_drop');
+    }
+
+    const sl = applySoftlockCheck(
+      res.board,
+      state.orders,
+      state.stepsLeft,
+      state.flipTableUsed
+    );
+
+    const toast =
+      sl.toast ??
+      (res.darkRecipe
+        ? `黑暗料理誕生：${res.darkRecipe.name}！`
+        : res.skippedLevel
+          ? '手搖霸主發威！跳升兩階！'
+          : res.clearedObstacles.length > 0
+            ? '碰撞破除障礙！'
+            : null);
+
+    set({
+      board: sl.board,
+      prngState: res.prng,
+      feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
+      flipTableUsed: sl.flipTableUsed,
+      softlockWarning: sl.softlockWarning,
+      draggingFrom: null,
+      hintPair: null,
+      lastActionToast: toast,
+      phase: 'IDLE',
+    });
+
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  recycleItem: (row, col) => {
+    const state = get();
+    const res = recycleCell(state.board, row, col);
+    if (!res.success) {
+      set({
+        draggingFrom: null,
+        phase: 'IDLE',
+        lastActionToast:
+          res.reason === 'CANNOT_RECYCLE_SPAWNER' ? '工作台不可回收！' : null,
+      });
+      return;
+    }
+
+    audioManager.playSfx('sfx_coin_cascade');
+    const sl = applySoftlockCheck(
+      res.board,
+      state.orders,
+      state.stepsLeft,
+      state.flipTableUsed
+    );
+
+    set({
+      board: sl.board,
+      shopGold: state.shopGold + res.goldEarned,
+      flipTableUsed: sl.flipTableUsed,
+      softlockWarning: sl.softlockWarning,
+      draggingFrom: null,
+      inspectedTarget: null,
+      lastActionToast: sl.toast ?? '回收換取 +1 零用錢',
+      phase: 'IDLE',
+    });
+
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  activateFever: () => {
+    const state = get();
+    if (state.phase !== 'IDLE' || state.feverCharge < 100) return;
+    audioManager.playBgm('bgm_fever_shaker', 300);
+    set({
+      phase: 'FEVER_ACTIVE',
+      feverCharge: 0,
+      feverRemainingMs: 8000,
+    });
+  },
+
+  feverTapCell: (row, col) => {
+    const state = get();
+    if (state.phase !== 'FEVER_ACTIVE') return;
+    const cell = state.board[row]?.[col];
+    if (!cell || cell.terrain === 'VOID' || !cell.itemId || cell.isLocked) return;
+    const nextId = getNextMergeItemId(cell.itemId);
+    if (!nextId) return;
+    const nextBoard = cloneBoard(state.board);
+    nextBoard[row][col].itemId = nextId;
+    audioManager.playSfx('sfx_merge_pop', { comboStep: 2 });
+    if (state.hapticsEnabled) {
+      audioManager.triggerHaptic(getTuning().hapticPulseMs);
+    }
+    set({ board: nextBoard, stageScore: state.stageScore + 25 });
+  },
+
+  endFever: () => {
+    const state = get();
+    if (state.phase !== 'FEVER_ACTIVE') return;
+    audioManager.playBgm('bgm_shop_day', 400);
+    set({ phase: 'IDLE', feverRemainingMs: 0 });
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+});

@@ -1,0 +1,290 @@
+import { ITEMS_BY_ID, JOKERS_BY_ID, STARTERS_BY_ID } from '../data';
+import type {
+  BoardCell,
+  CustomerOrder,
+  ItemDefinition,
+  JokerCondition,
+  JokerTriggerStep,
+  PrngState,
+  ScoreBreakdown,
+  StarterId,
+} from '../types/board';
+import { countEmptyPlayableCells } from './board';
+import { nextFloat } from './prng';
+
+export interface CalculateScoreParams {
+  order: CustomerOrder;
+  matchedCells: BoardCell[];
+  board: BoardCell[][];
+  jokers: string[];
+  recipeLevels: Record<string, number>;
+  starterId: StarterId;
+  stepsLeft: number;
+  isFeverActive: boolean;
+  coopResonanceMult?: number;
+  prng: PrngState;
+}
+
+export interface CalculateScoreResult {
+  breakdown: ScoreBreakdown;
+  nextPrng: PrngState;
+}
+
+function getItemRecipeStats(
+  item: ItemDefinition,
+  recipeLevels: Record<string, number>
+): { score: number; mult: number } {
+  const level = Math.max(1, recipeLevels[item.id] ?? 1);
+  const bonusLevels = level - 1;
+  return {
+    score: Math.round(item.baseScore * (1 + 0.4 * bonusLevels)),
+    mult: item.baseMult + 0.5 * bonusLevels,
+  };
+}
+
+function evaluateJokerCondition(params: {
+  condition: JokerCondition;
+  orderItems: ItemDefinition[];
+  emptyCells: number;
+  stepsLeft: number;
+  isFeverActive: boolean;
+  prng: PrngState;
+}): { triggered: boolean; multiplierCount: number; nextPrng: PrngState } {
+  const { condition, orderItems, emptyCells, stepsLeft, isFeverActive, prng } = params;
+  const maxLevel = orderItems.reduce((m, it) => Math.max(m, it.level), 0);
+
+  switch (condition.kind) {
+    case 'always':
+      return { triggered: true, multiplierCount: 1, nextPrng: prng };
+    case 'item_line': {
+      const hasLine = orderItems.some((it) => it.line === condition.line);
+      return { triggered: hasLine, multiplierCount: 1, nextPrng: prng };
+    }
+    case 'min_level':
+      return {
+        triggered: maxLevel >= condition.minLevel,
+        multiplierCount: 1,
+        nextPrng: prng,
+      };
+    case 'empty_cells_each':
+      return {
+        triggered: emptyCells > 0,
+        multiplierCount: emptyCells,
+        nextPrng: prng,
+      };
+    case 'dark_cuisine': {
+      const hasDark = orderItems.some((it) => it.line === 'dark_cuisine');
+      return { triggered: hasDark, multiplierCount: 1, nextPrng: prng };
+    }
+    case 'fever_active':
+      return { triggered: isFeverActive, multiplierCount: 1, nextPrng: prng };
+    case 'probability_min_level': {
+      if (maxLevel < condition.minLevel) {
+        return { triggered: false, multiplierCount: 1, nextPrng: prng };
+      }
+      const { value, nextPrng } = nextFloat(prng);
+      return {
+        triggered: value < condition.chance,
+        multiplierCount: 1,
+        nextPrng,
+      };
+    }
+    case 'remaining_steps_each':
+      return {
+        triggered: stepsLeft > 0,
+        multiplierCount: stepsLeft,
+        nextPrng: prng,
+      };
+  }
+}
+
+/**
+ * Balatro-style dual-track scoring:
+ * (baseChips + ΣaddChips) × (baseMult + ΣaddMult) × ΠmulMult
+ * Order: Item/Recipe Base -> Terrain/Starter -> Jokers (0 -> 4 left-to-right) -> Fever/Co-op.
+ */
+export function calculateOrderScore(params: CalculateScoreParams): CalculateScoreResult {
+  const {
+    order,
+    matchedCells,
+    board,
+    jokers,
+    recipeLevels,
+    starterId,
+    stepsLeft,
+    isFeverActive,
+    coopResonanceMult = 1.0,
+    prng,
+  } = params;
+
+  const orderItems: ItemDefinition[] = [];
+  let baseChips = order.bonusChips;
+  let baseMult = 0;
+
+  for (const req of order.requirements) {
+    const def = ITEMS_BY_ID[req.itemId];
+    if (!def) continue;
+    const stats = getItemRecipeStats(def, recipeLevels);
+    for (let i = 0; i < req.count; i++) {
+      orderItems.push(def);
+      baseChips += stats.score;
+      baseMult += stats.mult;
+    }
+  }
+  if (baseMult <= 0) baseMult = 1;
+
+  // Terrain & Starter multipliers
+  let terrainMult = 1.0;
+  for (const cell of matchedCells) {
+    if (cell.terrain === 'SPIRIT_VEIN') {
+      terrainMult *= 1.5;
+    }
+    if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
+      const def = ITEMS_BY_ID[cell.itemId];
+      if (def?.line === 'dark_cuisine') {
+        terrainMult *= 3.0;
+      }
+    }
+  }
+
+  const starter = STARTERS_BY_ID[starterId];
+  const hasDarkCuisine = orderItems.some((it) => it.line === 'dark_cuisine');
+  if (hasDarkCuisine && starter.darkCuisineMult > 1) {
+    terrainMult *= starter.darkCuisineMult;
+  }
+
+  // Left-to-right Joker pipeline (Slot 0 -> 4)
+  const emptyCells = countEmptyPlayableCells(board);
+  let addedChips = 0;
+  let addedMult = 0;
+  let jokerMulMult = 1.0;
+  let currentPrng = prng;
+  const jokerSteps: JokerTriggerStep[] = [];
+
+  for (let slotIndex = 0; slotIndex < jokers.length; slotIndex++) {
+    const jokerId = jokers[slotIndex];
+    const joker = JOKERS_BY_ID[jokerId];
+    if (!joker) continue;
+
+    const evalRes = evaluateJokerCondition({
+      condition: joker.condition,
+      orderItems,
+      emptyCells,
+      stepsLeft,
+      isFeverActive,
+      prng: currentPrng,
+    });
+    currentPrng = evalRes.nextPrng;
+
+    let deltaValue = 0;
+    if (evalRes.triggered) {
+      if (joker.effectType === 'add_chips') {
+        deltaValue = joker.value * evalRes.multiplierCount;
+        addedChips += deltaValue;
+      } else if (joker.effectType === 'add_mult') {
+        deltaValue = joker.value * evalRes.multiplierCount;
+        addedMult += deltaValue;
+      } else if (joker.effectType === 'mul_mult') {
+        deltaValue = joker.value;
+        jokerMulMult *= deltaValue;
+      }
+    }
+
+    jokerSteps.push({
+      slotIndex,
+      jokerId: joker.id,
+      jokerName: joker.name,
+      triggered: evalRes.triggered,
+      effectType: joker.effectType,
+      deltaValue,
+      chipsAfter: Math.round(baseChips + addedChips),
+      multAfter: Number(
+        ((baseMult + addedMult) * terrainMult * jokerMulMult).toFixed(2)
+      ),
+    });
+  }
+
+  const feverMult = isFeverActive ? 2.0 : 1.0;
+  const productMult = terrainMult * jokerMulMult * feverMult * coopResonanceMult;
+  const rawFinal = (baseChips + addedChips) * (baseMult + addedMult) * productMult;
+  const finalScore = Number.isFinite(rawFinal) ? Math.max(0, Math.round(rawFinal)) : 0;
+
+  return {
+    breakdown: {
+      baseChips,
+      addedChips,
+      baseMult: Number(baseMult.toFixed(2)),
+      addedMult: Number(addedMult.toFixed(2)),
+      terrainMult: Number(terrainMult.toFixed(2)),
+      feverMult,
+      productMult: Number(productMult.toFixed(2)),
+      finalScore,
+      jokerSteps,
+    },
+    nextPrng: currentPrng,
+  };
+}
+
+/**
+ * Reorder Jokers left-to-right (drag-and-drop support).
+ */
+export function reorderJokers(
+  jokers: readonly string[],
+  fromIndex: number,
+  toIndex: number
+): string[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= jokers.length ||
+    toIndex < 0 ||
+    toIndex >= jokers.length ||
+    fromIndex === toIndex
+  ) {
+    return [...jokers];
+  }
+  const copy = [...jokers];
+  const [moved] = copy.splice(fromIndex, 1);
+  copy.splice(toIndex, 0, moved);
+  return copy;
+}
+
+/**
+ * Compute end-of-stage shopGold payout (strictly separated from stageScore).
+ */
+export function calculateStageSettleGold(params: {
+  currentGold: number;
+  stepsLeft: number;
+  basePay?: number;
+}): {
+  basePay: number;
+  stepsBonus: number;
+  interest: number;
+  totalEarned: number;
+  nextShopGold: number;
+} {
+  const basePay = params.basePay ?? 5;
+  const stepsBonus = Math.max(0, Math.floor(params.stepsLeft / 3));
+  const interest = Math.min(5, Math.max(0, Math.floor(params.currentGold / 5)));
+  const totalEarned = basePay + stepsBonus + interest;
+  return {
+    basePay,
+    stepsBonus,
+    interest,
+    totalEarned,
+    nextShopGold: params.currentGold + totalEarned,
+  };
+}
+
+/**
+ * Format large scores safely for Endless mode (K / M / B / T).
+ */
+export function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value) || Number.isNaN(value)) return '0';
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (abs >= 1e12) return `${sign}${(abs / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(2)}M`;
+  if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}K`;
+  return `${Math.round(value)}`;
+}

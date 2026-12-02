@@ -1,0 +1,410 @@
+import { useEffect, useRef, useState } from 'react';
+import { computeBoardHint, useGameStore } from '../../store/useGameStore';
+import {
+  ITEMS_BY_ID,
+  LAYOUTS_BY_ID,
+  SPAWNERS_BY_ID,
+  STAGES_BY_DAY,
+  getAssetEntry,
+  getTuning,
+  shouldRenderRealAsset,
+  subscribeTuning,
+} from '../../data';
+import type { BoardCell } from '../../types/board';
+
+const OBSTACLE_BADGE: Record<string, string> = {
+  WEB: '🕸️',
+  ICE: '❄️',
+  RUBBLE: '🪨',
+};
+
+const VOID_DECOR_EMOJI: Record<string, string> = {
+  void_crack_tl: '🪴',
+  void_crack_tr: '🏮',
+  void_stool_bl: '🪑',
+  void_abacus_br: '🧮',
+};
+
+interface DragGhost {
+  fromRow: number;
+  fromCol: number;
+  itemId: string;
+  x: number;
+  y: number;
+}
+
+export function GameBoard() {
+  const board = useGameStore((s) => s.board);
+  const rows = useGameStore((s) => s.rows);
+  const cols = useGameStore((s) => s.cols);
+  const day = useGameStore((s) => s.day);
+  const phase = useGameStore((s) => s.phase);
+  const inspectedTarget = useGameStore((s) => s.inspectedTarget);
+  const softlockWarning = useGameStore((s) => s.softlockWarning);
+  const hintPair = useGameStore((s) => s.hintPair);
+  const lastActionToast = useGameStore((s) => s.lastActionToast);
+
+  const startDragging = useGameStore((s) => s.startDragging);
+  const tapCell = useGameStore((s) => s.tapCell);
+  const clearInspection = useGameStore((s) => s.clearInspection);
+  const dropItem = useGameStore((s) => s.dropItem);
+  const recycleItem = useGameStore((s) => s.recycleItem);
+  const feverTapCell = useGameStore((s) => s.feverTapCell);
+  const setHintPair = useGameStore((s) => s.setHintPair);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const recycleRef = useRef<HTMLDivElement | null>(null);
+  const [cellSize, setCellSize] = useState(48);
+  const [dragGhost, setDragGhost] = useState<DragGhost | null>(null);
+  const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
+
+  useEffect(() => {
+    return subscribeTuning((next) => {
+      setIdleHintDelayMs(next.idleHintDelayMs);
+    });
+  }, []);
+
+  const pointerStartRef = useRef<{
+    row: number;
+    col: number;
+    itemId: string;
+    x: number;
+    y: number;
+    time: number;
+    isDragging: boolean;
+  } | null>(null);
+
+  // Adaptive ResizeObserver sizing: min(floor(W/cols), floor(H/rows), 64)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.max(180, rect.width - 12);
+      const h = Math.max(180, rect.height - 12);
+      const computed = Math.min(Math.floor(w / Math.max(1, cols)), Math.floor(h / Math.max(1, rows)), 64);
+      setCellSize(Math.max(38, computed));
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rows, cols]);
+
+  // 5-second idle merge hint
+  useEffect(() => {
+    if (phase !== 'IDLE') {
+      setHintPair(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const pair = computeBoardHint(board);
+      if (pair) setHintPair(pair);
+    }, idleHintDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [board, phase, setHintPair, idleHintDelayMs]);
+
+  const stage = STAGES_BY_DAY[day];
+  const layout = stage ? LAYOUTS_BY_ID[stage.layoutId] : undefined;
+
+  const handleCellPointerDown = (cell: BoardCell, e: React.PointerEvent) => {
+    if (cell.terrain === 'VOID') return;
+
+    if (phase === 'FEVER_ACTIVE') {
+      feverTapCell(cell.row, cell.col);
+      return;
+    }
+
+    if (phase !== 'IDLE' || !cell.itemId) {
+      clearInspection();
+      return;
+    }
+
+    const isSpawner = Boolean(SPAWNERS_BY_ID[cell.itemId]);
+    if (cell.isLocked && !isSpawner) {
+      return;
+    }
+
+    pointerStartRef.current = {
+      row: cell.row,
+      col: cell.col,
+      itemId: cell.itemId,
+      x: e.clientX,
+      y: e.clientY,
+      time: performance.now(),
+      isDragging: false,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleCellPointerMove = (e: React.PointerEvent) => {
+    const start = pointerStartRef.current;
+    if (!start) return;
+    if (SPAWNERS_BY_ID[start.itemId]) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dist = Math.hypot(dx, dy);
+    const { dragThresholdPx } = getTuning();
+
+    if (!start.isDragging && dist >= dragThresholdPx) {
+      start.isDragging = true;
+      startDragging(start.row, start.col);
+    }
+
+    if (start.isDragging) {
+      setDragGhost({
+        fromRow: start.row,
+        fromCol: start.col,
+        itemId: start.itemId,
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+  };
+
+  const handleCellPointerUp = (e: React.PointerEvent) => {
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    if (!start) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dist = Math.hypot(dx, dy);
+    const elapsed = performance.now() - start.time;
+    const { dragThresholdPx, tapMaxDurationMs } = getTuning();
+
+    if (!start.isDragging) {
+      setDragGhost(null);
+      if (dist < dragThresholdPx && elapsed < tapMaxDurationMs) {
+        tapCell(start.row, start.col);
+      } else if (dist < dragThresholdPx) {
+        tapCell(start.row, start.col);
+      }
+      return;
+    }
+
+    setDragGhost(null);
+
+    // Check drop on Recycle Bin first
+    if (recycleRef.current) {
+      const rRect = recycleRef.current.getBoundingClientRect();
+      if (
+        e.clientX >= rRect.left &&
+        e.clientX <= rRect.right &&
+        e.clientY >= rRect.top &&
+        e.clientY <= rRect.bottom
+      ) {
+        recycleItem(start.row, start.col);
+        return;
+      }
+    }
+
+    // Hit-test target cell in grid
+    if (gridRef.current) {
+      const gRect = gridRef.current.getBoundingClientRect();
+      const targetCol = Math.floor((e.clientX - gRect.left) / cellSize);
+      const targetRow = Math.floor((e.clientY - gRect.top) / cellSize);
+      if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols) {
+        dropItem(start.row, start.col, targetRow, targetCol);
+        return;
+      }
+    }
+
+    dropItem(start.row, start.col, start.row, start.col);
+  };
+
+  const inspectedDef = inspectedTarget ? ITEMS_BY_ID[inspectedTarget.itemId] : null;
+  const ghostItem = dragGhost ? ITEMS_BY_ID[dragGhost.itemId] : null;
+  const ghostAsset = ghostItem ? getAssetEntry(ghostItem.assetKey) : null;
+
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-between px-2.5 pb-2">
+      {/* 狀態提示 / 單擊檢視資訊條 */}
+      <div className="flex h-8 w-full items-center justify-between gap-2">
+        {inspectedDef && inspectedTarget ? (
+          <div className="flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs">
+            <div className="flex items-center gap-1.5 truncate">
+              <span>{inspectedDef.emoji}</span>
+              <span className="font-black text-[#4A3525]">
+                {inspectedDef.name} (Lv.{inspectedDef.level})
+              </span>
+              <span className="text-[10px] font-bold text-[#8C5E35]">
+                基礎 {inspectedDef.baseScore}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
+              className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[10px] font-black text-[#FFF8EE]"
+            >
+              回收 +1金
+            </button>
+          </div>
+        ) : lastActionToast ? (
+          <div className="w-full rounded-xl border border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[11px] font-black text-[#4A3525]">
+            {lastActionToast}
+          </div>
+        ) : (
+          <div className="w-full text-center text-[10px] font-semibold text-[#8C5E35]">
+            點擊工作台(-1步) · 拖曳相同品項合成(0步) · 短按檢視
+          </div>
+        )}
+      </div>
+
+      {/* 自適應不規則木磚盤面 */}
+      <div
+        ref={containerRef}
+        className="qh-board-surface flex w-full flex-1 items-center justify-center"
+      >
+        <div
+          ref={gridRef}
+          className="grid gap-1"
+          style={{
+            gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+            gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+          }}
+        >
+          {board.map((rowArr) =>
+            rowArr.map((cell) => {
+              if (cell.terrain === 'VOID') {
+                const decor = layout?.voidDecorations?.find(
+                  (d) => d.row === cell.row && d.col === cell.col
+                );
+                return (
+                  <div
+                    key={`${cell.row}-${cell.col}`}
+                    style={{ width: cellSize, height: cellSize }}
+                    className="flex items-center justify-center text-lg opacity-55"
+                  >
+                    {decor ? (VOID_DECOR_EMOJI[decor.propAssetId] ?? '') : ''}
+                  </div>
+                );
+              }
+
+              const spawner = cell.itemId ? SPAWNERS_BY_ID[cell.itemId] : null;
+              const item = cell.itemId ? ITEMS_BY_ID[cell.itemId] : null;
+              const assetKey = spawner?.assetKey ?? item?.assetKey;
+              const asset = assetKey ? getAssetEntry(assetKey) : null;
+
+              const isBeingDragged =
+                dragGhost?.fromRow === cell.row && dragGhost?.fromCol === cell.col;
+              const isHinted = hintPair?.some(
+                (h) => h.row === cell.row && h.col === cell.col
+              );
+
+              const terrainBg =
+                cell.terrain === 'SPIRIT_VEIN'
+                  ? 'bg-[#F4B942]/35 border-[#D9822B]'
+                  : cell.terrain === 'SCORCHED'
+                    ? 'bg-[#8C5E35]/50 border-[#4A3525]'
+                    : cell.terrain === 'TOXIC_MIST'
+                      ? 'bg-[#C7A4E0]/45 border-[#6C4675]'
+                      : 'bg-[#F5E6D3] border-[#4A3525]';
+
+              return (
+                <div
+                  key={`${cell.row}-${cell.col}`}
+                  onPointerDown={(e) => handleCellPointerDown(cell, e)}
+                  onPointerMove={handleCellPointerMove}
+                  onPointerUp={handleCellPointerUp}
+                  style={{ width: cellSize, height: cellSize }}
+                  className={`relative flex items-center justify-center rounded-xl border-2 shadow-[0_3px_0_#4A3525] ${terrainBg} ${
+                    isHinted ? 'animate-hint-pulse' : ''
+                  }`}
+                >
+                  {/* 地形角標 */}
+                  {cell.terrain === 'SPIRIT_VEIN' && (
+                    <span className="absolute top-0.5 left-1 text-[8px] font-black text-[#8C5E35]">
+                      ×1.5
+                    </span>
+                  )}
+                  {cell.terrain === 'TOXIC_MIST' && (
+                    <span className="absolute top-0.5 left-1 text-[8px] font-black text-[#5B2A86]">
+                      ×3
+                    </span>
+                  )}
+                  {cell.terrain === 'SCORCHED' && (
+                    <span className="absolute top-0.5 left-1 text-[9px]">🔥</span>
+                  )}
+
+                  {/* 道具渲染（已簽核實圖優先，載入失敗自動退回灰盒佔位） */}
+                  {asset && !isBeingDragged && (
+                    <div
+                      className="relative flex h-[84%] w-[84%] flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525]"
+                      style={{ backgroundColor: asset.fallbackColor }}
+                    >
+                      <span className="text-base leading-none">{asset.fallbackEmoji}</span>
+                      <span className="mt-0.5 max-w-full truncate px-0.5 text-[8px] font-black text-[#4A3525]">
+                        {spawner
+                          ? spawner.name.slice(0, 2)
+                          : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
+                      </span>
+                      {shouldRenderRealAsset(asset) && (
+                        <img
+                          src={asset.path}
+                          alt={spawner?.name ?? item?.name ?? asset.key}
+                          className="absolute inset-0 h-full w-full object-contain"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* 障礙物遮罩 */}
+                  {cell.obstacle !== 'NONE' && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#4A3525]/35 text-lg">
+                      {OBSTACLE_BADGE[cell.obstacle] ?? '🔒'}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* 底部功能列：左下角回收廚餘桶 */}
+      <div className="flex w-full items-center justify-between pt-1">
+        <div
+          ref={recycleRef}
+          className={`flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1.5 text-xs font-black transition ${
+            softlockWarning
+              ? 'animate-hint-pulse bg-[#E85D4A] text-[#FFF8EE]'
+              : 'bg-[#FFF8EE] text-[#4A3525]'
+          }`}
+        >
+          <span>🗑️</span>
+          <span>回收廚餘桶 (+1金 · 0步)</span>
+        </div>
+
+        <span className="text-[10px] font-bold text-[#8C5E35]">
+          {layout?.name ?? ''}
+        </span>
+      </div>
+
+      {/* 60fps 拖曳浮層 */}
+      {dragGhost && ghostAsset && (
+        <div
+          className="pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] shadow-lg"
+          style={{
+            width: cellSize * 0.92,
+            height: cellSize * 0.92,
+            backgroundColor: ghostAsset.fallbackColor,
+            transform: `translate3d(${dragGhost.x - cellSize * 0.46}px, ${
+              dragGhost.y - cellSize * 0.46
+            }px, 0) scale(1.12)`,
+          }}
+        >
+          <span className="text-xl leading-none">{ghostAsset.fallbackEmoji}</span>
+          <span className="text-[9px] font-black text-[#4A3525]">
+            {ghostItem?.shortLabel}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
