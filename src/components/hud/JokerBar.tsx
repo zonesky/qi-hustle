@@ -60,13 +60,13 @@ export function JokerBar() {
   };
 
   return (
-    <section className="px-2.5 py-1 lg:col-start-2 lg:row-start-1 lg:px-0 lg:py-0">
+    <section className="px-2 py-1 lg:col-start-2 lg:row-start-1 lg:px-0 lg:py-0">
       <div
         ref={barRef}
         onClick={() => {
           if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
         }}
-        className="qh-board-surface grid grid-cols-5 gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:gap-2.5 lg:p-2"
+        className="qh-board-surface qh-sticker-shadow-sm grid grid-cols-5 gap-1.5 rounded-2xl border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:gap-2.5 lg:p-2"
       >
         {Array.from({ length: 5 }).map((_, idx) => {
           const jId = jokers[idx];
@@ -78,7 +78,7 @@ export function JokerBar() {
             return (
               <div
                 key={`empty-${idx}`}
-                className="flex h-11 items-center justify-center rounded-lg border border-dashed border-[#8C5E35]/60 bg-[#F7EFE2]/50 text-[10px] font-bold text-[#8C5E35] lg:h-[72px] lg:text-sm"
+                className="flex h-11 items-center justify-center rounded-xl border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2]/55 text-[10px] font-bold text-[#8C5E35] lg:h-[68px] lg:text-xs"
               >
                 空位
               </div>
@@ -90,7 +90,7 @@ export function JokerBar() {
               key={`${jId}-${idx}`}
               onPointerDown={(e) => handlePointerDown(idx, e)}
               onPointerUp={(e) => handlePointerUp(idx, e)}
-              className={`flex h-11 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[72px] lg:px-2 ${
+              className={`qh-sticker-shadow-sm relative flex h-11 cursor-grab flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[68px] lg:px-2 ${
                 isHighlighted
                   ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
                   : isDraggingThis
@@ -98,10 +98,14 @@ export function JokerBar() {
                     : 'bg-[#FFF8EE]'
               }`}
             >
+              <span
+                aria-hidden="true"
+                className="qh-washi-tape pointer-events-none absolute -top-1.5 left-1/2 h-2 w-7 -translate-x-1/2 rounded-sm -rotate-2"
+              />
               <span className="w-full truncate text-[10px] font-black text-[#4A3525] lg:text-sm">
                 {def.name}
               </span>
-              <span className="text-[10px] font-bold text-[#E85D4A] lg:text-sm">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-[#E85D4A] lg:text-xs">
                 {def.effectType === 'add_chips'
                   ? `+${def.value}`
                   : def.effectType === 'add_mult'
@@ -113,7 +117,7 @@ export function JokerBar() {
         })}
       </div>
       {selectedTip && (
-        <p className="mt-1 rounded-lg border border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:py-1.5 lg:text-sm">
+        <p className="qh-sticker-shadow-sm mt-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:py-1.5 lg:text-xs">
           💡 {selectedTip}（左右拖曳可調整觸發順序）
         </p>
       )}

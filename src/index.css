@@ -1,13 +1,40 @@
 @import "tailwindcss";
 
+@theme {
+  --color-ink: #4A3525;
+  --color-desk: #EFE2CF;
+  --color-surface: #FFF8EE;
+  --color-surface-warm: #F7EFE2;
+  --color-tray: #E8D5BE;
+  --color-wood-light: #C89B6E;
+  --color-wood-dark: #8C5E35;
+  --color-vermilion: #E85D4A;
+  --color-primary: #B83A2A;
+  --color-spirit-gold: #F4B942;
+  --color-cream: #FFF3C4;
+  --color-chips: #A8D8EA;
+  --color-mult: #F7A072;
+  --color-success: #2F6B3D;
+
+  --font-sans: "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "Sono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
   --qh-outline: #4A3525;
+  --qh-desk: #EFE2CF;
   --qh-paper: #F7EFE2;
   --qh-paper-warm: #FFF8EE;
+  --qh-tray: #E8D5BE;
   --qh-wood-light: #C89B6E;
   --qh-wood-dark: #8C5E35;
   --qh-vermilion: #E85D4A;
+  --qh-primary: #B83A2A;
   --qh-gold: #F4B942;
+  --qh-cream: #FFF3C4;
+  --qh-chips: #A8D8EA;
+  --qh-mult: #F7A072;
+  --qh-success: #2F6B3D;
 }
 
 html,
@@ -20,8 +47,86 @@ body,
   overscroll-behavior: none;
   background-color: #EFE2CF;
   color: #4A3525;
-  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Yoshi's Crafted World: Craft desk + corrugated cardboard + die-cut sticker UI */
+.qh-craft-desk {
+  background-color: #EFE2CF;
+  background-image: radial-gradient(rgba(74, 53, 37, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.qh-corrugated-rim {
+  background-color: #C89B6E;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #C89B6E 0px,
+    #C89B6E 6px,
+    #B58557 6px,
+    #B58557 10px
+  );
+}
+
+.qh-cabinet-shadow {
+  box-shadow: 0 8px 0 #4A3525, 0 14px 24px rgba(74, 53, 37, 0.22);
+}
+
+.qh-sticker-shadow {
+  box-shadow: 0 4px 0 #4A3525;
+}
+
+.qh-sticker-shadow-sm {
+  box-shadow: 0 3px 0 #4A3525;
+}
+
+.qh-sticker-press {
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+}
+
+.qh-sticker-press:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #4A3525;
+}
+
+.qh-board-well {
+  box-shadow: inset 0 6px 0 #8C5E35, 0 3px 0 #4A3525;
+}
+
+.qh-tile-25d {
+  box-shadow: 0 3px 0 #C89B6E, 0 5px 0 #4A3525;
+}
+
+@media (min-width: 1024px) {
+  .qh-tile-25d {
+    box-shadow: 0 4px 0 #C89B6E, 0 6px 0 #4A3525;
+  }
+}
+
+.qh-washi-tape {
+  background-color: rgba(244, 185, 66, 0.78);
+  border: 1.5px solid #4A3525;
+  box-shadow: 0 1px 0 rgba(74, 53, 37, 0.3);
+}
+
+.qh-washi-tape-mint {
+  background-color: rgba(168, 216, 234, 0.85);
+  border: 1.5px solid #4A3525;
+  box-shadow: 0 1px 0 rgba(74, 53, 37, 0.3);
+}
+
+.qh-shutter-slats {
+  background-color: #D9C7B2;
+  background-image: repeating-linear-gradient(
+    180deg,
+    #D9C7B2 0px,
+    #D9C7B2 24px,
+    #C4AF97 24px,
+    #C4AF97 28px,
+    rgba(74, 53, 37, 0.22) 28px,
+    rgba(74, 53, 37, 0.22) 30px
+  );
 }
 
 .qh-board-surface {
@@ -72,4 +177,19 @@ body,
 
 .animate-shutter-lift {
   animation: qh-shutter-lift 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hint-pulse {
+    animation: none;
+  }
+  .animate-score-pop {
+    animation-duration: 1ms;
+  }
+  .animate-shutter-lift {
+    animation-duration: 180ms;
+  }
+  .qh-sticker-press {
+    transition: none;
+  }
 }

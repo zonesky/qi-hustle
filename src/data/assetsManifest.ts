@@ -61,8 +61,10 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   expr_blush_drunk: { key: 'expr_blush_drunk', path: '/assets/expressions/blush_drunk.svg', fallbackEmoji: '🥴', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
   expr_petrified: { key: 'expr_petrified', path: '/assets/expressions/petrified.svg', fallbackEmoji: '🗿', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
 
-  // 2.5D 街景佔位
-  diorama_street_bg: { key: 'diorama_street_bg', path: '/assets/diorama/street_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#F5E6D3', status: 'placeholder', category: 'diorama' },
+  // 2.5D 街景與紙藝盒庭佈景
+  diorama_street_bg: { key: 'diorama_street_bg', path: '/assets/diorama/street_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#F5E6D3', status: 'approved', category: 'diorama' },
+  diorama_closing_bg: { key: 'diorama_closing_bg', path: '/assets/diorama/street_closing_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#4A3525', status: 'approved', category: 'diorama' },
+  diorama_night_market_bg: { key: 'diorama_night_market_bg', path: '/assets/diorama/night_market_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#8C5E35', status: 'approved', category: 'diorama' },
   diorama_counter: { key: 'diorama_counter', path: '/assets/diorama/counter.webp', fallbackEmoji: '🪵', fallbackColor: '#C89B6E', status: 'placeholder', category: 'diorama' },
 };
 

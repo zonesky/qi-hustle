@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../audio/audioManager';
+import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 
 export function StageSettleModal() {
   const phase = useGameStore((s) => s.phase);
@@ -8,54 +10,138 @@ export function StageSettleModal() {
   const proceedToNextDay = useGameStore((s) => s.proceedToNextDay);
   const restartRun = useGameStore((s) => s.restartRun);
   const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
+  const [bgError, setBgError] = useState(false);
 
   if (phase !== 'STAGE_SETTLE' || !settlement) return null;
 
   const hasWholesaleShop = unlockedUiFeatures.includes('wholesale_shop') || settlement.day >= 2;
+  const closingMeta = getAssetEntry('diorama_closing_bg');
+  const showClosingBg = shouldRenderRealAsset(closingMeta) && !bgError;
+  const completionPct = Math.min(
+    100,
+    Math.round((settlement.stageScore / Math.max(1, settlement.targetScore)) * 100)
+  );
+  const shortfall = Math.max(0, settlement.targetScore - settlement.stageScore);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#4A3525]/60 p-4">
-      <div className="w-full max-w-[430px] rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-5 text-center shadow-[0_6px_0_#4A3525] lg:max-w-xl lg:p-7">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#F4B942] text-3xl lg:h-16 lg:w-16 lg:text-4xl">
-          {settlement.won ? '🍱' : '💸'}
-        </div>
+    <div className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden p-4">
+      {showClosingBg && (
+        <img
+          src={closingMeta.path}
+          alt="巷口靈茶舖打烊立體紙雕佈景"
+          onError={() => setBgError(true)}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${
+          settlement.won ? 'bg-[#4A3525]/55' : 'bg-[#4A3525]/65'
+        }`}
+      />
 
-        <h2 className="mt-3 text-xl font-black text-[#4A3525] lg:text-2xl">
-          {settlement.won
-            ? `Day ${settlement.day} 打烊大吉！`
-            : `Day ${settlement.day} 業績未達標`}
-        </h2>
-        <p className="mt-1 text-xs font-semibold text-[#8C5E35] lg:text-sm">
-          營業業績：{settlement.stageScore.toLocaleString()} /{' '}
-          {settlement.targetScore.toLocaleString()} 靈石
-        </p>
+      <article
+        role="dialog"
+        aria-modal="true"
+        className="relative z-10 flex w-full max-w-[430px] flex-col gap-4 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-5 text-center shadow-[0_8px_0_#4A3525] lg:max-w-[560px] lg:gap-5 lg:p-7"
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute -top-2.5 left-1/2 h-3.5 w-20 -translate-x-1/2 rounded-sm ${
+            settlement.won
+              ? 'qh-washi-tape -rotate-2'
+              : 'border border-[#4A3525] bg-[#F7A072]/85 rotate-2'
+          }`}
+        />
 
-        {settlement.won ? (
-          <div className="mt-4 space-y-1.5 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-3 text-xs font-bold text-[#4A3525] lg:space-y-2 lg:p-4 lg:text-sm">
-            <div className="flex justify-between">
-              <span>今日底薪</span>
-              <span>+{settlement.baseSalary} 金</span>
+        {/* 1. 頂部刀模印章與傾斜狀態章 */}
+        <header className="flex flex-col items-center gap-2 text-center">
+          <div className="relative mb-1 inline-flex items-center justify-center">
+            <div
+              className={`qh-sticker-shadow flex h-14 w-14 items-center justify-center rounded-xl border-2 border-[#4A3525] text-3xl lg:h-16 lg:w-16 lg:text-4xl ${
+                settlement.won ? 'bg-[#F4B942]' : 'bg-[#F7A072]'
+              }`}
+            >
+              {settlement.won ? '🍱' : '💸'}
             </div>
-            <div className="flex justify-between">
-              <span>剩餘步數獎金</span>
-              <span>+{settlement.stepBonus} 金</span>
-            </div>
-            <div className="flex justify-between">
-              <span>存款利息（每 5 金 +1）</span>
-              <span>+{settlement.interestBonus} 金</span>
-            </div>
-            <div className="flex justify-between border-t border-[#C89B6E] pt-1.5 text-sm text-[#E85D4A] lg:pt-2 lg:text-base">
-              <span>實領零用錢</span>
-              <span>+{settlement.totalGoldEarned} 金</span>
+            <span
+              className={`qh-sticker-shadow absolute -top-2 -right-14 rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-black text-[#FFF8EE] ${
+                settlement.won ? 'rotate-6 bg-[#2F6B3D]' : '-rotate-6 bg-[#B83A2A]'
+              }`}
+            >
+              {settlement.won ? '營業達標 ✓' : '業績未達標 ✕'}
+            </span>
+          </div>
+
+          <h2 className="text-[26px] leading-8 font-black text-[#4A3525] lg:text-3xl">
+            {settlement.won
+              ? `Day ${settlement.day} 打烊大吉！`
+              : `Day ${settlement.day} 欠債討債啦！`}
+          </h2>
+
+          <div className="flex w-full max-w-[360px] flex-col items-center gap-1.5">
+            <p className="font-mono text-sm font-bold tabular-nums text-[#8C5E35] lg:text-base">
+              營業業績：{settlement.stageScore.toLocaleString()} /{' '}
+              {settlement.targetScore.toLocaleString()} 靈石
+            </p>
+            <div className="h-3 w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5">
+              <div
+                className={`h-full rounded-full ${
+                  settlement.won ? 'bg-[#2F6B3D]' : 'bg-[#E85D4A]'
+                }`}
+                style={{ width: `${completionPct}%` }}
+              />
             </div>
           </div>
+        </header>
+
+        {/* 2. 宣紙明細薪資條／缺口單 */}
+        {settlement.won ? (
+          <section className="flex flex-col gap-2 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-3.5 text-sm font-bold text-[#4A3525] lg:p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span>今日底薪</span>
+              <span className="font-mono tabular-nums">+{settlement.baseSalary} 金</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span>剩餘步數獎金</span>
+              <span className="font-mono tabular-nums">+{settlement.stepBonus} 金</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span>存款利息（每 5 金 +1）</span>
+              <span className="font-mono tabular-nums">+{settlement.interestBonus} 金</span>
+            </div>
+
+            <div className="my-0.5 border-b-2 border-dashed border-[#C89B6E]" aria-hidden="true" />
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-2">
+              <span className="text-base font-black text-[#4A3525] lg:text-lg">實領零用錢</span>
+              <span className="font-mono text-base font-bold tabular-nums text-[#E85D4A] lg:text-lg">
+                🪙 +{settlement.totalGoldEarned} 金
+              </span>
+            </div>
+          </section>
         ) : (
-          <p className="mt-3 rounded-xl border border-[#4A3525] bg-[#F5E6D3] p-3 text-xs text-[#8C5E35] lg:p-4 lg:text-sm">
-            包租婆靈龜正在門口敲算盤，重整旗鼓再接再厲！
-          </p>
+          <section className="flex flex-col gap-2.5 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-3.5 text-sm font-bold text-[#4A3525] lg:p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span>今日業績缺口</span>
+              <span className="font-mono tabular-nums text-[#B83A2A]">
+                -{shortfall.toLocaleString()} 靈石
+              </span>
+            </div>
+            <p className="rounded-lg border border-dashed border-[#C89B6E] bg-[#FFF8EE] px-3 py-2 text-xs font-bold text-[#8C5E35] lg:text-sm">
+              包租婆靈龜正在門口敲算盤，重整旗鼓再接再厲！
+            </p>
+            <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-3 py-2">
+              <span className="text-base font-black text-[#4A3525]">本局結算結果</span>
+              <span className="rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] px-2.5 py-0.5 text-xs font-black text-[#FFF8EE]">
+                宣告倒店
+              </span>
+            </div>
+          </section>
         )}
 
-        <div className="mt-4 lg:mt-6">
+        {/* 3. 底部主行動鈕 */}
+        <div>
           {settlement.won ? (
             <button
               type="button"
@@ -67,9 +153,9 @@ export function StageSettleModal() {
                   proceedToNextDay();
                 }
               }}
-              className="w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#E85D4A] py-3 text-sm font-black text-[#FFF8EE] shadow-[0_4px_0_#4A3525] active:translate-y-0.5 lg:py-3.5 lg:text-base"
+              className="qh-sticker-shadow qh-sticker-press min-h-12 w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#B83A2A] py-3 text-base font-black text-[#FFF8EE] hover:bg-[#E85D4A] lg:min-h-[52px] lg:text-lg"
             >
-              {hasWholesaleShop ? '前往批發市場採購' : '開啟隔日營業'}
+              {hasWholesaleShop ? '前往夜市法寶雜貨舖 →' : '開啟隔日營業 →'}
             </button>
           ) : (
             <button
@@ -78,13 +164,13 @@ export function StageSettleModal() {
                 audioManager.playSfx('sfx_ui_click');
                 restartRun();
               }}
-              className="w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] py-3 text-sm font-black text-[#FFF8EE] shadow-[0_4px_0_#4A3525] active:translate-y-0.5 lg:py-3.5 lg:text-base"
+              className="qh-sticker-shadow qh-sticker-press min-h-12 w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#B83A2A] py-3 text-base font-black text-[#FFF8EE] hover:bg-[#E85D4A] lg:min-h-[52px] lg:text-lg"
             >
-              重新開張（選擇起局）
+              重新開張再戰 Day 1 ↻
             </button>
           )}
         </div>
-      </div>
+      </article>
     </div>
   );
 }

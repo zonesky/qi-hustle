@@ -43,51 +43,60 @@ export function DialogueModal() {
   return (
     <div
       onClick={handleAdvance}
-      className="fixed inset-0 z-30 flex flex-col items-center justify-end bg-[#4A3525]/45 p-4 lg:p-8"
+      className="fixed inset-0 z-30 flex flex-col items-center justify-end bg-[#4A3525]/45 p-3 lg:p-8"
     >
-      <div className="mb-3 w-full max-w-[430px] rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-4 shadow-[0_6px_0_#4A3525] lg:max-w-3xl lg:p-6">
-        <div className="flex items-center justify-between border-b border-[#C89B6E]/50 pb-2 lg:pb-3">
-          <div className="flex items-center gap-2 lg:gap-3">
+      <article
+        role="dialog"
+        aria-label="劇情對話"
+        className="relative mb-2 flex w-full max-w-[430px] cursor-pointer flex-col gap-2 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-4 shadow-[0_6px_0_#4A3525] select-none lg:mb-3 lg:max-w-3xl lg:gap-3 lg:p-6"
+      >
+        <span
+          aria-hidden="true"
+          className="qh-washi-tape pointer-events-none absolute -top-2.5 left-8 h-3 w-12 -rotate-3 rounded-sm"
+        />
+
+        <header className="flex items-center justify-between gap-2 border-b-2 border-[#C89B6E]/50 pb-2 lg:pb-3">
+          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#4A3525] text-lg lg:h-12 lg:w-12 lg:text-2xl"
+              className="qh-sticker-shadow-sm flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] text-lg lg:h-12 lg:w-12 lg:text-2xl"
               style={{ backgroundColor: charAsset.fallbackColor }}
             >
               {charAsset.fallbackEmoji}
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-black text-[#4A3525] lg:text-lg">
                 {speaker?.name ?? line.speakerId}
               </p>
-              <p className="text-[11px] font-semibold text-[#8C5E35] lg:text-sm">
+              <p className="truncate text-xs font-bold text-[#8C5E35] lg:text-sm">
                 {activeEpisode.title}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 lg:gap-2">
-            <span className="rounded-lg border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 text-sm lg:px-2.5 lg:py-1 lg:text-base">
+          <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+            <span className="rounded-full border-2 border-[#4A3525] bg-[#F5E6D3] px-2.5 py-1 text-sm lg:px-3 lg:text-base">
               {exprAsset.fallbackEmoji} {bubbleEmoji}
             </span>
             <button
               type="button"
               onClick={handleSkip}
-              className="rounded-lg border border-[#4A3525] bg-[#F7EFE2] px-2 py-1 text-xs font-bold text-[#8C5E35] lg:px-3 lg:py-1.5 lg:text-sm"
+              className="qh-sticker-shadow-sm qh-sticker-press min-h-11 cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] px-3 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] lg:px-4 lg:text-sm"
             >
               跳過
             </button>
           </div>
-        </div>
+        </header>
 
-        <p className="mt-3 min-h-[3.25rem] text-base leading-relaxed font-bold text-[#4A3525] lg:mt-4 lg:text-xl">
+        <p className="min-h-[3.25rem] py-1 text-[15px] leading-relaxed font-bold text-[#4A3525] lg:text-xl">
           {line.text}
         </p>
 
-        <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-[#8C5E35] lg:mt-3 lg:text-sm">
-          <span>
+        <footer className="flex items-center justify-between pt-1 text-xs font-bold text-[#8C5E35] lg:text-sm">
+          <span className="font-mono tabular-nums">
             {lineIndex + 1} / {activeEpisode.lines.length}
           </span>
           <span>點擊繼續 ▶</span>
-        </div>
-      </div>
+        </footer>
+      </article>
     </div>
   );
 }
