@@ -141,27 +141,37 @@ export function TopHud() {
         </div>
       </div>
 
-      {/* Balatro 靈石 × 倍率 = +業績 公式拆解條 */}
-      {activeBreakdown && (
-        <div className="qh-sticker-shadow-sm mt-1.5 flex flex-wrap items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-1 text-[11px] font-black text-[#4A3525] lg:text-xs">
-          <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-bold tabular-nums">
-            靈石 {displayChips}
-          </span>
-          <span>×</span>
-          <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-1.5 py-0.5 font-mono font-bold tabular-nums">
-            倍率 {displayMult}
-          </span>
-          {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
-            <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono font-bold tabular-nums">
-              ⚡急單×{activeBreakdown.rushMult}
+      {/* Balatro 靈石 × 倍率 = +業績 公式拆解條（固定高度常駐，避免交單時盤面縮放跳動） */}
+      <div
+        className={`qh-sticker-shadow-sm mt-1.5 flex h-7 items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-[#4A3525] px-2 text-[11px] font-black whitespace-nowrap lg:h-8 lg:text-xs ${
+          activeBreakdown ? 'bg-[#FFF3C4] text-[#4A3525]' : 'bg-[#F7EFE2] text-[#8C5E35]'
+        }`}
+      >
+        {activeBreakdown ? (
+          <>
+            <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+              靈石 {displayChips}
             </span>
-          )}
-          <span>=</span>
-          <span className="rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#FFF8EE]">
-            +{activeBreakdown.finalScore} 業績
+            <span>×</span>
+            <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+              倍率 {displayMult}
+            </span>
+            {activeBreakdown.rushMult && activeBreakdown.rushMult > 1 && (
+              <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
+                ⚡×{activeBreakdown.rushMult}
+              </span>
+            )}
+            <span>=</span>
+            <span className="rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#FFF8EE]">
+              +{activeBreakdown.finalScore} 業績
+            </span>
+          </>
+        ) : (
+          <span className="font-mono font-bold tabular-nums">
+            靈石 0 × 倍率 1 = 待機計分
           </span>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Fever 雪克條 */}
       {showFever && (

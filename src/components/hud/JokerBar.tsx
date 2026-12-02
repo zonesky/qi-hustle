@@ -60,7 +60,7 @@ export function JokerBar() {
   };
 
   return (
-    <section className="px-2 py-1 lg:col-start-2 lg:row-start-1 lg:px-0 lg:py-0">
+    <section className="relative px-2 py-1 lg:col-start-2 lg:row-start-1 lg:px-0 lg:py-0">
       <div
         ref={barRef}
         onClick={() => {
@@ -117,7 +117,7 @@ export function JokerBar() {
         })}
       </div>
       {selectedTip && (
-        <p className="qh-sticker-shadow-sm mt-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:py-1.5 lg:text-xs">
+        <p className="qh-sticker-shadow-sm absolute top-full right-2 left-2 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-bold text-[#4A3525] lg:right-0 lg:left-0 lg:px-3 lg:py-1.5 lg:text-xs">
           💡 {selectedTip}（左右拖曳可調整觸發順序）
         </p>
       )}
