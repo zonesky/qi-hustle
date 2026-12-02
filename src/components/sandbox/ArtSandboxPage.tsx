@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import artGateStatus from '../../../ART_GATE_STATUS.json';
 import { getAssetEntry } from '../../data/assetsManifest';
 
 type Gate1Expression = 'deadpan' | 'crying';
 
 const TEA_PREVIEW_ITEMS = [
-  { key: 'item_tea_1', level: 1, name: '粗茶葉' },
-  { key: 'item_tea_3', level: 3, name: '靈珠仙奶' },
-  { key: 'item_tea_5', level: 5, name: '渡劫特調' },
+  { key: 'item_tea_1', level: 1, name: '粗茶葉', sandboxSrc: '/assets/sandbox/tea_gate1_1.webp' },
+  { key: 'item_tea_3', level: 3, name: '靈珠仙奶', sandboxSrc: '/assets/sandbox/tea_gate1_2.webp' },
+  { key: 'item_tea_5', level: 5, name: '渡劫特調', sandboxSrc: '/assets/sandbox/tea_gate1_3.webp' },
 ] as const;
 
 function BoboGate1Svg({ expression }: { expression: Gate1Expression }) {
@@ -207,8 +208,14 @@ export function ArtSandboxPage() {
 
       <div className="mt-3 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-3 py-2 text-xs">
         <span className="font-bold">ART_GATE_STATUS:</span>{' '}
-        <span className="rounded bg-[#E85D4A] px-1.5 py-0.5 font-bold text-[#F7EFE2]">
-          batchUnlocked: false
+        <span
+          className={`rounded px-1.5 py-0.5 font-bold ${
+            artGateStatus.batchUnlocked
+              ? 'bg-[#A3C985] text-[#4A3525]'
+              : 'bg-[#E85D4A] text-[#F7EFE2]'
+          }`}
+        >
+          batchUnlocked: {String(artGateStatus.batchUnlocked)}
         </span>{' '}
         · 全局描邊鎖定 <code className="font-bold">#4A3525</code>（零純黑）
       </div>
@@ -238,8 +245,28 @@ export function ArtSandboxPage() {
             </button>
           </div>
         </div>
-        <div className="mt-3 flex justify-center rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] py-2">
-          <BoboGate1Svg expression={expression} />
+        <div className="mt-3 flex flex-col items-center gap-3 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] p-3">
+          <div className="flex w-full items-center justify-around gap-2">
+            <div className="flex flex-col items-center">
+              <img
+                src="/assets/sandbox/bobo_base_1.webp"
+                alt="波波 Gate 1 AI 素體樣板"
+                className="h-36 w-36 object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+              <span className="mt-1 text-[10px] font-bold text-[#8C5E35]">
+                AI 素體樣板（#FF00FF 去背）
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <BoboGate1Svg expression={expression} />
+              <span className="mt-1 text-[10px] font-bold text-[#8C5E35]">
+                SVG 表情對照（{expression}）
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -254,7 +281,17 @@ export function ArtSandboxPage() {
                 key={item.key}
                 className="flex flex-col items-center rounded-xl border-2 border-[#4A3525] bg-[#C89B6E]/35 p-2.5"
               >
-                <TeaLevelIcon48 level={item.level} />
+                <div className="relative flex h-12 w-12 items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#F7EFE2]">
+                  <TeaLevelIcon48 level={item.level} />
+                  <img
+                    src={item.sandboxSrc}
+                    alt={`Tea Lv.${item.level}`}
+                    className="absolute inset-0 h-12 w-12 rounded-lg object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                </div>
                 <span className="mt-1.5 text-xs font-bold">
                   Lv.{item.level} {item.name}
                 </span>
