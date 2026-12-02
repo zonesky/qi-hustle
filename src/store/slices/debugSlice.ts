@@ -1,4 +1,4 @@
-import { EPISODES_BY_ID, getUnlockedFeaturesForDay } from '../../data';
+import { EPISODES_BY_ID, getUnlockedFeaturesForDay, hasGuidesForDay } from '../../data';
 import { cloneBoard, getPlayableCells } from '../../engine';
 import {
   META_UNLOCKED_KEY,
@@ -27,6 +27,7 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
     set({
       phase: 'IDLE',
       activeEpisode: null,
+      activeDayGuideDay: hasGuidesForDay(targetDay) ? targetDay : null,
       unlockedUiFeatures: getUnlockedFeaturesForDay(7),
     });
     writeAtomicSnapshot(get());

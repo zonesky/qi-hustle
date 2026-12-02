@@ -4,6 +4,7 @@ import {
   LAYOUTS_BY_ID,
   STAGES_BY_DAY,
   getUnlockedFeaturesForDay,
+  hasGuidesForDay,
 } from '../../data';
 import {
   applyThunderStrike,
@@ -42,6 +43,7 @@ export type LifecycleSlice = Pick<
   | 'setHapticsEnabled'
   | 'setHighlightedSpawnerId'
   | 'setShowRecipeBook'
+  | 'dismissDayGuide'
 >;
 
 export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get) => ({
@@ -77,6 +79,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
             : DEFAULT_DISCOVERED_ITEMS,
           extractBoardItemIds(snap.board)
         ),
+        seenGuideDays: Array.isArray(snap.seenGuideDays) ? snap.seenGuideDays : [],
       });
     } catch {
       // Corrupted save fallback
@@ -88,7 +91,11 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
     const hasSavedRun =
       typeof window !== 'undefined' && Boolean(window.localStorage.getItem(STORAGE_KEY));
     if (hasSavedRun) {
-      set({ phase: 'IDLE', audioUnlocked: true });
+      const openGuide =
+        hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
+          ? state.day
+          : null;
+      set({ phase: 'IDLE', audioUnlocked: true, activeDayGuideDay: openGuide });
       return;
     }
     const stage = STAGES_BY_DAY[state.day];
@@ -98,10 +105,15 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         phase: 'DIALOGUE_LOCK',
         activeEpisode: introEp,
         dialogueLineIndex: 0,
+        activeDayGuideDay: null,
         audioUnlocked: true,
       });
     } else {
-      set({ phase: 'IDLE', audioUnlocked: true });
+      const openGuide =
+        hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
+          ? state.day
+          : null;
+      set({ phase: 'IDLE', audioUnlocked: true, activeDayGuideDay: openGuide });
       writeAtomicSnapshot(get());
     }
   },
@@ -151,6 +163,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         DEFAULT_DISCOVERED_ITEMS,
         extractBoardItemIds(built.board)
       ),
+      seenGuideDays: [],
       pendingQueue: [],
       inspectedTarget: null,
       highlightedSpawnerId: null,
@@ -161,6 +174,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       showStarterSelect: false,
       activeEpisode: introEp ?? null,
       dialogueLineIndex: 0,
+      activeDayGuideDay: !introEp && hasGuidesForDay(startDay) ? startDay : null,
       phase: introEp ? 'DIALOGUE_LOCK' : 'IDLE',
     });
 
@@ -176,7 +190,11 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   advanceDialogue: () => {
     const state = get();
     if (!state.activeEpisode) {
-      set({ phase: 'IDLE', dialogueLineIndex: 0 });
+      const openGuide =
+        hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
+          ? state.day
+          : null;
+      set({ phase: 'IDLE', dialogueLineIndex: 0, activeDayGuideDay: openGuide });
       writeAtomicSnapshot(get());
       return;
     }
@@ -184,14 +202,33 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
     if (nextIdx < state.activeEpisode.lines.length) {
       set({ dialogueLineIndex: nextIdx });
     } else {
-      set({ activeEpisode: null, dialogueLineIndex: 0, phase: 'IDLE' });
+      const openGuide =
+        hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
+          ? state.day
+          : null;
+      set({
+        activeEpisode: null,
+        dialogueLineIndex: 0,
+        phase: 'IDLE',
+        activeDayGuideDay: openGuide,
+      });
       writeAtomicSnapshot(get());
       get().flushPendingQueue();
     }
   },
 
   skipDialogue: () => {
-    set({ activeEpisode: null, dialogueLineIndex: 0, phase: 'IDLE' });
+    const state = get();
+    const openGuide =
+      hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
+        ? state.day
+        : null;
+    set({
+      activeEpisode: null,
+      dialogueLineIndex: 0,
+      phase: 'IDLE',
+      activeDayGuideDay: openGuide,
+    });
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
   },
@@ -272,4 +309,14 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
   setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
   setShowRecipeBook: (open) => set({ showRecipeBook: open }),
+  dismissDayGuide: () => {
+    const state = get();
+    const guideDay = state.activeDayGuideDay;
+    if (guideDay === null) return;
+    const nextSeen = state.seenGuideDays.includes(guideDay)
+      ? state.seenGuideDays
+      : [...state.seenGuideDays, guideDay];
+    set({ activeDayGuideDay: null, seenGuideDays: nextSeen });
+    writeAtomicSnapshot(get());
+  },
 });

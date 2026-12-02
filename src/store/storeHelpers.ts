@@ -3,6 +3,7 @@ import type {
   ActiveRunSnapshot,
   BoardCell,
   CellObstacle,
+  CellTerrain,
   CustomerOrder,
   GamePhase,
   PrngState,
@@ -50,7 +51,9 @@ export function extractBoardItemIds(board: BoardCell[][]): string[] {
 export interface InspectTarget {
   row: number;
   col: number;
-  itemId: string;
+  itemId: string | null;
+  terrain?: CellTerrain;
+  obstacle?: CellObstacle;
 }
 
 export interface SettlementSummary {
@@ -86,11 +89,13 @@ export interface GameStoreState {
   prdShopRerollMisses: number;
   unlockedUiFeatures: UiFeatureFlag[];
   discoveredItemIds: string[];
+  seenGuideDays: number[];
 
   // Runtime & UI Transient State
   pendingQueue: QueuedEvent[];
   activeEpisode: StoryEpisode | null;
   dialogueLineIndex: number;
+  activeDayGuideDay: number | null;
   inspectedTarget: InspectTarget | null;
   highlightedSpawnerId: 'spawner_tea' | 'spawner_alchemy' | null;
   softlockWarning: boolean;
@@ -151,6 +156,7 @@ export interface GameStoreState {
   setHapticsEnabled: (enabled: boolean) => void;
   setHighlightedSpawnerId: (id: 'spawner_tea' | 'spawner_alchemy' | null) => void;
   setShowRecipeBook: (open: boolean) => void;
+  dismissDayGuide: () => void;
 
   // Debug Actions (used by DebugDrawer)
   debugJumpDay: (day: number) => void;
@@ -189,6 +195,7 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       prdShopRerollMisses: state.prdShopRerollMisses,
       unlockedUiFeatures: state.unlockedUiFeatures,
       discoveredItemIds: state.discoveredItemIds,
+      seenGuideDays: state.seenGuideDays,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };

@@ -247,6 +247,7 @@ export interface ActiveRunSnapshot {
   prdShopRerollMisses: number;
   unlockedUiFeatures: UiFeatureFlag[];
   discoveredItemIds?: string[];
+  seenGuideDays?: number[];
   phase: GamePhase;
   updatedAt: number;
 }

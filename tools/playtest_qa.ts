@@ -86,10 +86,11 @@ async function main(): Promise<void> {
       await page.waitForTimeout(450);
       await page.screenshot({ path: path.join(FRAMES_DIR, '02_starter_select.png') });
 
-      // 3. Select starter + skip dialogue -> IDLE on Day 1
+      // 3. Select starter + skip dialogue -> IDLE on Day 1 (+ dismiss Day 1 guide modal)
       await page.evaluate(() => {
         window.__qiGame!.sendAction('selectStarter', 'starter_boba_king');
         window.__qiGame!.sendAction('skipDialogue');
+        window.__qiGame!.sendAction('dismissDayGuide');
       });
       await page.waitForFunction(() => window.__qiGame!.getState().phase === 'IDLE', {
         timeout: 5000,
@@ -139,6 +140,7 @@ async function main(): Promise<void> {
       const tuningAfter = await page.evaluate(() => {
         const t = window.__qiGame!.tuning.applyPreset('snappy');
         window.__qiGame!.sendAction('jumpDay', 3);
+        window.__qiGame!.sendAction('dismissDayGuide');
         window.__qiGame!.sendAction('addJoker', 'dandan_black_card');
         window.__qiGame!.sendAction('addResources', { steps: 10, gold: 50, fever: 60 });
         return t;
@@ -172,6 +174,7 @@ async function main(): Promise<void> {
         window.__qiGame!.sendAction('unlockShutter');
         window.__qiGame!.sendAction('selectStarter', 'starter_boba_king');
         window.__qiGame!.sendAction('skipDialogue');
+        window.__qiGame!.sendAction('dismissDayGuide');
       });
       await desktopPage.waitForFunction(() => window.__qiGame!.getState().phase === 'IDLE', {
         timeout: 5000,
@@ -187,6 +190,7 @@ async function main(): Promise<void> {
 
       await desktopPage.evaluate(() => {
         window.__qiGame!.sendAction('jumpDay', 3);
+        window.__qiGame!.sendAction('dismissDayGuide');
         window.__qiGame!.sendAction('addResources', { steps: 10, gold: 30, fever: 50 });
         window.__qiGame!.sendAction('openShop');
       });

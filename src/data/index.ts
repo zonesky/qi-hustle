@@ -9,3 +9,4 @@ export * from './stages';
 export * from './gacha';
 export * from './narrative';
 export * from './tuning';
+export * from './guides';

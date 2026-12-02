@@ -66,10 +66,12 @@ export const useGameStore = create<GameStoreState>((...args) => ({
     DEFAULT_DISCOVERED_ITEMS,
     extractBoardItemIds(initBoardRes.board)
   ),
+  seenGuideDays: [],
 
   pendingQueue: [],
   activeEpisode: null,
   dialogueLineIndex: 0,
+  activeDayGuideDay: null,
   inspectedTarget: null,
   highlightedSpawnerId: null,
   softlockWarning: false,

@@ -37,6 +37,8 @@ export interface QiGameBridge {
     prngState: PrngState;
     softlockWarning: boolean;
     pendingQueueLength: number;
+    activeDayGuideDay: number | null;
+    seenGuideDays: number[];
   };
   getStats: () => {
     fps: number;
@@ -112,6 +114,8 @@ export function installQiGameBridge(): () => void {
         prngState: { ...s.prngState },
         softlockWarning: s.softlockWarning,
         pendingQueueLength: s.pendingQueue.length,
+        activeDayGuideDay: s.activeDayGuideDay,
+        seenGuideDays: [...s.seenGuideDays],
       };
     },
 
@@ -211,6 +215,10 @@ export function installQiGameBridge(): () => void {
         }
         case 'clearSave': {
           s.debugClearSave();
+          return { ok: true };
+        }
+        case 'dismissDayGuide': {
+          s.dismissDayGuide();
           return { ok: true };
         }
         default:

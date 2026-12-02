@@ -6,6 +6,7 @@ import {
   STARTERS_BY_ID,
   getTuning,
   getUnlockedFeaturesForDay,
+  hasGuidesForDay,
 } from '../../data';
 import {
   calculateStageSettleGold,
@@ -329,6 +330,10 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       highlightedSpawnerId: null,
       activeEpisode: introEp ?? null,
       dialogueLineIndex: 0,
+      activeDayGuideDay:
+        !introEp && hasGuidesForDay(nextDay) && !state.seenGuideDays.includes(nextDay)
+          ? nextDay
+          : null,
       phase: introEp ? 'DIALOGUE_LOCK' : 'IDLE',
     });
 
