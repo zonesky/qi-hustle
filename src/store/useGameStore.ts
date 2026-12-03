@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_JOKER_SLOTS,
   LAYOUTS_BY_ID,
   STAGES_BY_DAY,
+  getDifficultyTier,
   getUnlockedFeaturesForDay,
 } from '../data';
 import {
@@ -18,6 +19,7 @@ import {
   computeBoardHint,
   extractBoardItemIds,
   getEffectiveSpawners,
+  loadMetaRetention,
   mergeDiscoveredItems,
 } from './storeHelpers';
 import { createLifecycleSlice } from './slices/lifecycleSlice';
@@ -30,6 +32,8 @@ export { computeBoardHint };
 
 const initStage = STAGES_BY_DAY[1];
 const initLayout = LAYOUTS_BY_ID[initStage.layoutId];
+const initMeta = loadMetaRetention();
+const initTier = getDifficultyTier(initMeta.selectedDifficultyTier);
 const initPrng = createPrng('qi-hustle-day1');
 const initBoardRes = initializeStageBoard({
   layout: initLayout,
@@ -52,9 +56,9 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   rows: initBoardRes.rows,
   cols: initBoardRes.cols,
   jokers: [],
-  stepsLeft: initStage.maxSteps,
+  stepsLeft: Math.max(1, initStage.maxSteps + initTier.stepModifier),
   stageScore: 0,
-  targetScore: initStage.targetScore,
+  targetScore: Math.round(initStage.targetScore * initTier.targetScoreMult),
   shopGold: 0,
   orders: initOrdersRes.orders,
   recipeLevels: { tea: 1, alchemy: 1 },
@@ -72,7 +76,15 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   pendingBoosters: [],
   overdraftStepsUsed: 0,
 
+  unlockedDifficultyTier: initMeta.unlockedDifficultyTier,
+  selectedDifficultyTier: initMeta.selectedDifficultyTier,
+  gachaTickets: initMeta.gachaTickets,
+  ownedCosmeticIds: initMeta.ownedCosmeticIds,
+  characterLoadouts: initMeta.characterLoadouts,
+  shopRenovations: initMeta.shopRenovations,
+
   pendingQueue: [],
+  pendingStreetRewards: [],
   activeEpisode: null,
   dialogueLineIndex: 0,
   activeDayGuideDay: null,
@@ -89,6 +101,8 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   settlement: null,
   showStarterSelect: false,
   showRecipeBook: false,
+  showGachaDressing: false,
+  lastGachaPull: null,
   feverRemainingMs: 0,
   stepTickCount: 0,
   lastActionToast: null,
