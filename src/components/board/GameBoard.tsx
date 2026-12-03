@@ -35,11 +35,66 @@ interface DragGhost {
   y: number;
 }
 
+function TileAssetVisual({
+  assetKey,
+  path,
+  alt,
+  approved,
+  className,
+}: {
+  assetKey: string;
+  path: string;
+  alt: string;
+  approved: boolean;
+  className: string;
+}) {
+  const [imgError, setImgError] = useState(false);
+
+  if (approved && !imgError) {
+    return (
+      <img
+        src={path}
+        alt={alt}
+        draggable={false}
+        onError={() => setImgError(true)}
+        className={`pointer-events-none select-none object-contain ${className}`}
+      />
+    );
+  }
+
+  return <BoardItemSvg assetKey={assetKey} className={`pointer-events-none ${className}`} />;
+}
+
+function isPointInRecycleZone(clientX: number, clientY: number): boolean {
+  const recycleEl = document.getElementById('qh-recycle-zone');
+  if (!recycleEl) return false;
+  const rRect = recycleEl.getBoundingClientRect();
+  const pad = 12;
+  return (
+    clientX >= rRect.left - pad &&
+    clientX <= rRect.right + pad &&
+    clientY >= rRect.top - pad &&
+    clientY <= rRect.bottom + pad
+  );
+}
+
+function setRecycleDragOver(active: boolean): void {
+  const recycleEl = document.getElementById('qh-recycle-zone');
+  if (!recycleEl) return;
+  if (active) {
+    recycleEl.dataset.dragOver = 'true';
+  } else {
+    delete recycleEl.dataset.dragOver;
+  }
+}
+
 export function GameBoard() {
   const board = useGameStore((s) => s.board);
   const rows = useGameStore((s) => s.rows);
   const cols = useGameStore((s) => s.cols);
   const day = useGameStore((s) => s.day);
+  const stageScore = useGameStore((s) => s.stageScore);
+  const orders = useGameStore((s) => s.orders);
   const phase = useGameStore((s) => s.phase);
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
   const highlightedSpawnerId = useGameStore((s) => s.highlightedSpawnerId);
@@ -62,6 +117,7 @@ export function GameBoard() {
   const [gridGap, setGridGap] = useState(4);
   const [dragGhost, setDragGhost] = useState<DragGhost | null>(null);
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
+  const [isOverRecycle, setIsOverRecycle] = useState(false);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
 
   useEffect(() => {
@@ -129,7 +185,10 @@ export function GameBoard() {
   const handleCellPointerDown = (cell: BoardCell, e: React.PointerEvent) => {
     if (cell.terrain === 'VOID') return;
 
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
     if (phase === 'FEVER_ACTIVE') {
+      e.preventDefault();
       feverTapCell(cell.row, cell.col);
       return;
     }
@@ -155,6 +214,9 @@ export function GameBoard() {
     if (cell.itemId && cell.isLocked && !isSpawner) {
       return;
     }
+
+    // Prevent native browser image/text drag from showing a "🚫" cursor
+    e.preventDefault();
 
     pointerStartRef.current = {
       row: cell.row,
@@ -192,7 +254,13 @@ export function GameBoard() {
         y: e.clientY,
       });
 
-      if (gridRef.current) {
+      const overRecycle = isPointInRecycleZone(e.clientX, e.clientY);
+      setIsOverRecycle(overRecycle);
+      setRecycleDragOver(overRecycle);
+
+      if (overRecycle) {
+        setHoverCell(null);
+      } else if (gridRef.current) {
         const gRect = gridRef.current.getBoundingClientRect();
         const step = cellSize + gridGap;
         const targetCol = Math.floor((e.clientX - gRect.left) / step);
@@ -203,6 +271,18 @@ export function GameBoard() {
           setHoverCell(null);
         }
       }
+    }
+  };
+
+  const handleCellPointerCancel = () => {
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    setDragGhost(null);
+    setHoverCell(null);
+    setIsOverRecycle(false);
+    setRecycleDragOver(false);
+    if (start?.isDragging) {
+      dropItem(start.row, start.col, start.row, start.col);
     }
   };
 
@@ -220,6 +300,8 @@ export function GameBoard() {
     if (!start.isDragging) {
       setDragGhost(null);
       setHoverCell(null);
+      setIsOverRecycle(false);
+      setRecycleDragOver(false);
       if (dist < dragThresholdPx && elapsed < tapMaxDurationMs) {
         tapCell(start.row, start.col);
       } else if (dist < dragThresholdPx) {
@@ -230,20 +312,13 @@ export function GameBoard() {
 
     setDragGhost(null);
     setHoverCell(null);
+    setIsOverRecycle(false);
+    setRecycleDragOver(false);
 
     // Check drop on integrated Recycle Drop-Zone (#qh-recycle-zone) first
-    const recycleEl = document.getElementById('qh-recycle-zone');
-    if (recycleEl) {
-      const rRect = recycleEl.getBoundingClientRect();
-      if (
-        e.clientX >= rRect.left &&
-        e.clientX <= rRect.right &&
-        e.clientY >= rRect.top &&
-        e.clientY <= rRect.bottom
-      ) {
-        recycleItem(start.row, start.col);
-        return;
-      }
+    if (isPointInRecycleZone(e.clientX, e.clientY)) {
+      recycleItem(start.row, start.col);
+      return;
     }
 
     // Hit-test target cell in grid
@@ -357,6 +432,30 @@ export function GameBoard() {
     return keys;
   }, [board, dragGhost]);
 
+  const day1CoachStep = useMemo(() => {
+    if (day !== 1 || stageScore > 0 || phase !== 'IDLE') return null;
+    const itemCounts = new Map<string, number>();
+    for (const row of board) {
+      for (const cell of row) {
+        if (cell.itemId && !SPAWNERS_BY_ID[cell.itemId] && !cell.isLocked) {
+          itemCounts.set(cell.itemId, (itemCounts.get(cell.itemId) ?? 0) + 1);
+        }
+      }
+    }
+    const anyOrderReady = orders.some((order) => {
+      const counts = new Map(itemCounts);
+      return order.requirements.every((req) => {
+        const have = counts.get(req.itemId) ?? 0;
+        if (have < req.count) return false;
+        counts.set(req.itemId, have - req.count);
+        return true;
+      });
+    });
+    if (anyOrderReady) return 'deliver' as const;
+    if (computeBoardHint(board)) return 'merge' as const;
+    return 'spawn' as const;
+  }, [day, stageScore, phase, board, orders]);
+
   const { softlockWarning: _unusedSoftlock, ..._ } = { softlockWarning };
   void _unusedSoftlock;
   void _;
@@ -421,6 +520,16 @@ export function GameBoard() {
           <div className="qh-sticker-shadow-sm w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-0.5 text-center text-[11px] font-black text-[#4A3525] lg:px-3 lg:py-1 lg:text-sm">
             {lastActionToast}
           </div>
+        ) : day1CoachStep ? (
+          <div className="qh-sticker-shadow-sm flex w-full items-center justify-center rounded-xl border-2 border-[#4A3525] bg-[#F4B942] px-2.5 py-0.5 text-center text-[11px] font-black text-[#4A3525] lg:px-3 lg:py-1 lg:text-sm">
+            <span className="truncate">
+              {day1CoachStep === 'spawn'
+                ? '👆 第1步：點擊「茶壺／丹爐」出料（-1步），湊上方目標業績！'
+                : day1CoachStep === 'merge'
+                  ? '👆 第2步：按住拖曳相同材料合成升級（不扣步）！'
+                  : '👆 第3步：點上方「交單！」賺取今日目標業績！'}
+            </span>
+          </div>
         ) : (
           <div className="flex w-full items-center justify-between px-1 text-[11px] font-bold text-[#8C5E35] lg:text-xs">
             <span className="truncate">經由空格通道拖曳合成 · 相鄰可互換 · 聚靈脈×1.5</span>
@@ -447,7 +556,8 @@ export function GameBoard() {
             <div className="rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:p-2">
               <div
                 ref={gridRef}
-                className="relative grid gap-1 lg:gap-1.5"
+                onDragStart={(e) => e.preventDefault()}
+                className="relative grid select-none touch-none gap-1 lg:gap-1.5"
                 style={{
                   gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
                   gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
@@ -481,7 +591,8 @@ export function GameBoard() {
                 (h) => h.row === cell.row && h.col === cell.col
               );
               const isHighlightedSpawner =
-                Boolean(spawner) && highlightedSpawnerId === spawner?.id;
+                Boolean(spawner) &&
+                (highlightedSpawnerId === spawner?.id || day1CoachStep === 'spawn');
               const isHoveredTarget =
                 hoverCell?.row === cell.row && hoverCell?.col === cell.col;
               const isBlockedHover = Boolean(isHoveredTarget && dragPreview?.blocked);
@@ -504,8 +615,10 @@ export function GameBoard() {
                   onPointerDown={(e) => handleCellPointerDown(cell, e)}
                   onPointerMove={handleCellPointerMove}
                   onPointerUp={handleCellPointerUp}
+                  onPointerCancel={handleCellPointerCancel}
+                  onDragStart={(e) => e.preventDefault()}
                   style={{ width: cellSize, height: cellSize }}
-                  className={`qh-tile-25d relative flex items-center justify-center rounded-xl border-2 ${terrainBg} ${
+                  className={`qh-tile-25d relative flex select-none touch-none items-center justify-center rounded-xl border-2 ${terrainBg} ${
                     isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
                   } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
                     isBlockedHover
@@ -517,23 +630,23 @@ export function GameBoard() {
                 >
                   {/* 地形角標 */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
-                    <span className="absolute top-0.5 left-1 text-[9px] font-black text-[#8C5E35] lg:text-xs">
+                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-black text-[#8C5E35] lg:text-xs">
                       ×1.5
                     </span>
                   )}
                   {cell.terrain === 'TOXIC_MIST' && (
-                    <span className="absolute top-0.5 left-1 text-[9px] font-black text-[#5B2A86] lg:text-xs">
+                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-black text-[#5B2A86] lg:text-xs">
                       ×3
                     </span>
                   )}
                   {cell.terrain === 'SCORCHED' && (
-                    <span className="absolute top-0.5 left-1 text-[9px] lg:text-xs">🔥</span>
+                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] lg:text-xs">🔥</span>
                   )}
 
-                  {/* 道具渲染（已簽核實圖優先，載入失敗自動退回灰盒佔位） */}
+                  {/* 道具渲染（圖片與文字分區堆疊，絕不重疊遮字） */}
                   {asset && !isBeingDragged && (
                     <div
-                      className={`relative flex h-[84%] w-[84%] flex-col items-center justify-center overflow-hidden rounded-lg border-2 ${
+                      className={`pointer-events-none relative flex h-[86%] w-[86%] flex-col items-center justify-between overflow-hidden rounded-lg border-2 py-0.5 ${
                         spawner
                           ? spawner.line === 'tea'
                             ? 'border-[#5C8D4A] bg-[#E8F4DC]'
@@ -544,26 +657,26 @@ export function GameBoard() {
                         spawner ? undefined : { backgroundColor: asset.fallbackColor }
                       }
                     >
-                      <BoardItemSvg
+                      <TileAssetVisual
                         assetKey={asset.key}
-                        className="h-[54%] w-[54%] shrink-0"
+                        path={asset.path}
+                        alt={spawner?.name ?? item?.name ?? asset.key}
+                        approved={shouldRenderRealAsset(asset)}
+                        className="min-h-0 w-[68%] flex-1"
                       />
-                      <span className="max-w-full truncate px-0.5 text-[9px] leading-tight font-black text-[#4A3525] lg:text-[11px]">
+                      <span className="w-full shrink-0 truncate px-0.5 text-center text-[9px] leading-none font-black text-[#4A3525] lg:text-[11px]">
                         {spawner
                           ? spawner.shortLabel ?? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
                       </span>
-                      {shouldRenderRealAsset(asset) && (
-                        <img
-                          src={asset.path}
-                          alt={spawner?.name ?? item?.name ?? asset.key}
-                          className="absolute inset-0 h-full w-full object-contain"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      )}
                     </div>
+                  )}
+
+                  {/* Day 1 點擊工作台提示角標 */}
+                  {day1CoachStep === 'spawn' && spawner && !isBeingDragged && (
+                    <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[9px] leading-none font-black text-[#4A3525] shadow-sm">
+                      點我出料
+                    </span>
                   )}
 
                   {/* 障礙物遮罩 */}
@@ -664,7 +777,9 @@ export function GameBoard() {
       {/* 60fps 拖曳浮層 */}
       {dragGhost && ghostAsset && (
         <div
-          className="pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] shadow-lg"
+          className={`pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center justify-between rounded-xl border-2 py-0.5 shadow-lg ${
+            isOverRecycle ? 'border-[#E85D4A] ring-2 ring-[#F4B942]' : 'border-[#4A3525]'
+          }`}
           style={{
             width: cellSize * 0.92,
             height: cellSize * 0.92,
@@ -674,16 +789,27 @@ export function GameBoard() {
             }px, 0) scale(1.12)`,
           }}
         >
-          <BoardItemSvg assetKey={ghostAsset.key} className="h-[56%] w-[56%]" />
-          <span className="text-[10px] font-black text-[#4A3525] lg:text-xs">
+          <TileAssetVisual
+            assetKey={ghostAsset.key}
+            path={ghostAsset.path}
+            alt={ghostItem?.name ?? ghostAsset.key}
+            approved={shouldRenderRealAsset(ghostAsset)}
+            className="min-h-0 w-[68%] flex-1"
+          />
+          <span className="shrink-0 text-[10px] leading-none font-black text-[#4A3525] lg:text-xs">
             {ghostItem?.shortLabel}
           </span>
-          {dragPreview?.blocked && (
+          {isOverRecycle && (
+            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#2F6B3D] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] shadow">
+              ♻️ 放開回收 +1金
+            </span>
+          )}
+          {!isOverRecycle && dragPreview?.blocked && (
             <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] shadow">
               🚫 通道受阻
             </span>
           )}
-          {dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
+          {!isOverRecycle && dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
             <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] shadow">
               ✨ 聚靈 ×1.5
             </span>

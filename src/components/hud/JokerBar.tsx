@@ -159,8 +159,10 @@ export function JokerBar() {
         className={`flex w-14 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-dashed px-1 text-center transition lg:w-[76px] ${
           softlockWarning
             ? 'animate-hint-pulse border-[#4A3525] bg-[#E85D4A] text-[#FFF8EE]'
-            : 'border-[#E85D4A] bg-[#F7EFE2] text-[#B83A2A]'
-        }`}
+            : phase === 'DRAGGING'
+              ? 'border-[#B83A2A] bg-[#FFF3C4] text-[#B83A2A] ring-2 ring-[#E85D4A]/60'
+              : 'border-[#E85D4A] bg-[#F7EFE2] text-[#B83A2A]'
+        } data-[drag-over=true]:scale-105 data-[drag-over=true]:border-[#4A3525] data-[drag-over=true]:bg-[#E85D4A] data-[drag-over=true]:text-[#FFF8EE] data-[drag-over=true]:ring-2 data-[drag-over=true]:ring-[#F4B942]`}
       >
         <span className="text-sm leading-none lg:text-base">
           <AssetIcon assetKey="ui_recycle_bin" className="h-4 w-4 object-contain lg:h-5 lg:w-5" />
