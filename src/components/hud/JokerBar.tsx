@@ -65,7 +65,7 @@ export function JokerBar() {
   };
 
   return (
-    <section className="relative flex items-stretch gap-1.5 lg:gap-2">
+    <section className="relative flex shrink-0 items-stretch gap-1.5 lg:gap-2">
       {/* 左側：5 槽鎮店法寶木托盤（Day 1 未解鎖時顯示桌台牌匾） */}
       {jokersUnlocked ? (
         <div
