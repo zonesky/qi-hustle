@@ -72,7 +72,7 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
       {!isMysteryDark && (
         <span
           className={`rounded border border-[#4A3525] bg-[#FFF8EE] px-1 font-mono font-bold tabular-nums text-[#4A3525] ${
-            compact ? 'text-[9px] leading-tight' : 'text-[10px]'
+            compact ? 'text-[9px] leading-tight' : 'text-[10px] lg:text-xs'
           }`}
         >
           Lv.{def.level}
@@ -81,7 +81,7 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
 
       <span
         className={`font-black text-[#4A3525] ${
-          compact ? 'text-[10px]' : 'text-xs'
+          compact ? 'text-[10px]' : 'text-xs lg:text-sm'
         }`}
       >
         {isMysteryDark ? (compact ? '神秘料理' : '神秘暗黑料理') : def.shortLabel}
@@ -89,7 +89,7 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
 
       <span
         className={`rounded px-1 font-mono font-bold tabular-nums ${
-          compact ? 'text-[9px] leading-tight' : 'text-[10px]'
+          compact ? 'text-[9px] leading-tight' : 'text-[10px] lg:text-xs'
         } ${
           isFulfilled
             ? 'bg-[#2F6B3D] text-[#FFF8EE]'

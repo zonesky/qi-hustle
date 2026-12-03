@@ -76,7 +76,7 @@ export function App() {
 
   return (
     <div className="qh-craft-desk flex h-[100dvh] w-full justify-center overflow-hidden p-1.5 lg:items-center lg:p-4">
-      <div className="qh-corrugated-rim qh-cabinet-shadow flex h-full w-full max-w-[390px] flex-col rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,calc(100dvh-2rem))] lg:max-w-[1248px] lg:rounded-3xl lg:p-2">
+      <div className="qh-corrugated-rim qh-cabinet-shadow flex h-full w-full max-w-[390px] flex-col rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,calc(100dvh-2rem))] lg:max-w-[1248px] lg:rounded-3xl lg:p-2 xl:h-[min(960px,calc(100dvh-2rem))] xl:max-w-[1520px] 2xl:h-[min(1200px,calc(100dvh-2.5rem))] 2xl:max-w-[1760px]">
         <main className="relative flex h-full w-full flex-col gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-[#4A3525] lg:grid lg:grid-cols-[minmax(380px,43%)_1fr] lg:gap-3 lg:rounded-2xl lg:p-3">
           {/* 左欄（桌機）：HUD ＋ 統一紙藝茶舖盒庭與櫃台掛單架一體框 */}
           <div className="flex shrink-0 flex-col gap-1.5 lg:min-h-0 lg:rounded-xl lg:border-2 lg:border-[#4A3525] lg:bg-[#F7EFE2] lg:p-2 lg:qh-sticker-shadow-sm">

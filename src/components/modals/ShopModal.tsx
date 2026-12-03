@@ -312,7 +312,7 @@ export function ShopModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="night-market-title"
-        className="qh-corrugated-rim qh-cabinet-shadow relative flex h-full max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,92dvh)] lg:max-w-[1248px] lg:rounded-3xl lg:p-2"
+        className="qh-corrugated-rim qh-cabinet-shadow relative flex h-full max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,92dvh)] lg:max-w-[1248px] lg:rounded-3xl lg:p-2 xl:h-[min(940px,92dvh)] xl:max-w-[1480px] 2xl:h-[min(1120px,90dvh)] 2xl:max-w-[1680px]"
       >
         <span
           aria-hidden="true"
@@ -640,7 +640,7 @@ export function ShopModal() {
                               }`}
                             />
                             <span
-                              className={`rounded-full border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-black lg:border-2 lg:px-2 lg:text-[11px] ${getCategoryTagColor(def.categoryTag)}`}
+                              className={`rounded-full border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-black lg:border-2 lg:px-2 lg:text-xs ${getCategoryTagColor(def.categoryTag)}`}
                             >
                               {def.categoryTag ?? '鎮店法寶'}
                             </span>
@@ -656,7 +656,7 @@ export function ShopModal() {
                               <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">
                                 {getJokerEffectShort(def)}
                               </p>
-                              <p className="hidden line-clamp-2 text-[10px] leading-tight text-[#4A3525]/80 lg:block">
+                              <p className="hidden line-clamp-2 text-[10px] leading-tight text-[#4A3525]/80 lg:block lg:text-xs">
                                 {def.description}
                               </p>
                             </div>
@@ -668,7 +668,7 @@ export function ShopModal() {
                                 e.stopPropagation();
                                 buyJokerNow();
                               }}
-                              className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 font-mono text-[11px] font-black tabular-nums transition lg:border-2 ${
+                              className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 font-mono text-[11px] font-black tabular-nums transition lg:border-2 lg:text-xs ${
                                 canBuyNow
                                   ? 'bg-[#F4B942] text-[#4A3525] hover:bg-[#E85D4A] hover:text-[#FFF8EE]'
                                   : 'cursor-not-allowed bg-[#E8D5BE] text-[#8C5E35] opacity-70'
