@@ -3,6 +3,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { getStageForDay } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
+import type { CompactLevel } from '../../hooks/useViewportLayout';
 
 function formatCompactScore(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
@@ -11,7 +12,12 @@ function formatCompactScore(n: number): string {
   return n.toLocaleString();
 }
 
-export function TopHud() {
+export interface TopHudProps {
+  isLandscape?: boolean;
+  compactLevel?: CompactLevel;
+}
+
+export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const day = useGameStore((s) => s.day);
   const stageScore = useGameStore((s) => s.stageScore);
   const targetScore = useGameStore((s) => s.targetScore);
@@ -54,11 +60,18 @@ export function TopHud() {
     return () => window.clearTimeout(t);
   }, [phase, endFever]);
 
+  const showDesktopCapsuleRow = isLandscape && compactLevel === 0;
+  const isTight = compactLevel >= 1;
+
   return (
-    <header className="relative flex flex-col gap-1.5">
+    <header className={`relative flex flex-col ${isTight ? 'gap-1' : 'gap-1.5'}`}>
       {/* 1. 雕刻木牌匾（附圓釘）＋ 扭蛋裝扮鈕 ＋ 和紙膠帶圖鑑貼紙鈕 */}
-      <div className="flex items-center justify-between gap-1.5 lg:gap-2">
-        <div className="qh-sticker-shadow-sm flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] px-2 py-1 lg:gap-2 lg:px-2.5 lg:py-1.5">
+      <div className={`flex items-center justify-between ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2'}`}>
+        <div
+          className={`qh-sticker-shadow-sm flex min-w-0 flex-1 items-center rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] ${
+            isTight ? 'gap-1 px-1.5 py-0.5' : 'gap-1.5 px-2 py-1 lg:gap-2 lg:px-2.5 lg:py-1.5'
+          }`}
+        >
           <span
             aria-hidden="true"
             className="hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block"
@@ -70,7 +83,11 @@ export function TopHud() {
           >
             {isEndless ? `無盡 Day ${day}` : `Day ${day}/7`}
           </span>
-          <h1 className="truncate text-xs font-black tracking-tight text-[#4A3525] lg:text-lg">
+          <h1
+            className={`truncate font-black tracking-tight text-[#4A3525] ${
+              isTight ? 'text-xs' : isLandscape ? 'text-sm lg:text-lg' : 'text-xs'
+            }`}
+          >
             {stage?.title ?? '巷口靈茶舖'}
           </h1>
           <span
@@ -115,23 +132,35 @@ export function TopHud() {
       </div>
 
       {/* 2. 整合式單卡：目標進度條 ＋ 零用錢／步數／雪克膠囊 ＋ Balatro 公式凹槽 */}
-      <div className="qh-sticker-shadow-sm relative flex flex-col gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 lg:p-2">
-        {/* 業績數字與三顆同行膠囊（手機同排精簡、桌機進度條與膠囊分列） */}
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] lg:text-xs">
+      <div
+        className={`qh-sticker-shadow-sm relative flex flex-col rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] ${
+          isTight ? 'gap-1 p-1' : 'gap-1.5 p-1.5 lg:p-2'
+        }`}
+      >
+        {/* 業績數字與三顆同行膠囊（手機或緊湊模式同排精簡、標準橫向進度條與膠囊分列） */}
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex min-w-0 items-center gap-1">
+            <span
+              className={`shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 font-black text-[#FFF8EE] ${
+                isTight ? 'text-[10px]' : 'text-[10px] lg:text-xs'
+              }`}
+            >
               🎯 目標
             </span>
-            <span className="truncate font-mono text-sm font-black tabular-nums text-[#4A3525] lg:text-base">
+            <span
+              className={`truncate font-mono font-black tabular-nums text-[#4A3525] ${
+                isTight ? 'text-xs' : 'text-sm lg:text-base'
+              }`}
+            >
               {formatCompactScore(stageScore)}
-              <span className="text-xs font-bold text-[#8C5E35]"> / {formatCompactScore(targetScore)}</span>
+              <span className="text-[11px] font-bold text-[#8C5E35]"> / {formatCompactScore(targetScore)}</span>
             </span>
             <span className="hidden rounded-full border border-[#4A3525]/40 bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-[#8C5E35] sm:inline">
               {progressPct}%
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 lg:hidden">
+          <div className={`flex shrink-0 items-center gap-1 ${showDesktopCapsuleRow ? 'hidden' : ''}`}>
             <button
               type="button"
               onClick={() => setShowGoldInfo((v) => !v)}
@@ -189,7 +218,11 @@ export function TopHud() {
         </div>
 
         {/* 業績進度條 */}
-        <div className="h-3.5 w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5 lg:h-4">
+        <div
+          className={`w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5 ${
+            isTight ? 'h-2.5' : 'h-3.5 lg:h-4'
+          }`}
+        >
           <div
             className="h-full rounded-full border-r border-[#4A3525] bg-[#E85D4A] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -197,7 +230,7 @@ export function TopHud() {
         </div>
 
         {/* 桌機同行三顆均勻貼紙膠囊：零用錢 / 步數 / 雪克 */}
-        <div className="hidden items-center justify-between gap-1.5 lg:flex">
+        <div className={showDesktopCapsuleRow ? 'flex items-center justify-between gap-1.5' : 'hidden'}>
           <button
             type="button"
             onClick={() => setShowGoldInfo((v) => !v)}
@@ -291,7 +324,11 @@ export function TopHud() {
         )}
 
         {/* Balatro 公式凹槽（固定高度常駐，交單不跳動） */}
-        <div className="flex h-7 items-center justify-between gap-1 overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] px-1.5 text-[11px] font-black whitespace-nowrap lg:h-8 lg:px-2 lg:text-xs">
+        <div
+          className={`flex items-center justify-between gap-1 overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] font-black whitespace-nowrap ${
+            isTight ? 'h-6 px-1 text-[10px]' : 'h-7 px-1.5 text-[11px] lg:h-8 lg:px-2 lg:text-xs'
+          }`}
+        >
           {activeBreakdown ? (
             <>
               <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-bold tabular-nums text-[#4A3525]">
