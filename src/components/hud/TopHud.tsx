@@ -118,31 +118,37 @@ export function TopHud() {
       <div className="qh-sticker-shadow-sm relative flex flex-col gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 lg:p-2">
         {/* 業績數字與三顆同行膠囊（手機同排精簡、桌機進度條與膠囊分列） */}
         <div className="flex items-center justify-between gap-1.5">
-          <span className="truncate text-[11px] font-black text-[#4A3525] lg:text-xs">
-            今日目標{' '}
-            <span className="font-mono font-bold tabular-nums lg:text-sm">
-              {formatCompactScore(stageScore)} / {formatCompactScore(targetScore)}
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] lg:text-xs">
+              🎯 目標
             </span>
-          </span>
+            <span className="truncate font-mono text-sm font-black tabular-nums text-[#4A3525] lg:text-base">
+              {formatCompactScore(stageScore)}
+              <span className="text-xs font-bold text-[#8C5E35]"> / {formatCompactScore(targetScore)}</span>
+            </span>
+            <span className="hidden rounded-full border border-[#4A3525]/40 bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-[#8C5E35] sm:inline">
+              {progressPct}%
+            </span>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1 lg:hidden">
             <button
               type="button"
               onClick={() => setShowGoldInfo((v) => !v)}
-              className="cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525]"
+              className="cursor-pointer rounded-md border-2 border-[#4A3525] bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#4A3525]"
             >
               {shopGold}金
             </button>
             <span
-              className={`rounded-md border border-[#4A3525] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+              className={`rounded-md border-2 border-[#4A3525] px-2 py-0.5 font-mono text-xs font-black tabular-nums shadow-sm ${
                 stepsLeft <= 0
                   ? 'bg-[#B83A2A] text-[#FFF8EE]'
                   : stepsLeft <= 5
                     ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
-                    : 'bg-[#F7EFE2] text-[#4A3525]'
+                    : 'bg-[#2F6B3D] text-[#FFF8EE]'
               }`}
             >
-              {stepsLeft < 0 ? `透支${Math.abs(stepsLeft)}` : stepsLeft === 0 ? '收割' : `步${stepsLeft}`}
+              {stepsLeft < 0 ? `透支${Math.abs(stepsLeft)}` : stepsLeft === 0 ? '收割中' : `👣${stepsLeft}步`}
             </span>
             {showFever && (
               <button
@@ -183,7 +189,7 @@ export function TopHud() {
         </div>
 
         {/* 業績進度條 */}
-        <div className="h-2.5 w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5 lg:h-3">
+        <div className="h-3.5 w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#E8D5BE] p-0.5 lg:h-4">
           <div
             className="h-full rounded-full border-r border-[#4A3525] bg-[#E85D4A] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -213,19 +219,19 @@ export function TopHud() {
           </button>
 
           <div
-            className={`qh-sticker-shadow-sm inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2 py-0.5 text-xs font-bold ${
+            className={`qh-sticker-shadow-sm inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-black ${
               stepsLeft <= 0
                 ? 'bg-[#B83A2A] text-[#FFF8EE]'
                 : stepsLeft <= 5
                   ? 'animate-pulse bg-[#F4B942] text-[#4A3525]'
-                  : 'bg-[#F7EFE2] text-[#4A3525]'
+                  : 'bg-[#2F6B3D] text-[#FFF8EE]'
             }`}
           >
-            <span>{stepsLeft < 0 ? '透支中' : stepsLeft === 0 ? '收割中' : '步數'}</span>
-            <span className="font-mono font-bold tabular-nums">{Math.abs(stepsLeft)}</span>
+            <span>{stepsLeft < 0 ? '透支中' : stepsLeft === 0 ? '收割中' : '👣 剩餘步數'}</span>
+            <span className="font-mono text-sm font-black tabular-nums">{Math.abs(stepsLeft)}</span>
             <span
-              className={`font-mono font-bold tabular-nums ${
-                stepsLeft <= 0 ? 'text-[#FFF3C4]' : 'text-[#B83A2A]'
+              className={`font-mono text-[11px] font-bold tabular-nums ${
+                stepsLeft <= 0 ? 'text-[#FFF3C4]' : stepsLeft <= 5 ? 'text-[#B83A2A]' : 'text-[#FFF3C4]'
               }`}
             >
               (+{Math.max(0, stepsLeft)}金)

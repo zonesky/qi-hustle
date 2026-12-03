@@ -22,8 +22,9 @@ export function AssetIcon({
       <img
         src={entry.path}
         alt={alt}
+        draggable={false}
         onError={() => setFailed(true)}
-        className={className}
+        className={`pointer-events-none select-none ${className}`}
       />
     );
   }

@@ -59,8 +59,9 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
       <img
         src={asset.path}
         alt={def.name}
+        draggable={false}
         onError={() => setImgError(true)}
-        className="h-9 w-9 object-contain"
+        className="pointer-events-none h-9 w-9 select-none object-contain"
       />
     );
   }
@@ -164,7 +165,7 @@ export function ShopModal() {
   // Keep default selection valid whenever shop opens or offerings change
   useEffect(() => {
     if (phase !== 'SHOP_PHASE') return;
-    setShopSpeech(`「Day ${day} 辛苦啦！挑個順手的法寶再上工吧！」`);
+    setShopSpeech(`「Day ${day} 辛苦啦！法寶裝上去後每次交單都會自動加分，直接點卡片按鈕就能買喔！」`);
     if (shopOfferings.length > 0) {
       setSelected({ kind: 'joker', jokerId: shopOfferings[0] });
     } else {
@@ -571,10 +572,10 @@ export function ShopModal() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:-rotate-[0.4deg]">
                     <span className="text-xs">✨</span>
-                    <h2 className="text-xs font-black lg:text-sm">鎮店法寶架（點擊選購）</h2>
+                    <h2 className="text-xs font-black lg:text-sm">鎮店法寶架（每次交單自動觸發）</h2>
                   </div>
                   <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
-                    永久被動效果
+                    點按鈕直接購買 · 永久被動
                   </span>
                 </div>
 
@@ -596,15 +597,37 @@ export function ShopModal() {
                               ? 'lg:rotate-[0.5deg]'
                               : 'lg:-rotate-[0.4deg]';
 
+                        const slotsFull = jokers.length >= maxJokerSlots;
+                        const lackGold = shopGold < def.costGold;
+                        const canBuyNow = !slotsFull && !lackGold;
+                        const buyJokerNow = () => {
+                          if (!canBuyNow) return;
+                          audioManager.playSfx('sfx_joker_trigger');
+                          buyShopJoker(jId);
+                          setShopSpeech(`「好眼光！『${def.name}』已裝備，交單時會自動生效！」`);
+                        };
+
                         return (
-                          <button
+                          <div
                             key={jId}
-                            type="button"
+                            role="button"
+                            tabIndex={0}
                             onClick={() => {
+                              if (isSel && canBuyNow) {
+                                buyJokerNow();
+                                return;
+                              }
                               audioManager.playSfx('sfx_ui_click');
                               setSelected({ kind: 'joker', jokerId: jId });
                             }}
-                            className={`qh-sticker-shadow qh-sticker-press relative flex cursor-pointer flex-col items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] p-1.5 text-center transition-transform hover:-translate-y-0.5 lg:gap-1.5 lg:p-2.5 ${tiltClass} ${
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                if (isSel && canBuyNow) buyJokerNow();
+                                else setSelected({ kind: 'joker', jokerId: jId });
+                              }
+                            }}
+                            className={`qh-sticker-shadow qh-sticker-press relative flex cursor-pointer flex-col items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] p-1.5 text-center transition-transform hover:-translate-y-0.5 lg:gap-1.5 lg:p-2 ${tiltClass} ${
                               isSel
                                 ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]'
                                 : 'bg-[#FFF8EE] hover:bg-[#FFF3C4]'
@@ -622,7 +645,7 @@ export function ShopModal() {
                               {def.categoryTag ?? '鎮店法寶'}
                             </span>
 
-                            <div className="hidden h-11 w-11 items-center justify-center rounded-md border-2 border-[#4A3525] bg-[#F7EFE2] lg:flex">
+                            <div className="hidden h-10 w-10 items-center justify-center rounded-md border-2 border-[#4A3525] bg-[#F7EFE2] lg:flex">
                               <JokerStickerIcon def={def} />
                             </div>
 
@@ -633,12 +656,27 @@ export function ShopModal() {
                               <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">
                                 {getJokerEffectShort(def)}
                               </p>
+                              <p className="hidden line-clamp-2 text-[10px] leading-tight text-[#4A3525]/80 lg:block">
+                                {def.description}
+                              </p>
                             </div>
 
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2 lg:px-2.5">
-                              {def.costGold} 金
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              disabled={!canBuyNow}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                buyJokerNow();
+                              }}
+                              className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 font-mono text-[11px] font-black tabular-nums transition lg:border-2 ${
+                                canBuyNow
+                                  ? 'bg-[#F4B942] text-[#4A3525] hover:bg-[#E85D4A] hover:text-[#FFF8EE]'
+                                  : 'cursor-not-allowed bg-[#E8D5BE] text-[#8C5E35] opacity-70'
+                              }`}
+                            >
+                              {slotsFull ? '欄滿' : lackGold ? `${def.costGold}金` : `買 ${def.costGold}金`}
+                            </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -670,7 +708,13 @@ export function ShopModal() {
                     <button
                       type="button"
                       onClick={() => {
-                        audioManager.playSfx('sfx_ui_click');
+                        if (shopGold >= RECIPE_UPGRADE_COST) {
+                          audioManager.playSfx('sfx_ui_click');
+                          upgradeRecipe('tea');
+                          setShopSpeech('「靈茶食譜精進成功，明天客人一定大排長龍！」');
+                        } else {
+                          audioManager.playSfx('sfx_ui_click');
+                        }
                         setSelected({ kind: 'recipe', line: 'tea' });
                       }}
                       className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#D8E8C8] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
@@ -689,7 +733,7 @@ export function ShopModal() {
                         </span>
                       </div>
                       <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
-                        {RECIPE_UPGRADE_COST} 金
+                        {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
                       </span>
                     </button>
 
@@ -697,7 +741,13 @@ export function ShopModal() {
                     <button
                       type="button"
                       onClick={() => {
-                        audioManager.playSfx('sfx_ui_click');
+                        if (shopGold >= RECIPE_UPGRADE_COST) {
+                          audioManager.playSfx('sfx_ui_click');
+                          upgradeRecipe('alchemy');
+                          setShopSpeech('「煉丹食譜精進成功，明天客人一定大排長龍！」');
+                        } else {
+                          audioManager.playSfx('sfx_ui_click');
+                        }
                         setSelected({ kind: 'recipe', line: 'alchemy' });
                       }}
                       className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#CFE8D5] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
@@ -716,7 +766,7 @@ export function ShopModal() {
                         </span>
                       </div>
                       <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
-                        {RECIPE_UPGRADE_COST} 金
+                        {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
                       </span>
                     </button>
 
@@ -724,7 +774,13 @@ export function ShopModal() {
                     <button
                       type="button"
                       onClick={() => {
-                        audioManager.playSfx('sfx_ui_click');
+                        if (!broomOwned && shopGold >= 4) {
+                          audioManager.playSfx('sfx_ui_click');
+                          buyShopBooster('booster_web_broom');
+                          setShopSpeech('「除網掃帚幫你打包好了，明天開門立刻生效！」');
+                        } else {
+                          audioManager.playSfx('sfx_ui_click');
+                        }
                         setSelected({ kind: 'booster', boosterId: 'booster_web_broom' });
                       }}
                       className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
@@ -747,7 +803,7 @@ export function ShopModal() {
                           broomOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
                         }`}
                       >
-                        {broomOwned ? '已購' : '4 金'}
+                        {broomOwned ? '已購' : shopGold >= 4 ? '買 4金' : '4 金'}
                       </span>
                     </button>
 
@@ -756,8 +812,15 @@ export function ShopModal() {
                       <button
                         type="button"
                         onClick={() => {
-                          audioManager.playSfx('sfx_ui_click');
-                          setSelected({ kind: 'slot_unlock' });
+                          if (shopGold >= SLOT_UNLOCK_COST) {
+                            audioManager.playSfx('sfx_joker_trigger');
+                            unlockFifthJokerSlot();
+                            setShopSpeech('「木架擴建完成！現在可以掛滿 5 件鎮店法寶囉！」');
+                            setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+                          } else {
+                            audioManager.playSfx('sfx_ui_click');
+                            setSelected({ kind: 'slot_unlock' });
+                          }
                         }}
                         className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
                           selected?.kind === 'slot_unlock' ? 'ring-2 ring-[#E85D4A]' : ''
@@ -773,14 +836,20 @@ export function ShopModal() {
                           </span>
                         </div>
                         <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
-                          {SLOT_UNLOCK_COST} 金
+                          {shopGold >= SLOT_UNLOCK_COST ? `買 ${SLOT_UNLOCK_COST}金` : `${SLOT_UNLOCK_COST} 金`}
                         </span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => {
-                          audioManager.playSfx('sfx_ui_click');
+                          if (!teaPackOwned && shopGold >= 4) {
+                            audioManager.playSfx('sfx_ui_click');
+                            buyShopBooster('booster_tea_pack');
+                            setShopSpeech('「特級茶葉包幫你打包好了，明天開門立刻生效！」');
+                          } else {
+                            audioManager.playSfx('sfx_ui_click');
+                          }
                           setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
                         }}
                         className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
@@ -803,7 +872,7 @@ export function ShopModal() {
                             teaPackOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
                           }`}
                         >
-                          {teaPackOwned ? '已購' : '4 金'}
+                          {teaPackOwned ? '已購' : shopGold >= 4 ? '買 4金' : '4 金'}
                         </span>
                       </button>
                     )}
