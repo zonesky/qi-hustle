@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { DEFAULT_LOADOUTS } from '../../data/gacha';
 import type { CharacterLoadout } from '../../types/cosmetics';
 import type { ExpressionId } from '../../types/narrative';
 import { CharacterRigContainer } from './CharacterRigContainer';
+import {
+  createStreetEventNode,
+  renderRenovationLayer,
+  type StreetEventType,
+} from './dioramaLayers';
 
 export interface TeaShopDioramaProps {
   activeCharacterId?: string;
@@ -12,8 +17,11 @@ export interface TeaShopDioramaProps {
   expression?: ExpressionId;
   shutterOpen?: boolean;
   loadouts?: Record<string, CharacterLoadout>;
+  characterLoadouts?: Partial<Record<string, CharacterLoadout>>;
+  shopRenovations?: Record<string, number>;
   className?: string;
   onCharacterTap?: (characterId: string) => void;
+  onStreetEventTap?: (type: StreetEventType) => void;
 }
 
 const LOGICAL_WIDTH = 430;
@@ -32,17 +40,97 @@ export function TeaShopDiorama({
   expression = 'deadpan',
   shutterOpen = true,
   loadouts = DEFAULT_LOADOUTS,
+  characterLoadouts,
+  shopRenovations = {},
   className = '',
   onCharacterTap,
+  onStreetEventTap,
 }: TeaShopDioramaProps) {
+  const effectiveLoadouts = characterLoadouts ?? loadouts;
+
   const hostRef = useRef<HTMLDivElement | null>(null);
   const rigMapRef = useRef<Map<string, CharacterRigContainer>>(new Map());
   const shutterRef = useRef<Container | null>(null);
+  const renovationLayerRef = useRef<Container | null>(null);
+  const streetEventLayerRef = useRef<Container | null>(null);
+  const activeEventNodeRef = useRef<Container | null>(null);
+  const activeEventBaseYRef = useRef(150);
+  const activeEventTimeRef = useRef(0);
+  const eventToggleRef = useRef(false);
+
+  const initialSpawnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spawnIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const despawnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const reducedMotionRef = useRef(false);
+  const shutterOpenRef = useRef(shutterOpen);
+  const shopRenovationsRef = useRef(shopRenovations);
+  const effectiveLoadoutsRef = useRef(effectiveLoadouts);
+  const onCharacterTapRef = useRef(onCharacterTap);
+  const onStreetEventTapRef = useRef(onStreetEventTap);
+
+  shutterOpenRef.current = shutterOpen;
+  shopRenovationsRef.current = shopRenovations;
+  effectiveLoadoutsRef.current = effectiveLoadouts;
+  onCharacterTapRef.current = onCharacterTap;
+  onStreetEventTapRef.current = onStreetEventTap;
+
   const [fallbackMode, setFallbackMode] = useState(false);
   const [bgImgError, setBgImgError] = useState(false);
 
   const streetMeta = getAssetEntry('diorama_street_bg');
   const useRealBg = shouldRenderRealAsset(streetMeta) && !bgImgError;
+
+  const despawnStreetEvent = useCallback(() => {
+    if (despawnTimerRef.current) {
+      clearTimeout(despawnTimerRef.current);
+      despawnTimerRef.current = null;
+    }
+    const node = activeEventNodeRef.current;
+    if (node) {
+      node.removeFromParent();
+      node.destroy({ children: true });
+      activeEventNodeRef.current = null;
+    }
+  }, []);
+
+  const spawnStreetEvent = useCallback(() => {
+    const layer = streetEventLayerRef.current;
+    if (!layer || activeEventNodeRef.current || !shutterOpenRef.current) return;
+
+    eventToggleRef.current = !eventToggleRef.current;
+    const type: StreetEventType = eventToggleRef.current ? 'thief' : 'flyer';
+    const x = type === 'thief' ? 58 : 224;
+    const y = type === 'thief' ? 148 : 152;
+
+    const node = createStreetEventNode(type, (tappedType) => {
+      onStreetEventTapRef.current?.(tappedType);
+      despawnStreetEvent();
+    });
+    node.position.set(x, y);
+
+    activeEventBaseYRef.current = y;
+    activeEventTimeRef.current = 0;
+    activeEventNodeRef.current = node;
+    layer.addChild(node);
+
+    despawnTimerRef.current = setTimeout(() => {
+      despawnStreetEvent();
+    }, 9000);
+  }, [despawnStreetEvent]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = mq.matches;
+    const onChange = (e: MediaQueryListEvent) => {
+      reducedMotionRef.current = e.matches;
+    };
+    mq.addEventListener('change', onChange);
+    return () => {
+      mq.removeEventListener('change', onChange);
+    };
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -152,12 +240,22 @@ export function TeaShopDiorama({
         counterLayer.addChild(counter, counterLabel);
         stage.addChild(counterLayer);
 
+        // 2.5 Renovation visual layer
+        const renovationLayer = new Container();
+        renovationLayer.zIndex = 22;
+        renovationLayer.label = 'renovation_layer';
+        renderRenovationLayer(renovationLayer, shopRenovationsRef.current);
+        renovationLayerRef.current = renovationLayer;
+        stage.addChild(renovationLayer);
+
         // 3. 8-Layer Paperdoll Character Rigs
         rigMapRef.current.clear();
 
         const partnerRig = new CharacterRigContainer({
           characterId: partnerCharacterId,
-          loadout: loadouts[partnerCharacterId],
+          loadout:
+            effectiveLoadoutsRef.current[partnerCharacterId] ??
+            DEFAULT_LOADOUTS[partnerCharacterId],
           expression: 'deadpan',
         });
         partnerRig.position.set(288, 134);
@@ -165,13 +263,15 @@ export function TeaShopDiorama({
         partnerRig.zIndex = 15;
         partnerRig.eventMode = 'static';
         partnerRig.cursor = 'pointer';
-        partnerRig.on('pointerdown', () => onCharacterTap?.(partnerCharacterId));
+        partnerRig.on('pointerdown', () => onCharacterTapRef.current?.(partnerCharacterId));
         rigMapRef.current.set(partnerCharacterId, partnerRig);
         stage.addChild(partnerRig);
 
         const mainRig = new CharacterRigContainer({
           characterId: activeCharacterId,
-          loadout: loadouts[activeCharacterId],
+          loadout:
+            effectiveLoadoutsRef.current[activeCharacterId] ??
+            DEFAULT_LOADOUTS[activeCharacterId],
           expression,
         });
         mainRig.position.set(148, 146);
@@ -179,9 +279,16 @@ export function TeaShopDiorama({
         mainRig.zIndex = 30;
         mainRig.eventMode = 'static';
         mainRig.cursor = 'pointer';
-        mainRig.on('pointerdown', () => onCharacterTap?.(activeCharacterId));
+        mainRig.on('pointerdown', () => onCharacterTapRef.current?.(activeCharacterId));
         rigMapRef.current.set(activeCharacterId, mainRig);
         stage.addChild(mainRig);
+
+        // 3.5 Interactive Street Events layer (thief & flyer)
+        const streetEventLayer = new Container();
+        streetEventLayer.zIndex = 45;
+        streetEventLayer.label = 'street_event_layer';
+        streetEventLayerRef.current = streetEventLayer;
+        stage.addChild(streetEventLayer);
 
         // 4. Rolling shutter overlay for Stage 1 login
         const shutter = new Container();
@@ -196,15 +303,24 @@ export function TeaShopDiorama({
           shutterBody.stroke({ width: 2, color: WOOD_DARK, alpha: 0.45 });
         }
         shutter.addChild(shutterBody);
-        shutter.visible = !shutterOpen;
+        shutter.visible = !shutterOpenRef.current;
         shutterRef.current = shutter;
         stage.addChild(shutter);
 
-        // 5. Jelly bounce ticker
+        // 5. Jelly bounce & street event float ticker (respects prefers-reduced-motion)
         instance.ticker.add((ticker) => {
           const dt = ticker.deltaMS / 1000;
           const m = rigMapRef.current.get(activeCharacterId);
           const p = rigMapRef.current.get(partnerCharacterId);
+          if (reducedMotionRef.current) {
+            if (m) m.scale.set(0.58, 0.58);
+            if (p) p.scale.set(0.52, 0.52);
+            if (activeEventNodeRef.current) {
+              activeEventNodeRef.current.y = activeEventBaseYRef.current;
+            }
+            return;
+          }
+
           if (m) {
             m.updateBounce(dt, true);
             m.scale.set(m.scale.x * 0.58, m.scale.y * 0.58);
@@ -213,7 +329,19 @@ export function TeaShopDiorama({
             p.updateBounce(dt, false);
             p.scale.set(p.scale.x * 0.52, p.scale.y * 0.52);
           }
+          if (activeEventNodeRef.current) {
+            activeEventTimeRef.current += dt;
+            activeEventNodeRef.current.y =
+              activeEventBaseYRef.current + Math.sin(activeEventTimeRef.current * 4.2) * 3.5;
+          }
         });
+
+        initialSpawnTimerRef.current = setTimeout(() => {
+          if (!destroyed) spawnStreetEvent();
+        }, 4500);
+        spawnIntervalRef.current = setInterval(() => {
+          if (!destroyed) spawnStreetEvent();
+        }, 14000);
       } catch {
         if (!destroyed) {
           setFallbackMode(true);
@@ -225,13 +353,24 @@ export function TeaShopDiorama({
 
     return () => {
       destroyed = true;
+      if (initialSpawnTimerRef.current) {
+        clearTimeout(initialSpawnTimerRef.current);
+        initialSpawnTimerRef.current = null;
+      }
+      if (spawnIntervalRef.current) {
+        clearInterval(spawnIntervalRef.current);
+        spawnIntervalRef.current = null;
+      }
+      despawnStreetEvent();
       rigMapRef.current.clear();
+      renovationLayerRef.current = null;
+      streetEventLayerRef.current = null;
       shutterRef.current = null;
       if (app) {
         app.destroy(true, { children: true });
       }
     };
-  }, [activeCharacterId, partnerCharacterId, useRealBg]);
+  }, [activeCharacterId, partnerCharacterId, useRealBg, spawnStreetEvent, despawnStreetEvent]);
 
   useEffect(() => {
     const mainRig = rigMapRef.current.get(activeCharacterId);
@@ -242,17 +381,27 @@ export function TeaShopDiorama({
 
   useEffect(() => {
     for (const [id, rig] of rigMapRef.current.entries()) {
-      if (loadouts[id]) {
-        rig.setLoadout(loadouts[id]);
+      const nextLoadout = effectiveLoadouts[id] ?? DEFAULT_LOADOUTS[id];
+      if (nextLoadout) {
+        rig.setLoadout(nextLoadout);
       }
     }
-  }, [loadouts]);
+  }, [effectiveLoadouts]);
+
+  useEffect(() => {
+    if (renovationLayerRef.current) {
+      renderRenovationLayer(renovationLayerRef.current, shopRenovations);
+    }
+  }, [shopRenovations]);
 
   useEffect(() => {
     if (shutterRef.current) {
       shutterRef.current.visible = !shutterOpen;
     }
-  }, [shutterOpen]);
+    if (!shutterOpen) {
+      despawnStreetEvent();
+    }
+  }, [shutterOpen, despawnStreetEvent]);
 
   if (fallbackMode) {
     return (
