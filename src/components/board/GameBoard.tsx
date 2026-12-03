@@ -152,15 +152,15 @@ export function GameBoard() {
             : isDesktop
               ? 88
               : 60;
-      const wellPad = isDesktop ? 56 : 44;
-      const w = Math.max(180, rect.width - wellPad - Math.max(0, cols - 1) * gap);
-      const h = Math.max(180, rect.height - wellPad - Math.max(0, rows - 1) * gap);
+      const wellPad = isDesktop ? 60 : 52;
+      const w = Math.max(0, rect.width - wellPad - Math.max(0, cols - 1) * gap);
+      const h = Math.max(0, rect.height - wellPad - Math.max(0, rows - 1) * gap);
       const computed = Math.min(
         Math.floor(w / Math.max(1, cols)),
         Math.floor(h / Math.max(1, rows)),
         maxCap
       );
-      setCellSize(Math.max(38, computed));
+      setCellSize(Math.max(24, computed));
       setGridGap(gap);
     };
     updateSize();
@@ -468,7 +468,7 @@ export function GameBoard() {
   void _;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1">
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1 overflow-hidden">
       {/* 狀態提示 / 單擊檢視資訊條 */}
       <div className="flex h-7 w-full shrink-0 items-center justify-between gap-2 lg:h-9">
         {inspectedDef && inspectedTarget ? (
@@ -550,7 +550,7 @@ export function GameBoard() {
       {/* 三層鑲嵌木質盤面工作台（四角金釘木框 → 瓦楞紙內圈 → 內陷木托盤） */}
       <div
         ref={containerRef}
-        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center"
+        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
       >
         <div className="qh-board-well relative rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:p-2.5">
           {/* 四角金色鉚釘 */}
@@ -671,7 +671,7 @@ export function GameBoard() {
                         approved={shouldRenderRealAsset(asset)}
                         className="min-h-0 w-[68%] flex-1"
                       />
-                      <span className="w-full shrink-0 truncate px-0.5 text-center text-[9px] leading-none font-black text-[#4A3525] lg:text-xs">
+                      <span className={`w-full shrink-0 truncate px-0.5 text-center ${cellSize < 36 ? 'text-[8px]' : 'text-[9px]'} leading-none font-black text-[#4A3525] lg:text-xs`}>
                         {spawner
                           ? spawner.shortLabel ?? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}

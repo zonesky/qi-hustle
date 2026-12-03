@@ -83,7 +83,7 @@ export function App() {
             <TopHud />
 
             <div className="qh-sticker-shadow-sm flex flex-col overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] lg:min-h-0 lg:flex-1">
-              <div className="h-[92px] shrink-0 overflow-hidden border-b-2 border-[#4A3525] bg-[#F7EFE2] lg:h-auto lg:aspect-[430/176]">
+              <div className="h-[clamp(56px,11dvh,92px)] shrink-0 overflow-hidden border-b-2 border-[#4A3525] bg-[#F7EFE2] lg:h-auto lg:aspect-[430/176]">
                 <TeaShopDiorama
                   activeCharacterId={activeLine?.speakerId ?? 'bobo'}
                   partnerCharacterId="ahong"
