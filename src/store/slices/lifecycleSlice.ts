@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_JOKER_SLOTS,
   EPISODES_BY_ID,
   LAYOUTS_BY_ID,
+  getDifficultyTier,
   getStageForDay,
   getUnlockedFeaturesForDay,
   hasGuidesForDay,
@@ -24,8 +25,10 @@ import {
   type GameStoreState,
   extractBoardItemIds,
   getEffectiveSpawners,
+  loadMetaRetention,
   loadMetaUnlocked,
   mergeDiscoveredItems,
+  saveMetaRetention,
   writeAtomicSnapshot,
 } from '../storeHelpers';
 
@@ -44,12 +47,24 @@ export type LifecycleSlice = Pick<
   | 'setHapticsEnabled'
   | 'setHighlightedSpawnerId'
   | 'setShowRecipeBook'
+  | 'setShowGachaDressing'
+  | 'selectDifficultyTier'
+  | 'triggerStreetEventReward'
   | 'dismissDayGuide'
 >;
 
 export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get) => ({
   hydrateFromStorage: () => {
     if (typeof window === 'undefined' || !window.localStorage) return;
+    const meta = loadMetaRetention();
+    set({
+      unlockedDifficultyTier: meta.unlockedDifficultyTier,
+      selectedDifficultyTier: meta.selectedDifficultyTier,
+      gachaTickets: meta.gachaTickets,
+      ownedCosmeticIds: meta.ownedCosmeticIds,
+      characterLoadouts: meta.characterLoadouts,
+      shopRenovations: meta.shopRenovations,
+    });
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
@@ -143,6 +158,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       : getUnlockedFeaturesForDay(startDay);
 
     const introEp = stage.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
+    const tierCfg = getDifficultyTier(get().selectedDifficultyTier);
 
     set({
       day: startDay,
@@ -152,9 +168,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       rows: built.rows,
       cols: built.cols,
       jokers: [],
-      stepsLeft: stage.maxSteps,
+      stepsLeft: Math.max(1, stage.maxSteps + tierCfg.stepModifier),
       stageScore: 0,
-      targetScore: stage.targetScore,
+      targetScore: Math.round(stage.targetScore * tierCfg.targetScoreMult),
       shopGold: 0,
       orders: ord.orders,
       recipeLevels: { tea: 1, alchemy: 1 },
@@ -173,6 +189,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       pendingBoosters: [],
       overdraftStepsUsed: 0,
       pendingQueue: [],
+      pendingStreetRewards: [],
       inspectedTarget: null,
       highlightedSpawnerId: null,
       lastScoreBreakdown: null,
@@ -277,8 +294,41 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
 
   flushPendingQueue: () => {
     const state = get();
-    if (state.phase !== 'IDLE' || state.pendingQueue.length === 0) return;
-    const [nextEvent, ...rest] = state.pendingQueue;
+    if (state.phase !== 'IDLE') return;
+
+    if (state.pendingStreetRewards.length > 0) {
+      let nextGold = state.shopGold;
+      let nextSteps = state.stepsLeft;
+      let nextScore = state.stageScore;
+      let lastToast = state.lastActionToast;
+      for (const rewardType of state.pendingStreetRewards) {
+        if (rewardType === 'thief') {
+          nextGold += 15;
+          lastToast = '趕走夜市小偷！獲得 +15 零用錢';
+        } else {
+          nextSteps += 1;
+          nextScore += 25;
+          lastToast = '巷口發傳單成功！+1 步數、+25 靈石';
+        }
+      }
+      audioManager.playSfx(
+        state.pendingStreetRewards[state.pendingStreetRewards.length - 1] === 'thief'
+          ? 'sfx_coin_cascade'
+          : 'sfx_store_chime'
+      );
+      set({
+        pendingStreetRewards: [],
+        shopGold: nextGold,
+        stepsLeft: nextSteps,
+        stageScore: nextScore,
+        lastActionToast: lastToast,
+      });
+      writeAtomicSnapshot(get());
+    }
+
+    const latest = get();
+    if (latest.phase !== 'IDLE' || latest.pendingQueue.length === 0) return;
+    const [nextEvent, ...rest] = latest.pendingQueue;
     set({ phase: 'ENV_TICK', pendingQueue: rest });
 
     window.setTimeout(() => {
@@ -335,6 +385,46 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
   setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
   setShowRecipeBook: (open) => set({ showRecipeBook: open }),
+  setShowGachaDressing: (open) =>
+    set((state) => ({
+      showGachaDressing: open,
+      lastGachaPull: open ? state.lastGachaPull : null,
+    })),
+  selectDifficultyTier: (tier) => {
+    const state = get();
+    const clamped = Math.min(state.unlockedDifficultyTier, Math.max(1, Math.floor(tier)));
+    set({ selectedDifficultyTier: clamped });
+    saveMetaRetention({
+      unlockedDifficultyTier: state.unlockedDifficultyTier,
+      selectedDifficultyTier: clamped,
+      gachaTickets: state.gachaTickets,
+      ownedCosmeticIds: state.ownedCosmeticIds,
+      characterLoadouts: state.characterLoadouts,
+      shopRenovations: state.shopRenovations,
+    });
+  },
+  triggerStreetEventReward: (type) => {
+    const state = get();
+    if (state.phase !== 'IDLE') {
+      set({ pendingStreetRewards: [...state.pendingStreetRewards, type] });
+      return;
+    }
+    if (type === 'thief') {
+      audioManager.playSfx('sfx_coin_cascade');
+      set({
+        shopGold: state.shopGold + 15,
+        lastActionToast: '趕走夜市小偷！獲得 +15 零用錢',
+      });
+    } else {
+      audioManager.playSfx('sfx_store_chime');
+      set({
+        stepsLeft: state.stepsLeft + 1,
+        stageScore: state.stageScore + 25,
+        lastActionToast: '巷口發傳單成功！+1 步數、+25 靈石',
+      });
+    }
+    writeAtomicSnapshot(get());
+  },
   dismissDayGuide: () => {
     const state = get();
     const guideDay = state.activeDayGuideDay;

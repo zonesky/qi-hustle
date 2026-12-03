@@ -1,16 +1,22 @@
 import {
+  COSMETIC_ITEMS,
+  DEFAULT_LOADOUTS,
   EPISODES_BY_ID,
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
   MAX_JOKER_SLOTS_CAP,
   RECIPE_UPGRADE_COST,
   SHOP_BOOSTERS_BY_ID,
+  SHOP_RENOVATIONS,
   SLOT_UNLOCK_COST,
   STARTERS_BY_ID,
+  getDifficultyTier,
+  getRenovationCost,
   getStageForDay,
   getTuning,
   getUnlockedFeaturesForDay,
   hasGuidesForDay,
+  pickGachaCosmetic,
 } from '../../data';
 import {
   calculateStageSettleGold,
@@ -19,6 +25,7 @@ import {
   generateOrdersForStage,
   getOverdraftConfig,
   initializeStageBoard,
+  nextFloat,
   reorderJokers as engineReorderJokers,
   rollShopJokers,
 } from '../../engine';
@@ -32,6 +39,7 @@ import {
   loadMetaUnlocked,
   mergeDiscoveredItems,
   pushScoreAnimTimer,
+  saveMetaRetention,
   saveMetaUnlocked,
   writeAtomicSnapshot,
 } from '../storeHelpers';
@@ -58,8 +66,26 @@ function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial<GameSt
   });
   const earned = won ? settle.totalEarned : 0;
 
+  let nextUnlockedTier = cur.unlockedDifficultyTier;
+  let nextGachaTickets = cur.gachaTickets;
+
   if (won && cur.day >= 7) {
     saveMetaUnlocked();
+    if (cur.day === 7) {
+      const tierCfg = getDifficultyTier(cur.selectedDifficultyTier);
+      nextUnlockedTier = Math.min(8, Math.max(cur.unlockedDifficultyTier, cur.selectedDifficultyTier + 1));
+      nextGachaTickets = cur.gachaTickets + tierCfg.ticketReward;
+    } else {
+      nextGachaTickets = cur.gachaTickets + 1;
+    }
+    saveMetaRetention({
+      unlockedDifficultyTier: nextUnlockedTier,
+      selectedDifficultyTier: cur.selectedDifficultyTier,
+      gachaTickets: nextGachaTickets,
+      ownedCosmeticIds: cur.ownedCosmeticIds,
+      characterLoadouts: cur.characterLoadouts,
+      shopRenovations: cur.shopRenovations,
+    });
   }
 
   const curStage = getStageForDay(cur.day);
@@ -72,6 +98,8 @@ function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial<GameSt
     activeJokerHighlightIndex: null,
     resolvingBreakdown: null,
     shopGold: won ? settle.nextShopGold : cur.shopGold,
+    unlockedDifficultyTier: nextUnlockedTier,
+    gachaTickets: nextGachaTickets,
     settlement: {
       won,
       day: cur.day,
@@ -101,6 +129,9 @@ export type EconomySlice = Pick<
   | 'unlockFifthJokerSlot'
   | 'rerollShop'
   | 'proceedToNextDay'
+  | 'pullGacha'
+  | 'equipCosmetic'
+  | 'upgradeRenovation'
 >;
 
 export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => ({
@@ -341,6 +372,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       ? getUnlockedFeaturesForDay(7)
       : getUnlockedFeaturesForDay(nextDay);
     const introEp = stage.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
+    const tierCfg = getDifficultyTier(state.selectedDifficultyTier);
 
     set({
       day: nextDay,
@@ -348,9 +380,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       board: built.board,
       rows: built.rows,
       cols: built.cols,
-      stepsLeft: stage.maxSteps,
+      stepsLeft: Math.max(1, stage.maxSteps + tierCfg.stepModifier),
       stageScore: 0,
-      targetScore: stage.targetScore,
+      targetScore: Math.round(stage.targetScore * tierCfg.targetScoreMult),
       orders: ord.orders,
       stepTickCount: 0,
       flipTableUsed: false,
@@ -374,6 +406,133 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     });
 
     if (!introEp) {
+      writeAtomicSnapshot(get());
+    }
+  },
+
+  pullGacha: () => {
+    const state = get();
+    if (state.gachaTickets < 1) return;
+
+    const { value: roll, nextPrng } = nextFloat(state.prngState);
+    const result = pickGachaCosmetic(roll, state.ownedCosmeticIds);
+    const nextOwned = result.isDuplicate
+      ? state.ownedCosmeticIds
+      : [...state.ownedCosmeticIds, result.item.id];
+    const nextGold = state.shopGold + result.refundCoins;
+    const nextTickets = state.gachaTickets - 1;
+
+    audioManager.duckBgm(true);
+    audioManager.playSfx('sfx_gacha_crank');
+    if (result.item.rarity === 'SSR') {
+      window.setTimeout(() => {
+        audioManager.playSfx('sfx_gacha_ssr');
+      }, 250);
+    }
+    window.setTimeout(() => {
+      audioManager.duckBgm(false);
+    }, 1200);
+
+    set({
+      prngState: nextPrng,
+      gachaTickets: nextTickets,
+      ownedCosmeticIds: nextOwned,
+      shopGold: nextGold,
+      lastGachaPull: result,
+    });
+
+    saveMetaRetention({
+      unlockedDifficultyTier: state.unlockedDifficultyTier,
+      selectedDifficultyTier: state.selectedDifficultyTier,
+      gachaTickets: nextTickets,
+      ownedCosmeticIds: nextOwned,
+      characterLoadouts: state.characterLoadouts,
+      shopRenovations: state.shopRenovations,
+    });
+
+    if (state.phase === 'IDLE') {
+      writeAtomicSnapshot(get());
+    }
+  },
+
+  equipCosmetic: (charId, slot, cosmeticId) => {
+    const state = get();
+    if (cosmeticId !== null) {
+      const def = COSMETIC_ITEMS.find((c) => c.id === cosmeticId);
+      if (!def || def.slot !== slot) return;
+      const isDefault = DEFAULT_LOADOUTS[charId]?.equipped[slot] === cosmeticId;
+      if (!state.ownedCosmeticIds.includes(cosmeticId) && !isDefault) return;
+      if (
+        def.compatibility !== 'universal' &&
+        !def.compatibility.exclusiveCharacterIds.includes(charId)
+      ) {
+        return;
+      }
+    }
+
+    const prevLoadout = state.characterLoadouts[charId] ?? {
+      characterId: charId,
+      equipped: {},
+    };
+    const nextEquipped = { ...prevLoadout.equipped };
+    if (cosmeticId === null) {
+      delete nextEquipped[slot];
+    } else {
+      nextEquipped[slot] = cosmeticId;
+    }
+
+    const nextLoadouts = {
+      ...state.characterLoadouts,
+      [charId]: {
+        characterId: charId,
+        equipped: nextEquipped,
+      },
+    };
+
+    audioManager.playSfx('sfx_ui_click');
+    set({ characterLoadouts: nextLoadouts });
+    saveMetaRetention({
+      unlockedDifficultyTier: state.unlockedDifficultyTier,
+      selectedDifficultyTier: state.selectedDifficultyTier,
+      gachaTickets: state.gachaTickets,
+      ownedCosmeticIds: state.ownedCosmeticIds,
+      characterLoadouts: nextLoadouts,
+      shopRenovations: state.shopRenovations,
+    });
+  },
+
+  upgradeRenovation: (id) => {
+    const state = get();
+    const reno = SHOP_RENOVATIONS.find((r) => r.id === id);
+    if (!reno) return;
+    const currentLevel = state.shopRenovations[id] ?? 0;
+    if (currentLevel >= reno.maxLevel) return;
+    const cost = getRenovationCost(id, currentLevel);
+    if (cost <= 0 || state.shopGold < cost) return;
+
+    const nextRenovations = {
+      ...state.shopRenovations,
+      [id]: currentLevel + 1,
+    };
+    const nextGold = state.shopGold - cost;
+
+    audioManager.playSfx('sfx_coin_cascade');
+    set({
+      shopGold: nextGold,
+      shopRenovations: nextRenovations,
+      lastActionToast: `${reno.iconEmoji} ${reno.name} 升至 Lv.${currentLevel + 1}！`,
+    });
+
+    saveMetaRetention({
+      unlockedDifficultyTier: state.unlockedDifficultyTier,
+      selectedDifficultyTier: state.selectedDifficultyTier,
+      gachaTickets: state.gachaTickets,
+      ownedCosmeticIds: state.ownedCosmeticIds,
+      characterLoadouts: state.characterLoadouts,
+      shopRenovations: nextRenovations,
+    });
+
+    if (state.phase === 'IDLE') {
       writeAtomicSnapshot(get());
     }
   },

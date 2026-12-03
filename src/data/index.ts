@@ -11,3 +11,5 @@ export * from './narrative';
 export * from './tuning';
 export * from './guides';
 export * from './shopBoosters';
+export * from './difficultyTiers';
+export * from './renovations';

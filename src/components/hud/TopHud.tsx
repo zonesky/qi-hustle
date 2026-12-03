@@ -25,6 +25,8 @@ export function TopHud() {
   const resolvingBreakdown = useGameStore((s) => s.resolvingBreakdown);
   const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
   const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
+  const setShowGachaDressing = useGameStore((s) => s.setShowGachaDressing);
+  const gachaTickets = useGameStore((s) => s.gachaTickets);
   const [showGoldInfo, setShowGoldInfo] = useState(false);
 
   const stage = getStageForDay(day);
@@ -54,8 +56,8 @@ export function TopHud() {
 
   return (
     <header className="relative flex flex-col gap-1.5">
-      {/* 1. 雕刻木牌匾（附圓釘）＋ 和紙膠帶圖鑑貼紙鈕 */}
-      <div className="flex items-center justify-between gap-2">
+      {/* 1. 雕刻木牌匾（附圓釘）＋ 扭蛋裝扮鈕 ＋ 和紙膠帶圖鑑貼紙鈕 */}
+      <div className="flex items-center justify-between gap-1.5 lg:gap-2">
         <div className="qh-sticker-shadow-sm flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] px-2 py-1 lg:gap-2 lg:px-2.5 lg:py-1.5">
           <span
             aria-hidden="true"
@@ -81,9 +83,27 @@ export function TopHud() {
           type="button"
           onClick={() => {
             audioManager.playSfx('sfx_ui_click');
+            setShowGachaDressing(true);
+          }}
+          aria-label="開啟扭蛋換裝與裝潢"
+          className="qh-sticker-shadow-sm qh-sticker-press relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] px-2 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:px-2.5 lg:py-1.5"
+        >
+          <span aria-hidden="true">🎁</span>
+          <span>裝扮</span>
+          {gachaTickets > 0 && (
+            <span className="rounded-full border border-[#4A3525] bg-[#F4B942] px-1 font-mono text-[10px] font-black tabular-nums leading-tight text-[#4A3525]">
+              {gachaTickets}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            audioManager.playSfx('sfx_ui_click');
             setShowRecipeBook(true);
           }}
-          className="qh-sticker-shadow-sm qh-sticker-press relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:px-3 lg:py-1.5"
+          className="qh-sticker-shadow-sm qh-sticker-press relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:px-3 lg:py-1.5"
         >
           <span
             aria-hidden="true"

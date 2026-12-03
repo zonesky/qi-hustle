@@ -13,6 +13,7 @@ import { StageSettleModal } from './components/modals/StageSettleModal';
 import { ShopModal } from './components/modals/ShopModal';
 import { RecipeBookModal } from './components/modals/RecipeBookModal';
 import { DayGuideModal } from './components/modals/DayGuideModal';
+import { GachaDressingModal } from './components/modals/GachaDressingModal';
 import { audioManager } from './audio/audioManager';
 import type { ExpressionId } from './types/narrative';
 
@@ -38,6 +39,9 @@ export function App() {
   const activeEpisode = useGameStore((s) => s.activeEpisode);
   const dialogueLineIndex = useGameStore((s) => s.dialogueLineIndex);
   const hydrateFromStorage = useGameStore((s) => s.hydrateFromStorage);
+  const characterLoadouts = useGameStore((s) => s.characterLoadouts);
+  const shopRenovations = useGameStore((s) => s.shopRenovations);
+  const triggerStreetEventReward = useGameStore((s) => s.triggerStreetEventReward);
 
   useEffect(() => {
     hydrateFromStorage();
@@ -86,6 +90,11 @@ export function App() {
                   expression={dioramaExpression}
                   shutterOpen={phase !== 'TITLE_LOCKED'}
                   className="h-full w-full"
+                  {...({
+                    characterLoadouts,
+                    shopRenovations,
+                    onStreetEventTap: triggerStreetEventReward,
+                  } as Record<string, unknown>)}
                 />
               </div>
 
@@ -107,6 +116,7 @@ export function App() {
           <ShopModal />
           <RecipeBookModal />
           <DayGuideModal />
+          <GachaDressingModal />
 
           {/* 除錯抽屜（僅 DEV 或 ?debug=1 載入） */}
           {LazyDebugDrawer && (
