@@ -90,6 +90,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   showStarterSelect: false,
   showRecipeBook: false,
   feverRemainingMs: 0,
+  stepTickCount: 0,
   lastActionToast: null,
   audioUnlocked: false,
   hapticsEnabled: true,

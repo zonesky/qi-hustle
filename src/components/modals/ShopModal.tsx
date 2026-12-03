@@ -268,7 +268,7 @@ export function ShopModal() {
   const rerollCost = 2 + shopRerollCount;
   const nightMarketMeta = getAssetEntry('diorama_night_market_bg');
   const showNightMarketBg = shouldRenderRealAsset(nightMarketMeta) && !bgError;
-  const nextDay = Math.min(7, day + 1);
+  const nextDay = day + 1;
   const teaLv = recipeLevels.tea ?? 1;
   const alchemyLv = recipeLevels.alchemy ?? 1;
   const broomOwned = pendingBoosters.includes('booster_web_broom');
@@ -395,7 +395,7 @@ export function ShopModal() {
                 }}
                 className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] px-3 py-1.5 text-xs font-black text-[#FFF8EE] hover:bg-[#E85D4A] lg:px-4"
               >
-                前往 Day {nextDay} →
+                {nextDay > 7 ? `前往無盡 Day ${nextDay} →` : `前往 Day ${nextDay} →`}
               </button>
             </div>
           </header>

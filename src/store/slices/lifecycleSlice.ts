@@ -3,7 +3,7 @@ import {
   DEFAULT_MAX_JOKER_SLOTS,
   EPISODES_BY_ID,
   LAYOUTS_BY_ID,
-  STAGES_BY_DAY,
+  getStageForDay,
   getUnlockedFeaturesForDay,
   hasGuidesForDay,
 } from '../../data';
@@ -102,8 +102,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       set({ phase: 'IDLE', audioUnlocked: true, activeDayGuideDay: openGuide });
       return;
     }
-    const stage = STAGES_BY_DAY[state.day];
-    const introEp = stage?.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
+    const stage = getStageForDay(state.day);
+    const introEp = stage.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
     if (introEp) {
       set({
         phase: 'DIALOGUE_LOCK',
@@ -123,7 +123,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   },
 
   startNewRun: (starterId, startDay = 1) => {
-    const stage = STAGES_BY_DAY[startDay] ?? STAGES_BY_DAY[1];
+    const stage = getStageForDay(startDay);
     const layout = LAYOUTS_BY_ID[stage.layoutId];
     const prng0 = createPrng(`qi-hustle-${Date.now()}`);
     const built = initializeStageBoard({
@@ -159,6 +159,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       orders: ord.orders,
       recipeLevels: { tea: 1, alchemy: 1 },
       feverCharge: 0,
+      stepTickCount: 0,
       flipTableUsed: false,
       prdByproductMisses: 0,
       prdShopRerollMisses: 0,
@@ -197,6 +198,10 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   advanceDialogue: () => {
     const state = get();
     if (!state.activeEpisode) {
+      if (state.settlement) {
+        set({ phase: 'STAGE_SETTLE', dialogueLineIndex: 0 });
+        return;
+      }
       const openGuide =
         hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
           ? state.day
@@ -208,6 +213,12 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
     const nextIdx = state.dialogueLineIndex + 1;
     if (nextIdx < state.activeEpisode.lines.length) {
       set({ dialogueLineIndex: nextIdx });
+    } else if (state.settlement) {
+      set({
+        activeEpisode: null,
+        dialogueLineIndex: 0,
+        phase: 'STAGE_SETTLE',
+      });
     } else {
       const openGuide =
         hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
@@ -226,6 +237,14 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
 
   skipDialogue: () => {
     const state = get();
+    if (state.settlement) {
+      set({
+        activeEpisode: null,
+        dialogueLineIndex: 0,
+        phase: 'STAGE_SETTLE',
+      });
+      return;
+    }
     const openGuide =
       hasGuidesForDay(state.day) && !state.seenGuideDays.includes(state.day)
         ? state.day

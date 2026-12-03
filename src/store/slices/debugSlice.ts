@@ -22,13 +22,13 @@ export type DebugSlice = Pick<
 
 export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
   debugJumpDay: (day) => {
-    const targetDay = Math.max(1, Math.min(7, day));
+    const targetDay = Math.max(1, Math.floor(day));
     get().startNewRun(get().starterId, targetDay);
     set({
       phase: 'IDLE',
       activeEpisode: null,
       activeDayGuideDay: hasGuidesForDay(targetDay) ? targetDay : null,
-      unlockedUiFeatures: getUnlockedFeaturesForDay(7),
+      unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(7, targetDay)),
     });
     writeAtomicSnapshot(get());
   },

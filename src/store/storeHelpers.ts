@@ -14,7 +14,7 @@ import type {
   UiFeatureFlag,
 } from '../types/board';
 import type { StoryEpisode } from '../types/narrative';
-import { SPAWNERS_BY_ID, STAGES_BY_DAY, STARTERS_BY_ID } from '../data';
+import { SPAWNERS_BY_ID, STARTERS_BY_ID, getStageForDay } from '../data';
 import { detectSoftlock, findValidMerges, triggerAhongFlipTable } from '../engine';
 
 export const STORAGE_KEY = 'qi_hustle_active_run_v1';
@@ -117,6 +117,7 @@ export interface GameStoreState {
   showStarterSelect: boolean;
   showRecipeBook: boolean;
   feverRemainingMs: number;
+  stepTickCount: number;
   lastActionToast: string | null;
   audioUnlocked: boolean;
   hapticsEnabled: boolean;
@@ -231,7 +232,7 @@ export function getEffectiveSpawners(
   day: number,
   starterId: StarterId
 ): Array<'spawner_tea' | 'spawner_alchemy'> {
-  const stage = STAGES_BY_DAY[day] ?? STAGES_BY_DAY[1];
+  const stage = getStageForDay(day);
   const starter = STARTERS_BY_ID[starterId];
   return stage.activeSpawners.filter((s) => starter.activeSpawners.includes(s));
 }

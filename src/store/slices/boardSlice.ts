@@ -1,25 +1,124 @@
 import {
   ITEMS_BY_ID,
   SPAWNERS_BY_ID,
+  STARTERS_BY_ID,
   getNextMergeItemId,
+  getStageForDay,
   getTuning,
 } from '../../data';
 import {
+  applyAutoMerge,
+  applyThunderStrike,
   cloneBoard,
   getOverdraftConfig,
   mergeOrSwapCells,
+  moveGoblin,
   recycleCell,
+  spreadToxicMist,
   tapSpawner,
   tickOrderRushTimers,
 } from '../../engine';
+import type { BoardCell, PrngState, StarterId } from '../../types/board';
 import { audioManager } from '../../audio/audioManager';
 import {
   type GameSliceCreator,
   type GameStoreState,
   applySoftlockCheck,
+  extractBoardItemIds,
   mergeDiscoveredItems,
   writeAtomicSnapshot,
 } from '../storeHelpers';
+
+interface StepTickResult {
+  board: BoardCell[][];
+  prng: PrngState;
+  bonusScore: number;
+  discoveredIds: Array<string | null | undefined>;
+  toast: string | null;
+}
+
+function runStepTickMechanics(
+  board: BoardCell[][],
+  prng: PrngState,
+  nextTick: number,
+  day: number,
+  starterId: StarterId
+): StepTickResult {
+  let currentBoard = board;
+  let currentPrng = prng;
+  let bonusScore = 0;
+  const discoveredIds: Array<string | null | undefined> = [];
+  const toasts: string[] = [];
+
+  const starter = STARTERS_BY_ID[starterId];
+  if (starter.autoMergeIntervalSteps && nextTick % starter.autoMergeIntervalSteps === 0) {
+    const autoRes = applyAutoMerge(currentBoard, 3);
+    if (autoRes.merged) {
+      currentBoard = autoRes.board;
+      bonusScore += autoRes.bonusScore;
+      discoveredIds.push(autoRes.resultItemId);
+      audioManager.playSfx('sfx_merge_pop', { comboStep: 1 });
+      toasts.push(`🐾 小靈獸自動吸合！+${autoRes.bonusScore} 靈石`);
+    }
+  }
+
+  if (starter.thunderIntervalSteps && nextTick % starter.thunderIntervalSteps === 0) {
+    const strike = applyThunderStrike(currentBoard, currentPrng);
+    currentPrng = strike.prng;
+    if (strike.triggered) {
+      currentBoard = strike.board;
+      audioManager.playSfx('sfx_thunder_zap');
+      discoveredIds.push(...extractBoardItemIds(strike.board));
+      toasts.push(
+        strike.outcome === 'UPGRADED'
+          ? '⚡ 雷劫劈升！道具進階 Lv.4！'
+          : '⚡ 雷劫降臨！格子被劈焦了'
+      );
+    }
+  }
+
+  const stage = getStageForDay(day);
+  if (stage.mechanics.hasThunderStrikes && nextTick % 6 === 0) {
+    const strike = applyThunderStrike(currentBoard, currentPrng);
+    currentPrng = strike.prng;
+    if (strike.triggered) {
+      currentBoard = strike.board;
+      audioManager.playSfx('sfx_thunder_zap');
+      discoveredIds.push(...extractBoardItemIds(strike.board));
+      toasts.push(
+        strike.outcome === 'UPGRADED'
+          ? '⚡ 天劫劈升！道具進階 Lv.4！'
+          : '⚡ 天劫降臨！格子被劈焦了'
+      );
+    }
+  }
+
+  if (stage.mechanics.hasToxicMist && nextTick % 5 === 0) {
+    const mist = spreadToxicMist(currentBoard, currentPrng);
+    currentPrng = mist.prng;
+    if (mist.spread) {
+      currentBoard = mist.board;
+      toasts.push('☣️ 毒霧蔓延了！拖曳道具經過可淨化');
+    }
+  }
+
+  if (stage.mechanics.hasMovingGoblin && nextTick % 4 === 0) {
+    const goblin = moveGoblin(currentBoard, currentPrng);
+    currentPrng = goblin.prng;
+    if (goblin.moved) {
+      currentBoard = goblin.board;
+      toasts.push('👹 奧客小妖精換位置搗亂了！');
+    }
+  }
+
+  return {
+    board: currentBoard,
+    prng: currentPrng,
+    bonusScore,
+    discoveredIds,
+    toast: toasts[0] ?? null,
+  };
+}
 
 export type BoardSlice = Pick<
   GameStoreState,
@@ -117,9 +216,17 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       }
 
       audioManager.playSfx('sfx_item_pickup');
+      const nextTick = state.stepTickCount + 1;
+      const tickRes = runStepTickMechanics(
+        res.board,
+        res.prng,
+        nextTick,
+        state.day,
+        state.starterId
+      );
       const nextOrders = tickOrderRushTimers(state.orders);
       const sl = applySoftlockCheck(
-        res.board,
+        tickRes.board,
         nextOrders,
         res.stepsLeft,
         state.flipTableUsed,
@@ -130,13 +237,16 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         board: sl.board,
         orders: nextOrders,
         stepsLeft: res.stepsLeft,
+        stepTickCount: nextTick,
+        stageScore: state.stageScore + tickRes.bonusScore,
         overdraftStepsUsed: res.usedOverdraft
           ? state.overdraftStepsUsed + 1
           : state.overdraftStepsUsed,
-        prngState: res.prng,
+        prngState: tickRes.prng,
         prdByproductMisses: res.prdByproductMisses,
         discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [
           res.spawnedItemId,
+          ...tickRes.discoveredIds,
         ]),
         flipTableUsed: sl.flipTableUsed,
         softlockWarning: sl.softlockWarning,
@@ -145,6 +255,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         hintPair: null,
         lastActionToast:
           sl.toast ??
+          tickRes.toast ??
           (res.usedOverdraft
             ? '⚠️ 透支步數！結算將扣除違約金與利息'
             : res.isByproduct && res.spawnedItemId
