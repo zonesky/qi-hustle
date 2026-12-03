@@ -68,12 +68,12 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   char_danny_base: { key: 'char_danny_base', path: '/assets/characters/danny_base.webp', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'placeholder', category: 'character' },
 
   // 表情貼圖（SVG）
-  expr_deadpan: { key: 'expr_deadpan', path: '/assets/expressions/deadpan.svg', fallbackEmoji: '😐', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
-  expr_sparkle: { key: 'expr_sparkle', path: '/assets/expressions/sparkle.svg', fallbackEmoji: '🤩', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
-  expr_crying: { key: 'expr_crying', path: '/assets/expressions/crying.svg', fallbackEmoji: '😭', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
-  expr_rage_shake: { key: 'expr_rage_shake', path: '/assets/expressions/rage_shake.svg', fallbackEmoji: '😡', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
-  expr_blush_drunk: { key: 'expr_blush_drunk', path: '/assets/expressions/blush_drunk.svg', fallbackEmoji: '🥴', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
-  expr_petrified: { key: 'expr_petrified', path: '/assets/expressions/petrified.svg', fallbackEmoji: '🗿', fallbackColor: '#F7EFE2', status: 'placeholder', category: 'expression' },
+  expr_deadpan: { key: 'expr_deadpan', path: '/assets/expressions/deadpan.svg', fallbackEmoji: '😐', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
+  expr_sparkle: { key: 'expr_sparkle', path: '/assets/expressions/sparkle.svg', fallbackEmoji: '🤩', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
+  expr_crying: { key: 'expr_crying', path: '/assets/expressions/crying.svg', fallbackEmoji: '😭', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
+  expr_rage_shake: { key: 'expr_rage_shake', path: '/assets/expressions/rage_shake.svg', fallbackEmoji: '😡', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
+  expr_blush_drunk: { key: 'expr_blush_drunk', path: '/assets/expressions/blush_drunk.svg', fallbackEmoji: '🥴', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
+  expr_petrified: { key: 'expr_petrified', path: '/assets/expressions/petrified.svg', fallbackEmoji: '🗿', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
 
   // 2.5D 街景與紙藝盒庭佈景
   diorama_street_bg: { key: 'diorama_street_bg', path: '/assets/diorama/street_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#F5E6D3', status: 'approved', category: 'diorama' },
@@ -96,13 +96,13 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   joker_loan_shark_abacus: { key: 'joker_loan_shark_abacus', path: '/assets/jokers/joker_loan_shark_abacus.webp', fallbackEmoji: '💰', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
 
   // 紙娃娃扭蛋配件 & 專屬套裝（8 件）
-  mount_blue_white_slipper: { key: 'mount_blue_white_slipper', path: '/assets/cosmetics/mount_slipper.svg', fallbackEmoji: '🩴', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'cosmetic' },
-  mount_diamond_sword: { key: 'mount_diamond_sword', path: '/assets/cosmetics/mount_diamond_sword.svg', fallbackEmoji: '💎', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'cosmetic' },
-  aura_merit_halo: { key: 'aura_merit_halo', path: '/assets/cosmetics/aura_merit.svg', fallbackEmoji: '✨', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'cosmetic' },
-  face_offwork_talisman: { key: 'face_offwork_talisman', path: '/assets/cosmetics/face_offwork.svg', fallbackEmoji: '🔖', fallbackColor: '#F4B942', status: 'placeholder', category: 'cosmetic' },
-  headgear_sprout_hood: { key: 'headgear_sprout_hood', path: '/assets/cosmetics/headgear_sprout.svg', fallbackEmoji: '🌱', fallbackColor: '#D8E8C8', status: 'placeholder', category: 'cosmetic' },
-  held_chicken_bento: { key: 'held_chicken_bento', path: '/assets/cosmetics/held_bento.svg', fallbackEmoji: '🍱', fallbackColor: '#F7A072', status: 'placeholder', category: 'cosmetic' },
-  pet_lazy_cat: { key: 'pet_lazy_cat', path: '/assets/cosmetics/pet_cat.svg', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'placeholder', category: 'cosmetic' },
+  mount_blue_white_slipper: { key: 'mount_blue_white_slipper', path: '/assets/cosmetics/mount_slipper.svg', fallbackEmoji: '🩴', fallbackColor: '#A8D8EA', status: 'approved', category: 'cosmetic' },
+  mount_diamond_sword: { key: 'mount_diamond_sword', path: '/assets/cosmetics/mount_diamond_sword.svg', fallbackEmoji: '💎', fallbackColor: '#A8D8EA', status: 'approved', category: 'cosmetic' },
+  aura_merit_halo: { key: 'aura_merit_halo', path: '/assets/cosmetics/aura_merit.svg', fallbackEmoji: '✨', fallbackColor: '#FFF3C4', status: 'approved', category: 'cosmetic' },
+  face_offwork_talisman: { key: 'face_offwork_talisman', path: '/assets/cosmetics/face_offwork.svg', fallbackEmoji: '🔖', fallbackColor: '#F4B942', status: 'approved', category: 'cosmetic' },
+  headgear_sprout_hood: { key: 'headgear_sprout_hood', path: '/assets/cosmetics/headgear_sprout.svg', fallbackEmoji: '🌱', fallbackColor: '#D8E8C8', status: 'approved', category: 'cosmetic' },
+  held_chicken_bento: { key: 'held_chicken_bento', path: '/assets/cosmetics/held_bento.svg', fallbackEmoji: '🍱', fallbackColor: '#F7A072', status: 'approved', category: 'cosmetic' },
+  pet_lazy_cat: { key: 'pet_lazy_cat', path: '/assets/cosmetics/pet_cat.svg', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'approved', category: 'cosmetic' },
   outfit_bobo_nightmarket: { key: 'outfit_bobo_nightmarket', path: '/assets/cosmetics/outfit_bobo_nightmarket.webp', fallbackEmoji: '🎀', fallbackColor: '#FFE5EC', status: 'placeholder', category: 'cosmetic' },
 
   // 盤面障礙物覆蓋層（3 款）
