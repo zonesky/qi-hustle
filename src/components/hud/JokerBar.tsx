@@ -87,7 +87,7 @@ export function JokerBar() {
                 <div
                   key={`empty-${idx}`}
                   title={isLockedSlot ? '於夜市法寶雜貨舖購買「擴充卡槽券」解鎖' : '可於夜市裝備法寶'}
-                  className={`flex h-10 items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-bold lg:h-[58px] lg:text-xs ${
+                  className={`flex h-10 items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-bold lg:h-[3.75rem] lg:text-xs ${
                     isLockedSlot
                       ? 'border-[#4A3525]/35 bg-[#E8D5BE]/70 text-[#8C5E35]'
                       : 'border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[#8C5E35]'
@@ -110,7 +110,7 @@ export function JokerBar() {
                 key={`${jId}-${idx}`}
                 onPointerDown={(e) => handlePointerDown(idx, e)}
                 onPointerUp={(e) => handlePointerUp(idx, e)}
-                className={`qh-sticker-shadow-sm relative flex h-10 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[58px] lg:px-1.5 ${
+                className={`qh-sticker-shadow-sm relative flex h-10 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[3.75rem] lg:px-1.5 ${
                   isHighlighted
                     ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
                     : isDraggingThis
@@ -168,7 +168,7 @@ export function JokerBar() {
           <AssetIcon assetKey="ui_recycle_bin" className="h-4 w-4 object-contain lg:h-5 lg:w-5" />
         </span>
         <span className="text-[10px] font-black leading-tight lg:text-xs">回收</span>
-        <span className="font-mono text-[9px] font-bold leading-none tabular-nums opacity-85 lg:text-[10px]">
+        <span className="font-mono text-[9px] font-bold leading-none tabular-nums opacity-85 lg:text-xs">
           +1金
         </span>
       </div>

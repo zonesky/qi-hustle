@@ -144,7 +144,14 @@ export function GameBoard() {
       const rect = el.getBoundingClientRect();
       const isDesktop = window.innerWidth >= 1024;
       const gap = isDesktop ? 6 : 4;
-      const maxCap = isDesktop ? 88 : 60;
+      const maxCap =
+        window.innerWidth >= 1760
+          ? 128
+          : window.innerWidth >= 1440
+            ? 108
+            : isDesktop
+              ? 88
+              : 60;
       const wellPad = isDesktop ? 56 : 44;
       const w = Math.max(180, rect.width - wellPad - Math.max(0, cols - 1) * gap);
       const h = Math.max(180, rect.height - wellPad - Math.max(0, rows - 1) * gap);
@@ -664,7 +671,7 @@ export function GameBoard() {
                         approved={shouldRenderRealAsset(asset)}
                         className="min-h-0 w-[68%] flex-1"
                       />
-                      <span className="w-full shrink-0 truncate px-0.5 text-center text-[9px] leading-none font-black text-[#4A3525] lg:text-[11px]">
+                      <span className="w-full shrink-0 truncate px-0.5 text-center text-[9px] leading-none font-black text-[#4A3525] lg:text-xs">
                         {spawner
                           ? spawner.shortLabel ?? spawner.name.slice(0, 2)
                           : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
