@@ -1,4 +1,4 @@
-import type { CharacterLoadout, CharacterRigConfig, CosmeticItem } from '../types/cosmetics';
+import type { CharacterLoadout, CharacterRigConfig, CosmeticItem, Rarity } from '../types/cosmetics';
 
 export const CHARACTER_RIGS: Record<string, CharacterRigConfig> = {
   bobo: {
@@ -172,3 +172,45 @@ export const DEFAULT_LOADOUTS: Record<string, CharacterLoadout> = {
   mimi: { characterId: 'mimi', equipped: {} },
   danny: { characterId: 'danny', equipped: { pet_follower: 'pet_lazy_cat' } },
 };
+
+const RARITY_WEIGHTS: Record<Rarity, number> = {
+  N: 40,
+  R: 20,
+  SR: 10,
+  SSR: 4,
+};
+
+const DUPLICATE_REFUND_COINS = 25;
+
+/**
+ * 依據外部 PRNG 提供的 [0, 1) 隨機數，決定性抽取一件飾品。
+ * 若已擁有該飾品，回傳 isDuplicate = true 與折算金幣（25）。
+ */
+export function pickGachaCosmetic(
+  roll: number,
+  ownedIds: string[]
+): { item: CosmeticItem; isDuplicate: boolean; refundCoins: number } {
+  const clampedRoll = Number.isFinite(roll) ? Math.min(0.999999999, Math.max(0, roll)) : 0;
+  const totalWeight = COSMETIC_ITEMS.reduce(
+    (sum, item) => sum + (RARITY_WEIGHTS[item.rarity] ?? 1),
+    0
+  );
+
+  let target = clampedRoll * totalWeight;
+  let picked = COSMETIC_ITEMS[COSMETIC_ITEMS.length - 1];
+  for (const item of COSMETIC_ITEMS) {
+    const weight = RARITY_WEIGHTS[item.rarity] ?? 1;
+    if (target < weight) {
+      picked = item;
+      break;
+    }
+    target -= weight;
+  }
+
+  const isDuplicate = ownedIds.includes(picked.id);
+  return {
+    item: picked,
+    isDuplicate,
+    refundCoins: isDuplicate ? DUPLICATE_REFUND_COINS : 0,
+  };
+}
