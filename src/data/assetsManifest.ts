@@ -44,12 +44,12 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   item_tea_6: { key: 'item_tea_6', path: '/assets/items/tea_6.webp', fallbackEmoji: '👑', fallbackColor: '#E85D4A', status: 'approved', category: 'item' },
 
   // 煉丹產線（Lv.1 ~ Lv.6）
-  item_alchemy_1: { key: 'item_alchemy_1', path: '/assets/items/alchemy_1.webp', fallbackEmoji: '🌿', fallbackColor: '#CFE8D5', status: 'placeholder', category: 'item' },
-  item_alchemy_2: { key: 'item_alchemy_2', path: '/assets/items/alchemy_2.webp', fallbackEmoji: '⚗️', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'item' },
-  item_alchemy_3: { key: 'item_alchemy_3', path: '/assets/items/alchemy_3.webp', fallbackEmoji: '💊', fallbackColor: '#F6C28B', status: 'placeholder', category: 'item' },
-  item_alchemy_4: { key: 'item_alchemy_4', path: '/assets/items/alchemy_4.webp', fallbackEmoji: '🔮', fallbackColor: '#C3B1E1', status: 'placeholder', category: 'item' },
-  item_alchemy_5: { key: 'item_alchemy_5', path: '/assets/items/alchemy_5.webp', fallbackEmoji: '🌟', fallbackColor: '#F4B942', status: 'placeholder', category: 'item' },
-  item_alchemy_6: { key: 'item_alchemy_6', path: '/assets/items/alchemy_6.webp', fallbackEmoji: '🏆', fallbackColor: '#E85D4A', status: 'placeholder', category: 'item' },
+  item_alchemy_1: { key: 'item_alchemy_1', path: '/assets/items/alchemy_1.webp', fallbackEmoji: '🌿', fallbackColor: '#CFE8D5', status: 'approved', category: 'item' },
+  item_alchemy_2: { key: 'item_alchemy_2', path: '/assets/items/alchemy_2.webp', fallbackEmoji: '⚗️', fallbackColor: '#A8D8EA', status: 'approved', category: 'item' },
+  item_alchemy_3: { key: 'item_alchemy_3', path: '/assets/items/alchemy_3.webp', fallbackEmoji: '💊', fallbackColor: '#F6C28B', status: 'approved', category: 'item' },
+  item_alchemy_4: { key: 'item_alchemy_4', path: '/assets/items/alchemy_4.webp', fallbackEmoji: '🔮', fallbackColor: '#C3B1E1', status: 'approved', category: 'item' },
+  item_alchemy_5: { key: 'item_alchemy_5', path: '/assets/items/alchemy_5.webp', fallbackEmoji: '🌟', fallbackColor: '#F4B942', status: 'approved', category: 'item' },
+  item_alchemy_6: { key: 'item_alchemy_6', path: '/assets/items/alchemy_6.webp', fallbackEmoji: '🏆', fallbackColor: '#E85D4A', status: 'approved', category: 'item' },
 
   // 黑暗料理（3 款）
   item_dark_scalp_tea: { key: 'item_dark_scalp_tea', path: '/assets/items/dark_scalp_tea.webp', fallbackEmoji: '🪒', fallbackColor: '#C7A4E0', status: 'approved', category: 'item' },
