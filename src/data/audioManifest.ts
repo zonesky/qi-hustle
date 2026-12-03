@@ -20,7 +20,7 @@ const makeSfx = (id: SfxId, supportsDynamicPitch = false, volume = 0.75) => ({
 });
 
 export const AUDIO_MANIFEST: AudioManifest = {
-  useSynthFallback: true,
+  useSynthFallback: false,
   bgm: {
     bgm_title: makeBgm('bgm_title', 'bgm_title', 0.5),
     bgm_shop_day: makeBgm('bgm_shop_day', 'bgm_shop_day', 0.5),
