@@ -3,8 +3,14 @@ import { useGameStore } from '../../store/useGameStore';
 import { JOKERS_BY_ID, LAYOUTS_BY_ID, getStageForDay } from '../../data';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
+import type { CompactLevel } from '../../hooks/useViewportLayout';
 
-export function JokerBar() {
+export interface JokerBarProps {
+  isLandscape?: boolean;
+  compactLevel?: CompactLevel;
+}
+
+export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProps) {
   const jokers = useGameStore((s) => s.jokers);
   const maxJokerSlots = useGameStore((s) => s.maxJokerSlots);
   const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
@@ -64,8 +70,15 @@ export function JokerBar() {
     setDragIdx(null);
   };
 
+  const isTight = compactLevel >= 1;
+  const slotHeightClass = isTight
+    ? 'h-8'
+    : isLandscape
+      ? 'h-11 lg:h-[3.75rem]'
+      : 'h-10';
+
   return (
-    <section className="relative flex shrink-0 items-stretch gap-1.5 lg:gap-2">
+    <section className={`relative flex shrink-0 items-stretch ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2'}`}>
       {/* 左側：5 槽鎮店法寶木托盤（Day 1 未解鎖時顯示桌台牌匾） */}
       {jokersUnlocked ? (
         <div
@@ -73,7 +86,9 @@ export function JokerBar() {
           onClick={() => {
             if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
           }}
-          className="qh-board-surface qh-sticker-shadow-sm grid flex-1 grid-cols-5 gap-1 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] p-1 lg:gap-2 lg:p-1.5"
+          className={`qh-board-surface qh-sticker-shadow-sm grid flex-1 grid-cols-5 rounded-xl border-2 border-[#4A3525] bg-[#C89B6E] ${
+            isTight ? 'gap-1 p-0.5' : 'gap-1 p-1 lg:gap-2 lg:p-1.5'
+          }`}
         >
           {Array.from({ length: 5 }).map((_, idx) => {
             const jId = jokers[idx];
@@ -87,7 +102,7 @@ export function JokerBar() {
                 <div
                   key={`empty-${idx}`}
                   title={isLockedSlot ? '於夜市法寶雜貨舖購買「擴充卡槽券」解鎖' : '可於夜市裝備法寶'}
-                  className={`flex h-10 items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-bold lg:h-[3.75rem] lg:text-xs ${
+                  className={`flex ${slotHeightClass} items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-bold lg:text-xs ${
                     isLockedSlot
                       ? 'border-[#4A3525]/35 bg-[#E8D5BE]/70 text-[#8C5E35]'
                       : 'border-[#4A3525]/45 bg-[#F7EFE2]/65 text-[#8C5E35]'
@@ -110,7 +125,7 @@ export function JokerBar() {
                 key={`${jId}-${idx}`}
                 onPointerDown={(e) => handlePointerDown(idx, e)}
                 onPointerUp={(e) => handlePointerUp(idx, e)}
-                className={`qh-sticker-shadow-sm relative flex h-10 cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:h-[3.75rem] lg:px-1.5 ${
+                className={`qh-sticker-shadow-sm relative flex ${slotHeightClass} cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:px-1.5 ${
                   isHighlighted
                     ? 'animate-score-pop bg-[#F4B942] ring-2 ring-[#E85D4A]'
                     : isDraggingThis
@@ -137,7 +152,11 @@ export function JokerBar() {
           })}
         </div>
       ) : (
-        <div className="qh-sticker-shadow-sm flex flex-1 items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] px-2.5 py-1.5 lg:px-3">
+        <div
+          className={`qh-sticker-shadow-sm flex flex-1 items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] ${
+            isTight ? 'px-2 py-1' : 'px-2.5 py-1.5 lg:px-3'
+          }`}
+        >
           <div className="flex items-center gap-1.5">
             <span className="rounded-md border border-[#4A3525] bg-[#C89B6E] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
               🫖 {layout?.name ?? '巷口茶桌'}

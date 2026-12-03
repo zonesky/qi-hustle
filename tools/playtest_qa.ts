@@ -209,10 +209,134 @@ async function main(): Promise<void> {
       await desktopPage.screenshot({ path: path.join(FRAMES_DIR, '08_desktop_shop.png') });
       await desktopContext.close();
 
+      // 7b. Half-screen desktop viewport verification pass (800x600)
+      const halfContext = await browser.newContext({
+        viewport: { width: 800, height: 600 },
+        deviceScaleFactor: 1,
+        isMobile: false,
+        hasTouch: false,
+      });
+      const halfPage = await halfContext.newPage();
+
+      halfPage.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(`[halfscreen] ${msg.text()}`);
+        }
+      });
+      halfPage.on('pageerror', (err) => {
+        pageErrors.push(`[halfscreen] ${err.message || String(err)}`);
+      });
+
+      await halfPage.goto(`${BASE_URL}/?debug=1`, { waitUntil: 'domcontentloaded' });
+      await halfPage.waitForFunction(() => Boolean(window.__qiGame), { timeout: 15000 });
+      await halfPage.evaluate(() => {
+        window.__qiGame!.sendAction('unlockShutter');
+        window.__qiGame!.sendAction('selectStarter', 'starter_boba_king');
+        window.__qiGame!.sendAction('skipDialogue');
+        window.__qiGame!.sendAction('dismissDayGuide');
+        window.__qiGame!.sendAction('tapFirstSpawner');
+      });
+      await halfPage.waitForFunction(() => window.__qiGame!.getState().phase === 'IDLE', {
+        timeout: 5000,
+      });
+      await halfPage.waitForTimeout(300);
+
+      const halfScreenMetrics = await halfPage.evaluate(() => {
+        const gridEl = document.querySelector<HTMLElement>('[data-cell-size]');
+        const cellSize = gridEl ? Number(gridEl.dataset.cellSize) : 0;
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          cellSize,
+        };
+      });
+
+      // Verify tap-to-select -> tap-to-move/merge on 800x600
+      const tapMoveCoords = await halfPage.evaluate(() => {
+        const gridEl = document.querySelector<HTMLElement>('[data-cell-size]');
+        if (!gridEl) return null;
+        const cellEls = Array.from(gridEl.querySelectorAll<HTMLElement>('[data-row][data-col]'));
+        const byCoord = new Map<string, HTMLElement>();
+        for (const el of cellEls) {
+          byCoord.set(`${el.dataset.row},${el.dataset.col}`, el);
+        }
+        const dirs = [
+          [0, 1],
+          [1, 0],
+          [0, -1],
+          [-1, 0],
+        ];
+        for (const srcEl of cellEls) {
+          const itemId = srcEl.dataset.itemId ?? '';
+          const obstacle = srcEl.dataset.obstacle ?? 'NONE';
+          const terrain = srcEl.dataset.terrain ?? 'NORMAL';
+          if (!itemId || itemId.startsWith('spawner_') || obstacle !== 'NONE' || terrain === 'VOID') {
+            continue;
+          }
+          const r = Number(srcEl.dataset.row);
+          const c = Number(srcEl.dataset.col);
+          for (const [dr, dc] of dirs) {
+            const dstEl = byCoord.get(`${r + dr},${c + dc}`);
+            if (!dstEl) continue;
+            if (
+              dstEl.dataset.terrain !== 'VOID' &&
+              dstEl.dataset.obstacle === 'NONE' &&
+              (dstEl.dataset.itemId ?? '') === ''
+            ) {
+              const sRect = srcEl.getBoundingClientRect();
+              const dRect = dstEl.getBoundingClientRect();
+              return {
+                src: { row: r, col: c, itemId, x: sRect.left + sRect.width / 2, y: sRect.top + sRect.height / 2 },
+                dst: { row: r + dr, col: c + dc, x: dRect.left + dRect.width / 2, y: dRect.top + dRect.height / 2 },
+              };
+            }
+          }
+        }
+        return null;
+      });
+
+      let tapToMoveVerified = false;
+      if (tapMoveCoords) {
+        await halfPage.mouse.click(tapMoveCoords.src.x, tapMoveCoords.src.y);
+        await halfPage.waitForTimeout(150);
+        const selectedOk = await halfPage.evaluate((coords) => {
+          const el = document.querySelector<HTMLElement>(
+            `[data-row="${coords.src.row}"][data-col="${coords.src.col}"]`
+          );
+          return el?.dataset.selected === 'true';
+        }, tapMoveCoords);
+
+        await halfPage.mouse.click(tapMoveCoords.dst.x, tapMoveCoords.dst.y);
+        await halfPage.waitForTimeout(200);
+        const afterMove = await halfPage.evaluate((coords) => {
+          const srcEl = document.querySelector<HTMLElement>(
+            `[data-row="${coords.src.row}"][data-col="${coords.src.col}"]`
+          );
+          const dstEl = document.querySelector<HTMLElement>(
+            `[data-row="${coords.dst.row}"][data-col="${coords.dst.col}"]`
+          );
+          return {
+            srcSelected: srcEl?.dataset.selected ?? null,
+            srcItemAfter: srcEl?.dataset.itemId ?? null,
+            dstItemAfter: dstEl?.dataset.itemId ?? null,
+          };
+        }, tapMoveCoords);
+
+        tapToMoveVerified =
+          selectedOk &&
+          afterMove.srcSelected === null &&
+          afterMove.srcItemAfter === '' &&
+          afterMove.dstItemAfter === tapMoveCoords.src.itemId;
+      }
+
+      await halfPage.screenshot({ path: path.join(FRAMES_DIR, '09_halfscreen_800x600.png') });
+      await halfContext.close();
+
       // 8. Navigate to /art-sandbox
       await page.goto(`${BASE_URL}/art-sandbox`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(FRAMES_DIR, '09_art_sandbox.png') });
+      await page.screenshot({ path: path.join(FRAMES_DIR, '10_art_sandbox.png') });
 
       // Build Contact Sheet
       const pyExe = fs.existsSync('.venv/bin/python') ? '.venv/bin/python' : 'python3';
@@ -238,6 +362,10 @@ async function main(): Promise<void> {
 
       const desktopZeroOverflow =
         !desktopIdleOverflow.horizontalOverflow && !desktopShopOverflow.horizontalOverflow;
+      const halfScreenVerified =
+        !halfScreenMetrics.horizontalOverflow &&
+        halfScreenMetrics.cellSize >= 44 &&
+        tapToMoveVerified;
 
       const ok =
         consoleErrors.length === 0 &&
@@ -245,7 +373,8 @@ async function main(): Promise<void> {
         selfTests.ok &&
         reloadRestored &&
         tuningVerified &&
-        desktopZeroOverflow;
+        desktopZeroOverflow &&
+        halfScreenVerified;
 
       const report = {
         ok,
@@ -258,6 +387,8 @@ async function main(): Promise<void> {
         tuningVerified,
         desktopIdleOverflow,
         desktopShopOverflow,
+        halfScreenMetrics,
+        tapToMoveVerified,
         contactSheetPath: CONTACT_SHEET_PATH,
       };
       console.log(JSON.stringify(report, null, 2));

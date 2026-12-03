@@ -19,6 +19,7 @@ import {
   type InspectableTerrain,
 } from '../../data';
 import type { BoardCell, GridCoord } from '../../types/board';
+import type { CompactLevel } from '../../hooks/useViewportLayout';
 import { BoardItemSvg, VoidDecorSvg } from './BoardItemSvg';
 
 const OBSTACLE_BADGE: Record<string, string> = {
@@ -88,7 +89,40 @@ function setRecycleDragOver(active: boolean): void {
   }
 }
 
-export function GameBoard() {
+function resolveGridCellFromPoint(
+  clientX: number,
+  clientY: number,
+  gRect: DOMRect,
+  cellSize: number,
+  gridGap: number,
+  rows: number,
+  cols: number
+): GridCoord | null {
+  const relX = clientX - gRect.left;
+  const relY = clientY - gRect.top;
+  const edgeTol = cellSize * 0.35;
+  if (
+    relX < -edgeTol ||
+    relX > gRect.width + edgeTol ||
+    relY < -edgeTol ||
+    relY > gRect.height + edgeTol
+  ) {
+    return null;
+  }
+  const step = cellSize + gridGap;
+  const clampedX = Math.max(0, Math.min(gRect.width - 1, relX));
+  const clampedY = Math.max(0, Math.min(gRect.height - 1, relY));
+  const col = Math.max(0, Math.min(cols - 1, Math.round((clampedX - cellSize / 2) / step)));
+  const row = Math.max(0, Math.min(rows - 1, Math.round((clampedY - cellSize / 2) / step)));
+  return { row, col };
+}
+
+export interface GameBoardProps {
+  isLandscape?: boolean;
+  compactLevel?: CompactLevel;
+}
+
+export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardProps) {
   const board = useGameStore((s) => s.board);
   const rows = useGameStore((s) => s.rows);
   const cols = useGameStore((s) => s.cols);
@@ -136,23 +170,26 @@ export function GameBoard() {
     isDragging: boolean;
   } | null>(null);
 
-  // Adaptive ResizeObserver sizing: min(floor(W/cols), floor(H/rows), desktop?92:64)
+  // Adaptive ResizeObserver sizing: maximize board cells while preserving frame
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
       const isDesktop = window.innerWidth >= 1024;
-      const gap = isDesktop ? 6 : 4;
+      const isTight = compactLevel >= 1;
+      const gap = compactLevel === 2 ? 3 : isTight ? 4 : isDesktop ? 6 : 4;
       const maxCap =
         window.innerWidth >= 1760
           ? 128
           : window.innerWidth >= 1440
             ? 108
-            : isDesktop
+            : isLandscape && isDesktop
               ? 88
-              : 60;
-      const wellPad = isDesktop ? 60 : 52;
+              : isLandscape
+                ? 76
+                : 64;
+      const wellPad = isTight ? 30 : isDesktop ? 60 : 50;
       const w = Math.max(0, rect.width - wellPad - Math.max(0, cols - 1) * gap);
       const h = Math.max(0, rect.height - wellPad - Math.max(0, rows - 1) * gap);
       const computed = Math.min(
@@ -160,7 +197,7 @@ export function GameBoard() {
         Math.floor(h / Math.max(1, rows)),
         maxCap
       );
-      setCellSize(Math.max(24, computed));
+      setCellSize(Math.max(28, computed));
       setGridGap(gap);
     };
     updateSize();
@@ -171,7 +208,7 @@ export function GameBoard() {
       ro.disconnect();
       window.removeEventListener('resize', updateSize);
     };
-  }, [rows, cols]);
+  }, [rows, cols, isLandscape, compactLevel]);
 
   // 5-second idle merge hint
   useEffect(() => {
@@ -189,6 +226,58 @@ export function GameBoard() {
   const stage = getStageForDay(day);
   const layout = stage ? LAYOUTS_BY_ID[stage.layoutId] : undefined;
 
+  const inspectedMovableSource = useMemo(() => {
+    if (phase !== 'IDLE' || !inspectedTarget?.itemId) return null;
+    const cell = board[inspectedTarget.row]?.[inspectedTarget.col];
+    if (!cell || cell.terrain === 'VOID' || cell.isLocked || cell.obstacle !== 'NONE') {
+      return null;
+    }
+    if (!cell.itemId || SPAWNERS_BY_ID[cell.itemId]) return null;
+    return { row: cell.row, col: cell.col, itemId: cell.itemId };
+  }, [board, inspectedTarget, phase]);
+
+  const tapReachableTargets = useMemo(() => {
+    const mergeKeys = new Set<string>();
+    const moveKeys = new Set<string>();
+    if (!inspectedMovableSource) return { mergeKeys, moveKeys };
+    const from: GridCoord = {
+      row: inspectedMovableSource.row,
+      col: inspectedMovableSource.col,
+    };
+
+    for (let r = 0; r < board.length; r++) {
+      for (let c = 0; c < (board[r]?.length ?? 0); c++) {
+        if (r === from.row && c === from.col) continue;
+        const cell = board[r][c];
+        if (cell.terrain === 'VOID' || cell.obstacle !== 'NONE' || cell.isLocked) {
+          continue;
+        }
+        const key = `${r},${c}`;
+        if (!cell.itemId) {
+          if (findCorridorPath(board, from, { row: r, col: c }) !== null) {
+            moveKeys.add(key);
+          }
+          continue;
+        }
+        if (SPAWNERS_BY_ID[cell.itemId]) continue;
+
+        if (
+          canMergeItems(inspectedMovableSource.itemId, cell.itemId).canMerge &&
+          findCorridorPath(board, from, { row: r, col: c }) !== null
+        ) {
+          mergeKeys.add(key);
+          continue;
+        }
+
+        const isAdjacent = Math.abs(from.row - r) + Math.abs(from.col - c) === 1;
+        if (isAdjacent) {
+          moveKeys.add(key);
+        }
+      }
+    }
+    return { mergeKeys, moveKeys };
+  }, [board, inspectedMovableSource]);
+
   const handleCellPointerDown = (cell: BoardCell, e: React.PointerEvent) => {
     if (cell.terrain === 'VOID') return;
 
@@ -205,6 +294,11 @@ export function GameBoard() {
       return;
     }
 
+    const tapKey = `${cell.row},${cell.col}`;
+    const isTapMoveTarget =
+      Boolean(inspectedMovableSource) &&
+      (tapReachableTargets.mergeKeys.has(tapKey) || tapReachableTargets.moveKeys.has(tapKey));
+
     const isInspectableEmpty =
       !cell.itemId &&
       (cell.obstacle !== 'NONE' ||
@@ -212,7 +306,7 @@ export function GameBoard() {
         cell.terrain === 'SCORCHED' ||
         cell.terrain === 'TOXIC_MIST');
 
-    if (!cell.itemId && !isInspectableEmpty) {
+    if (!cell.itemId && !isInspectableEmpty && !isTapMoveTarget) {
       clearInspection();
       return;
     }
@@ -246,8 +340,12 @@ export function GameBoard() {
     const dy = e.clientY - start.y;
     const dist = Math.hypot(dx, dy);
     const { dragThresholdPx } = getTuning();
+    const effectiveDragThreshold = Math.min(
+      dragThresholdPx,
+      Math.max(4, Math.floor(cellSize * 0.16))
+    );
 
-    if (!start.isDragging && dist >= dragThresholdPx) {
+    if (!start.isDragging && dist >= effectiveDragThreshold) {
       start.isDragging = true;
       startDragging(start.row, start.col);
     }
@@ -269,14 +367,17 @@ export function GameBoard() {
         setHoverCell(null);
       } else if (gridRef.current) {
         const gRect = gridRef.current.getBoundingClientRect();
-        const step = cellSize + gridGap;
-        const targetCol = Math.floor((e.clientX - gRect.left) / step);
-        const targetRow = Math.floor((e.clientY - gRect.top) / step);
-        if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols) {
-          setHoverCell({ row: targetRow, col: targetCol });
-        } else {
-          setHoverCell(null);
-        }
+        setHoverCell(
+          resolveGridCellFromPoint(
+            e.clientX,
+            e.clientY,
+            gRect,
+            cellSize,
+            gridGap,
+            rows,
+            cols
+          )
+        );
       }
     }
   };
@@ -301,17 +402,33 @@ export function GameBoard() {
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const dist = Math.hypot(dx, dy);
-    const elapsed = performance.now() - start.time;
-    const { dragThresholdPx, tapMaxDurationMs } = getTuning();
+    const { dragThresholdPx } = getTuning();
+    const effectiveDragThreshold = Math.min(
+      dragThresholdPx,
+      Math.max(4, Math.floor(cellSize * 0.16))
+    );
 
     if (!start.isDragging) {
       setDragGhost(null);
       setHoverCell(null);
       setIsOverRecycle(false);
       setRecycleDragOver(false);
-      if (dist < dragThresholdPx && elapsed < tapMaxDurationMs) {
-        tapCell(start.row, start.col);
-      } else if (dist < dragThresholdPx) {
+      if (dist < effectiveDragThreshold) {
+        const tapKey = `${start.row},${start.col}`;
+        const isDifferentCell =
+          inspectedMovableSource &&
+          (inspectedMovableSource.row !== start.row || inspectedMovableSource.col !== start.col);
+        const tappedIsSpawner = Boolean(start.itemId && SPAWNERS_BY_ID[start.itemId]);
+
+        if (
+          isDifferentCell &&
+          !tappedIsSpawner &&
+          (tapReachableTargets.mergeKeys.has(tapKey) || tapReachableTargets.moveKeys.has(tapKey))
+        ) {
+          dropItem(inspectedMovableSource.row, inspectedMovableSource.col, start.row, start.col);
+          clearInspection();
+          return;
+        }
         tapCell(start.row, start.col);
       }
       return;
@@ -328,15 +445,20 @@ export function GameBoard() {
       return;
     }
 
-    // Hit-test target cell in grid
+    // Hit-test target cell in grid using exact gridGap + nearest-cell snap tolerance
     if (gridRef.current) {
       const gRect = gridRef.current.getBoundingClientRect();
-      const gap = window.innerWidth >= 1024 ? 6 : 4;
-      const step = cellSize + gap;
-      const targetCol = Math.floor((e.clientX - gRect.left) / step);
-      const targetRow = Math.floor((e.clientY - gRect.top) / step);
-      if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols) {
-        dropItem(start.row, start.col, targetRow, targetCol);
+      const target = resolveGridCellFromPoint(
+        e.clientX,
+        e.clientY,
+        gRect,
+        cellSize,
+        gridGap,
+        rows,
+        cols
+      );
+      if (target) {
+        dropItem(start.row, start.col, target.row, target.col);
         return;
       }
     }
@@ -552,20 +674,34 @@ export function GameBoard() {
         ref={containerRef}
         className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
       >
-        <div className="qh-board-well relative rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] p-2 lg:p-2.5">
+        <div
+          className={`qh-board-well relative rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] ${
+            compactLevel >= 1 ? 'p-1' : 'p-2 lg:p-2.5'
+          }`}
+        >
           {/* 四角金色鉚釘 */}
           <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
           <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
           <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
           <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
 
-          <div className="qh-corrugated-rim rounded-xl border-2 border-[#4A3525] p-1">
-            <div className="rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] p-1.5 lg:p-2">
+          <div
+            className={`qh-corrugated-rim rounded-xl border-2 border-[#4A3525] ${
+              compactLevel >= 1 ? 'p-0.5' : 'p-1'
+            }`}
+          >
+            <div
+              className={`rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] ${
+                compactLevel >= 1 ? 'p-0.5' : 'p-1.5 lg:p-2'
+              }`}
+            >
               <div
                 ref={gridRef}
+                data-cell-size={cellSize}
                 onDragStart={(e) => e.preventDefault()}
-                className="relative grid select-none touch-none gap-1 lg:gap-1.5"
+                className="relative grid select-none touch-none"
                 style={{
+                  gap: `${gridGap}px`,
                   gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
                   gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
                 }}
@@ -603,9 +739,13 @@ export function GameBoard() {
               const isHoveredTarget =
                 hoverCell?.row === cell.row && hoverCell?.col === cell.col;
               const isBlockedHover = Boolean(isHoveredTarget && dragPreview?.blocked);
-              const isReachableMergeTarget = reachableMergeKeys.has(
-                `${cell.row},${cell.col}`
-              );
+              const cellKey = `${cell.row},${cell.col}`;
+              const isReachableMergeTarget =
+                reachableMergeKeys.has(cellKey) || tapReachableTargets.mergeKeys.has(cellKey);
+              const isTapMoveTarget = tapReachableTargets.moveKeys.has(cellKey);
+              const isTapSelectedSource =
+                inspectedMovableSource?.row === cell.row &&
+                inspectedMovableSource?.col === cell.col;
 
               const terrainBg =
                 cell.terrain === 'SPIRIT_VEIN'
@@ -619,6 +759,12 @@ export function GameBoard() {
               return (
                 <div
                   key={`${cell.row}-${cell.col}`}
+                  data-row={cell.row}
+                  data-col={cell.col}
+                  data-item-id={cell.itemId ?? ''}
+                  data-terrain={cell.terrain}
+                  data-obstacle={cell.obstacle}
+                  data-selected={isTapSelectedSource ? 'true' : undefined}
                   onPointerDown={(e) => handleCellPointerDown(cell, e)}
                   onPointerMove={handleCellPointerMove}
                   onPointerUp={handleCellPointerUp}
@@ -630,9 +776,13 @@ export function GameBoard() {
                   } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
                     isBlockedHover
                       ? 'border-[#E85D4A] ring-2 ring-[#E85D4A]'
-                      : isReachableMergeTarget
-                        ? 'ring-2 ring-[#F4B942]/80'
-                        : ''
+                      : isTapSelectedSource
+                        ? 'ring-2 ring-[#E85D4A] scale-[1.03]'
+                        : isReachableMergeTarget
+                          ? 'ring-2 ring-[#F4B942]'
+                          : isTapMoveTarget
+                            ? 'ring-2 ring-[#2F6B3D]/55'
+                            : ''
                   }`}
                 >
                   {/* 地形角標 */}
@@ -671,10 +821,24 @@ export function GameBoard() {
                         approved={shouldRenderRealAsset(asset)}
                         className="min-h-0 w-[68%] flex-1"
                       />
-                      <span className={`w-full shrink-0 truncate px-0.5 text-center ${cellSize < 36 ? 'text-[8px]' : 'text-[9px]'} leading-none font-black text-[#4A3525] lg:text-xs`}>
-                        {spawner
-                          ? spawner.shortLabel ?? spawner.name.slice(0, 2)
-                          : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
+                      <span
+                        className={`w-full shrink-0 truncate px-0.5 text-center leading-none font-black text-[#4A3525] ${
+                          cellSize < 36
+                            ? 'text-[8px]'
+                            : cellSize < 42
+                              ? 'text-[9px]'
+                              : 'text-[9px] lg:text-xs'
+                        }`}
+                      >
+                        {cellSize < 42
+                          ? spawner
+                            ? (spawner.shortLabel ?? spawner.name).slice(0, 2)
+                            : item
+                              ? `L${item.level}`
+                              : ''
+                          : spawner
+                            ? spawner.shortLabel ?? spawner.name.slice(0, 2)
+                            : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
                       </span>
                     </div>
                   )}

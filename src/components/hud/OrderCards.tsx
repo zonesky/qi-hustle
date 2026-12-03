@@ -7,6 +7,7 @@ import type { ItemLine } from '../../types/board';
 import { BoardItemSvg } from '../board/BoardItemSvg';
 import { CustomerAvatarSvg } from './CustomerAvatarSvg';
 import { AssetIcon } from '../common/AssetIcon';
+import type { CompactLevel } from '../../hooks/useViewportLayout';
 
 function getSpawnerIdForLine(line: ItemLine | undefined): 'spawner_tea' | 'spawner_alchemy' | null {
   if (line === 'alchemy') return 'spawner_alchemy';
@@ -102,7 +103,12 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
   );
 }
 
-export function OrderCards() {
+export interface OrderCardsProps {
+  isLandscape?: boolean;
+  compactLevel?: CompactLevel;
+}
+
+export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCardsProps) {
   const orders = useGameStore((s) => s.orders);
   const board = useGameStore((s) => s.board);
   const phase = useGameStore((s) => s.phase);
@@ -144,22 +150,39 @@ export function OrderCards() {
     orders[0];
   const mobileSecondaryOrders = orders.filter((o) => o.id !== mobilePrimaryOrder?.id);
 
+  const isTight = compactLevel >= 1;
+  const isUltraCompactPortrait = !isLandscape && compactLevel >= 2;
+
   return (
-    <section className="flex flex-col gap-1.5 bg-[#E8D5BE] p-1.5 lg:min-h-0 lg:flex-1 lg:justify-between lg:p-2">
-      {/* 桌機端：麻繩掛單架標題列 */}
-      <div className="hidden items-center justify-between px-1 lg:flex">
-        <span className="inline-flex items-center gap-1 rounded border border-[#4A3525] bg-[#C89B6E] px-2 py-0.5 text-xs font-black text-[#4A3525]">
+    <section
+      className={`flex flex-col bg-[#E8D5BE] ${
+        isLandscape
+          ? `min-h-0 flex-1 justify-between ${isTight ? 'gap-1 p-1' : 'gap-1.5 p-2'}`
+          : isTight
+            ? 'gap-1 p-1'
+            : 'gap-1.5 p-1.5'
+      }`}
+    >
+      {/* 橫向雙欄端：麻繩掛單架標題列 */}
+      <div className={isLandscape ? 'flex items-center justify-between px-1' : 'hidden'}>
+        <span className="inline-flex items-center gap-1 rounded border border-[#4A3525] bg-[#C89B6E] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
           <AssetIcon assetKey="ui_order_clip" className="h-3.5 w-3.5 object-contain" />
           <span>櫃台掛單架</span>
         </span>
         <div className="mx-2 flex-1 border-b-2 border-dashed border-[#4A3525]/45" />
-        <span className="font-mono text-xs font-bold tabular-nums text-[#4A3525]">
+        <span className="font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:text-xs">
           {orders.length} 張待出餐
         </span>
       </div>
 
-      {/* 桌機端（>=1024px）：3 張橫向掛單卡 */}
-      <div className="hidden flex-1 flex-col justify-between gap-1.5 overflow-y-auto lg:flex">
+      {/* 橫向雙欄端（isLandscape）：3 張縱向排列掛單卡 */}
+      <div
+        className={
+          isLandscape
+            ? `flex flex-1 flex-col justify-between overflow-y-auto ${isTight ? 'gap-1' : 'gap-1.5'}`
+            : 'hidden'
+        }
+      >
         {orders.map((order, idx) => {
           const ready = isOrderReady(order.requirements);
           const isSelected = selectedOrderId === order.id;
@@ -170,7 +193,9 @@ export function OrderCards() {
             <article
               key={order.id}
               onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-              className={`qh-sticker-shadow-sm relative flex cursor-pointer items-center justify-between gap-2 rounded-xl border-2 p-2 transition ${
+              className={`qh-sticker-shadow-sm relative flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border-2 transition ${
+                isTight ? 'p-1.5' : 'gap-2 p-2'
+              } ${
                 isSelected
                   ? 'border-[#E85D4A] bg-[#FFF3C4]'
                   : ready
@@ -184,24 +209,30 @@ export function OrderCards() {
                   idx % 2 === 0 ? 'qh-washi-tape -rotate-3' : 'qh-washi-tape-mint rotate-2'
                 }`}
               />
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#F7EFE2]">
-                  <CustomerAvatarSvg customerName={order.customerName} size={38} />
+              <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                <div
+                  className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#F7EFE2] ${
+                    isTight ? 'h-8 w-8' : 'h-10 w-10 lg:h-11 lg:w-11'
+                  }`}
+                >
+                  <CustomerAvatarSvg customerName={order.customerName} size={isTight ? 28 : 38} />
                 </div>
                 <div className="flex min-w-0 flex-col">
                   <div className="flex flex-wrap items-center gap-1">
-                    <h3 className="text-sm font-black text-[#4A3525]">{order.customerName}</h3>
+                    <h3 className={`font-black text-[#4A3525] ${isTight ? 'text-xs' : 'text-sm'}`}>
+                      {order.customerName}
+                    </h3>
                     {hasRush && (
                       <span className="inline-flex items-center gap-0.5 rounded-full border-2 border-[#4A3525] bg-[#B83A2A] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#FFF8EE]">
                         <AssetIcon assetKey="ui_fever_flame" className="h-3 w-3 object-contain" />
                         <span>急單 {order.rushStepsLeft}步</span>
                       </span>
                     )}
-                    <span className="inline-flex items-center rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525]">
+                    <span className="inline-flex items-center rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#4A3525] lg:text-[11px]">
                       +{order.bonusChips} 靈石
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1 lg:mt-1 lg:gap-1.5">
                     {order.requirements.map((req) => (
                       <OrderReqChip
                         key={req.itemId}
@@ -209,6 +240,7 @@ export function OrderCards() {
                         need={req.count}
                         have={counts[req.itemId] ?? 0}
                         discovered={discoveredSet.has(req.itemId)}
+                        compact={isTight}
                       />
                     ))}
                   </div>
@@ -225,12 +257,18 @@ export function OrderCards() {
                     setSelectedOrderId(null);
                     submitOrder(order.id);
                   }}
-                  className="qh-sticker-shadow-sm qh-sticker-press shrink-0 cursor-pointer rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] px-3 py-1.5 text-xs font-black text-[#FFF8EE] hover:bg-[#E85D4A] disabled:opacity-50"
+                  className={`qh-sticker-shadow-sm qh-sticker-press shrink-0 cursor-pointer rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] font-black text-[#FFF8EE] hover:bg-[#E85D4A] disabled:opacity-50 ${
+                    isTight ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  }`}
                 >
                   交單！
                 </button>
               ) : (
-                <span className="shrink-0 rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] px-2.5 py-1 text-xs font-bold text-[#8C5E35]">
+                <span
+                  className={`shrink-0 rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] font-bold text-[#8C5E35] ${
+                    isTight ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+                  }`}
+                >
                   備料中
                 </span>
               )}
@@ -239,8 +277,8 @@ export function OrderCards() {
         })}
       </div>
 
-      {/* 手機端（<1024px）：上方 1 張主力掛單 ＋ 下方 2 欄精簡卡 */}
-      <div className="flex flex-col gap-1 lg:hidden">
+      {/* 直式端（!isLandscape）：上方 1 張主力掛單 ＋ 下方 2 欄精簡卡（極窄高時單排極簡條） */}
+      <div className={isLandscape ? 'hidden' : 'flex flex-col gap-1'}>
         {mobilePrimaryOrder && (() => {
           const ready = isOrderReady(mobilePrimaryOrder.requirements);
           const hasRush = (mobilePrimaryOrder.rushStepsLeft ?? 0) > 0;
@@ -308,67 +346,103 @@ export function OrderCards() {
         })()}
 
         {mobileSecondaryOrders.length > 0 && (
-          <div className="grid grid-cols-2 gap-1">
-            {mobileSecondaryOrders.map((order) => {
-              const ready = isOrderReady(order.requirements);
-              const primaryReq = order.requirements[0];
-              const def = primaryReq ? ITEMS_BY_ID[primaryReq.itemId] : undefined;
-              const isMysteryDark =
-                def?.line === 'dark_cuisine' && !discoveredSet.has(def.id);
-              const have = primaryReq ? counts[primaryReq.itemId] ?? 0 : 0;
-              const need = primaryReq?.count ?? 1;
-              const extraReqs = order.requirements.length - 1;
+          isUltraCompactPortrait ? (
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {mobileSecondaryOrders.map((order) => {
+                const ready = isOrderReady(order.requirements);
+                const primaryReq = order.requirements[0];
+                const def = primaryReq ? ITEMS_BY_ID[primaryReq.itemId] : undefined;
+                const isMysteryDark =
+                  def?.line === 'dark_cuisine' && !discoveredSet.has(def.id);
+                const have = primaryReq ? counts[primaryReq.itemId] ?? 0 : 0;
+                const need = primaryReq?.count ?? 1;
 
-              return (
-                <button
-                  key={order.id}
-                  type="button"
-                  onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-                  className={`flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#4A3525] px-1.5 py-1 text-left ${
-                    ready ? 'bg-[#FFF3C4]' : 'bg-[#FFF8EE]'
-                  }`}
-                >
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded border border-[#4A3525] bg-[#F7EFE2]">
-                    <CustomerAvatarSvg customerName={order.customerName} size={20} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-black text-[#4A3525]">
-                      {order.customerName}{' '}
-                      <span className="font-mono text-[#E85D4A] tabular-nums">
-                        +{order.bonusChips}
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-1 truncate text-[10px] font-bold text-[#8C5E35]">
-                      {ready ? (
-                        <span className="text-[#2F6B3D]">✅ 可交單</span>
-                      ) : isMysteryDark ? (
-                        <span className="inline-flex items-center gap-0.5 text-[#7B4B94]">
-                          <AssetIcon assetKey="ui_mystery_q" className="h-3 w-3 object-contain" />
-                          <span>神秘料理</span>
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
+                    className={`flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 rounded-md border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-bold ${
+                      ready ? 'bg-[#FFF3C4] text-[#2F6B3D]' : 'bg-[#FFF8EE] text-[#4A3525]'
+                    }`}
+                  >
+                    <span className="truncate font-black">
+                      {order.customerName}
+                    </span>
+                    <span className="shrink-0 font-mono tabular-nums">
+                      {ready
+                        ? '✅交單'
+                        : isMysteryDark
+                          ? '❓神秘'
+                          : `L${def?.level ?? '?'} ${Math.min(have, need)}/${need}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1">
+              {mobileSecondaryOrders.map((order) => {
+                const ready = isOrderReady(order.requirements);
+                const primaryReq = order.requirements[0];
+                const def = primaryReq ? ITEMS_BY_ID[primaryReq.itemId] : undefined;
+                const isMysteryDark =
+                  def?.line === 'dark_cuisine' && !discoveredSet.has(def.id);
+                const have = primaryReq ? counts[primaryReq.itemId] ?? 0 : 0;
+                const need = primaryReq?.count ?? 1;
+                const extraReqs = order.requirements.length - 1;
+
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
+                    className={`flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#4A3525] px-1.5 py-1 text-left ${
+                      ready ? 'bg-[#FFF3C4]' : 'bg-[#FFF8EE]'
+                    }`}
+                  >
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded border border-[#4A3525] bg-[#F7EFE2]">
+                      <CustomerAvatarSvg customerName={order.customerName} size={20} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] font-black text-[#4A3525]">
+                        {order.customerName}{' '}
+                        <span className="font-mono text-[#E85D4A] tabular-nums">
+                          +{order.bonusChips}
                         </span>
-                      ) : (
-                        <>
-                          {def && (
-                            <BoardItemSvg
-                              assetKey={def.assetKey}
-                              className="h-3.5 w-3.5 shrink-0"
-                            />
-                          )}
-                          <span className="truncate text-[#4A3525]">
-                            Lv.{def?.level ?? '?'} {def?.shortLabel ?? ''}
+                      </p>
+                      <p className="flex items-center gap-1 truncate text-[10px] font-bold text-[#8C5E35]">
+                        {ready ? (
+                          <span className="text-[#2F6B3D]">✅ 可交單</span>
+                        ) : isMysteryDark ? (
+                          <span className="inline-flex items-center gap-0.5 text-[#7B4B94]">
+                            <AssetIcon assetKey="ui_mystery_q" className="h-3 w-3 object-contain" />
+                            <span>神秘料理</span>
                           </span>
-                          <span className="shrink-0 font-mono tabular-nums">
-                            {Math.min(have, need)}/{need}
-                            {extraReqs > 0 ? `+${extraReqs}` : ''}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                        ) : (
+                          <>
+                            {def && (
+                              <BoardItemSvg
+                                assetKey={def.assetKey}
+                                className="h-3.5 w-3.5 shrink-0"
+                              />
+                            )}
+                            <span className="truncate text-[#4A3525]">
+                              Lv.{def?.level ?? '?'} {def?.shortLabel ?? ''}
+                            </span>
+                            <span className="shrink-0 font-mono tabular-nums">
+                              {Math.min(have, need)}/{need}
+                              {extraReqs > 0 ? `+${extraReqs}` : ''}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )
         )}
       </div>
     </section>
