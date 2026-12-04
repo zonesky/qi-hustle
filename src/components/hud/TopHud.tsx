@@ -116,7 +116,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             className="hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF3C4] lg:block"
           />
           <span
-            className={`qh-hud-pill qh-type-hud-md shrink-0 whitespace-nowrap rounded-md border-2 border-[#4A3525] px-2 py-1 shadow-[0_1px_0_#4A3525] ${
+            className={`qh-tag qh-type-tag shrink-0 whitespace-nowrap rounded-md border-2 border-[#4A3525] shadow-[0_1px_0_#4A3525] ${
               isEndless ? 'bg-[#B83A2A] text-[#FFF8EE]' : 'bg-[#FFF3C4] text-[#4A3525]'
             }`}
           >
@@ -147,7 +147,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           <WardrobeBellSvg className="h-4 w-4 shrink-0" />
           <span>裝扮</span>
           {gachaTickets > 0 && (
-            <span className="qh-hud-pill h-4 min-w-4 rounded-full border border-[#4A3525] bg-[#E85D4A] px-1 text-[10px] font-black text-[#FFF8EE]">
+            <span className="qh-type-tag inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#E85D4A] px-1 leading-none text-[#FFF8EE]">
               {gachaTickets}
             </span>
           )}
@@ -179,7 +179,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
                 / {formatCompactScore(targetScore)}
               </span>
             </span>
-            <span className="qh-hud-pill qh-type-hud-md shrink-0 text-[#B83A2A]">
+            <span className="qh-type-hud-md inline-flex shrink-0 items-center justify-center leading-none text-[#B83A2A]">
               {progressPct}%
             </span>
           </div>
@@ -264,32 +264,32 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         initial={activeBreakdown ? { scale: 0.96, y: 2 } : false}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-        className={`qh-carved-well flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
-          isTight ? 'h-7 px-1.5 text-[11px]' : 'h-8 px-2 text-xs lg:h-9 lg:px-3 lg:text-sm'
+        className={`qh-carved-well qh-type-hud-md flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
+          isTight ? 'min-h-8 px-1.5 py-0.5' : 'min-h-9 px-2 py-0.5 lg:min-h-10 lg:px-3'
         }`}
       >
         <div className="flex items-center gap-1.5">
-          <span className="qh-hud-pill qh-type-hud-md h-6 rounded-md border border-[#4A3525] bg-[#A8D8EA] px-2 text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+          <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#A8D8EA] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
             靈石 {displayChips}
           </span>
-          <span className="qh-game-num qh-hud-pill qh-type-hud-md">×</span>
-          <span className="qh-hud-pill qh-type-hud-md h-6 rounded-md border border-[#4A3525] bg-[#F7A072] px-2 text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+          <span className="qh-game-num qh-type-hud-md inline-flex items-center justify-center leading-none">×</span>
+          <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F7A072] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
             倍率 {displayMult}
           </span>
           {activeBreakdown?.rushMult && activeBreakdown.rushMult > 1 && (
-            <span className="qh-hud-pill qh-type-hud-md h-6 gap-0.5 rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 text-[#4A3525] shadow-[0_1px_0_#4A3525]">
-              <AssetIcon assetKey="ui_rush_bolt" className="h-3.5 w-3.5 object-contain" />
+            <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F4B942] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+              <AssetIcon assetKey="ui_rush_bolt" className="h-4 w-4 shrink-0 object-contain" />
               <span>×{activeBreakdown.rushMult}</span>
             </span>
           )}
         </div>
 
         {activeBreakdown ? (
-          <span className="qh-game-num-gold qh-hud-pill qh-type-hud-lg animate-score-pop">
+          <span className="qh-game-num-gold qh-type-hud-lg animate-score-pop inline-flex items-center justify-center leading-none">
             +{activeBreakdown.finalScore}
           </span>
         ) : (
-          <span className="qh-hud-pill qh-type-hud-md text-[#FFF3C4]">
+          <span className="qh-type-hud-md inline-flex items-center justify-center leading-none text-[#FFF3C4]">
             交單計分
           </span>
         )}

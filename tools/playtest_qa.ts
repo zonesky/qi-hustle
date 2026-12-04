@@ -2,7 +2,149 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
+
+interface UiAuditViolation {
+  type: 'font_size' | 'font_family' | 'icon_text_alignment';
+  detail: string;
+}
+
+interface UiAuditResult {
+  label: string;
+  ok: boolean;
+  checkedTextCount: number;
+  checkedAlignmentCount: number;
+  violations: UiAuditViolation[];
+}
+
+async function runUiDesignAudit(page: Page, label: string): Promise<UiAuditResult> {
+  return page.evaluate((auditLabel) => {
+    const violations: UiAuditViolation[] = [];
+    let checkedTextCount = 0;
+    let checkedAlignmentCount = 0;
+
+    // 1 & 2. Leaf text elements: fontSize >= 12px (11.9 tolerance) & fontFamily includes Noto Sans TC
+    const allEls = Array.from(document.body.querySelectorAll<HTMLElement>('*'));
+    for (const el of allEls) {
+      if (el.closest('svg') || el.closest('[aria-hidden="true"]')) continue;
+      const tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'CANVAS') continue;
+      if (el.offsetWidth <= 0 || el.offsetHeight <= 0) continue;
+      const st = getComputedStyle(el);
+      if (st.visibility === 'hidden' || st.display === 'none' || Number.parseFloat(st.opacity) <= 0) {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+
+      const hasDirectText = Array.from(el.childNodes).some(
+        (n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0,
+      );
+      if (!hasDirectText) continue;
+
+      checkedTextCount++;
+      const fontSize = Number.parseFloat(st.fontSize);
+      if (Number.isFinite(fontSize) && fontSize < 11.9) {
+        violations.push({
+          type: 'font_size',
+          detail: `${tag}.${el.className?.toString().slice(0, 60)} computed fontSize=${fontSize.toFixed(2)}px text="${(el.textContent ?? '').trim().slice(0, 30)}"`,
+        });
+      }
+      if (!st.fontFamily.includes('Noto Sans TC')) {
+        violations.push({
+          type: 'font_family',
+          detail: `${tag} computed fontFamily="${st.fontFamily}"`,
+        });
+      }
+    }
+
+    // 3. Icon-to-text vertical center alignment <= 1.5px in single-row .qh-hud-pill, .qh-tag, button
+    const rowContainers = Array.from(
+      document.querySelectorAll<HTMLElement>('.qh-hud-pill, .qh-tag, button'),
+    );
+    for (const container of rowContainers) {
+      if (container.closest('[aria-hidden="true"]')) continue;
+      if (container.offsetWidth <= 0 || container.offsetHeight <= 0) continue;
+      const st = getComputedStyle(container);
+      if (st.visibility === 'hidden' || st.display === 'none' || Number.parseFloat(st.opacity) <= 0) {
+        continue;
+      }
+      const isRowFlex =
+        (st.display === 'flex' || st.display === 'inline-flex') && st.flexDirection === 'row';
+      if (!isRowFlex) continue;
+
+      const iconEl = Array.from(container.querySelectorAll<HTMLElement>('img, svg')).find((ic) => {
+        if (ic.closest('[aria-hidden="true"]')) return false;
+        const icRect = ic.getBoundingClientRect();
+        if (icRect.width <= 0 || icRect.height <= 0) return false;
+        const icStyle = getComputedStyle(ic);
+        return (
+          icStyle.visibility !== 'hidden' &&
+          icStyle.display !== 'none' &&
+          Number.parseFloat(icStyle.opacity) > 0 &&
+          icStyle.position !== 'absolute'
+        );
+      });
+      if (!iconEl) continue;
+
+      const iconRect = iconEl.getBoundingClientRect();
+
+      let textRect: DOMRect | null = null;
+      if (iconEl.parentElement === container) {
+        const textSpan = Array.from(container.children).find((ch) => {
+          if (!(ch instanceof HTMLElement)) return false;
+          if (ch.tagName !== 'SPAN') return false;
+          if (ch === iconEl || ch.contains(iconEl) || iconEl.contains(ch)) return false;
+          if (ch.closest('[aria-hidden="true"]') || ch.offsetWidth <= 0 || ch.offsetHeight <= 0) return false;
+          if ((ch.textContent ?? '').trim().length === 0) return false;
+          const spStyle = getComputedStyle(ch);
+          return (
+            spStyle.visibility !== 'hidden' &&
+            spStyle.display !== 'none' &&
+            Number.parseFloat(spStyle.opacity) > 0 &&
+            spStyle.position !== 'absolute'
+          );
+        }) as HTMLElement | undefined;
+
+        if (textSpan) {
+          textRect = textSpan.getBoundingClientRect();
+        } else {
+          const directTextNode = Array.from(container.childNodes).find(
+            (n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0,
+          );
+          if (directTextNode) {
+            const range = document.createRange();
+            range.selectNodeContents(directTextNode);
+            const r = range.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+              textRect = r;
+            }
+          }
+        }
+      }
+
+      if (!textRect) continue;
+      checkedAlignmentCount++;
+      const iconCenterY = iconRect.top + iconRect.height / 2;
+      const textCenterY = textRect.top + textRect.height / 2;
+      const delta = Math.abs(iconCenterY - textCenterY);
+      if (delta > 1.5) {
+        violations.push({
+          type: 'icon_text_alignment',
+          detail: `${container.tagName}.${container.className?.toString().slice(0, 50)} delta=${delta.toFixed(2)}px text="${(container.textContent ?? '').trim().slice(0, 24)}"`,
+        });
+      }
+    }
+
+    return {
+      label: auditLabel,
+      ok: violations.length === 0,
+      checkedTextCount,
+      checkedAlignmentCount,
+      violations,
+    };
+  }, label);
+}
 
 const PORT = 4179;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -78,12 +220,15 @@ async function main(): Promise<void> {
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(FRAMES_DIR, '01_title_shutter.png') });
 
+      const uiAudits: UiAuditResult[] = [];
+
       // 2. Unlock shutter -> StarterSelect or Dialogue
       await page.evaluate(() => window.__qiGame!.sendAction('unlockShutter'));
       await page.waitForFunction(() => window.__qiGame!.getState().phase !== 'TITLE_LOCKED', {
         timeout: 5000,
       });
       await page.waitForTimeout(450);
+      uiAudits.push(await runUiDesignAudit(page, 'mobile_starter_select'));
       await page.screenshot({ path: path.join(FRAMES_DIR, '02_starter_select.png') });
 
       // 3. Select starter + skip dialogue -> IDLE on Day 1 (+ dismiss Day 1 guide modal)
@@ -96,6 +241,7 @@ async function main(): Promise<void> {
         timeout: 5000,
       });
       await page.waitForTimeout(250);
+      uiAudits.push(await runUiDesignAudit(page, 'mobile_day1_idle'));
       await page.screenshot({ path: path.join(FRAMES_DIR, '03_day1_idle.png') });
 
       // 4. Tap spawner 2x, attempt merge, run self-tests
@@ -148,6 +294,7 @@ async function main(): Promise<void> {
       const tuningVerified =
         tuningAfter.dragThresholdPx === 6 && tuningAfter.jokerHighlightStepMs === 110;
       await page.waitForTimeout(300);
+      uiAudits.push(await runUiDesignAudit(page, 'mobile_day3_jokers'));
       await page.screenshot({ path: path.join(FRAMES_DIR, '06_day3_jokers_tuning.png') });
 
       // 7. Desktop viewport verification pass (1280x800)
@@ -186,6 +333,7 @@ async function main(): Promise<void> {
         innerWidth: window.innerWidth,
         horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       }));
+      uiAudits.push(await runUiDesignAudit(desktopPage, 'desktop_day1_idle'));
       await desktopPage.screenshot({ path: path.join(FRAMES_DIR, '07_desktop_day1_idle.png') });
 
       await desktopPage.evaluate(() => {
@@ -206,6 +354,7 @@ async function main(): Promise<void> {
         innerWidth: window.innerWidth,
         horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       }));
+      uiAudits.push(await runUiDesignAudit(desktopPage, 'desktop_shop_modal'));
       await desktopPage.screenshot({ path: path.join(FRAMES_DIR, '08_desktop_shop.png') });
       await desktopContext.close();
 
@@ -367,6 +516,8 @@ async function main(): Promise<void> {
         halfScreenMetrics.cellSize >= 44 &&
         tapToMoveVerified;
 
+      const uiAuditAllOk = uiAudits.every((a) => a.ok);
+
       const ok =
         consoleErrors.length === 0 &&
         pageErrors.length === 0 &&
@@ -374,7 +525,8 @@ async function main(): Promise<void> {
         reloadRestored &&
         tuningVerified &&
         desktopZeroOverflow &&
-        halfScreenVerified;
+        halfScreenVerified &&
+        uiAuditAllOk;
 
       const report = {
         ok,
@@ -389,6 +541,10 @@ async function main(): Promise<void> {
         desktopShopOverflow,
         halfScreenMetrics,
         tapToMoveVerified,
+        uiAudit: {
+          ok: uiAuditAllOk,
+          audits: uiAudits,
+        },
         contactSheetPath: CONTACT_SHEET_PATH,
       };
       console.log(JSON.stringify(report, null, 2));

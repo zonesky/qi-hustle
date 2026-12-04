@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "qa:ui": "tsx tools/ui_audit.ts",
     "qa:playtest": "tsx tools/playtest_qa.ts",
     "qa:gallery": ".venv/bin/python tools/art_review_server.py"
   },

@@ -119,15 +119,15 @@ export function App() {
           {/* 街角靈茶舖盒庭木框窗景 */}
           <div className="qh-sticker-shadow-sm flex shrink-0 flex-col overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2]">
             {compactLevel === 2 && (
-              <div className="flex items-center justify-between border-b border-[#4A3525]/30 bg-[#FFF3C4] px-2 py-0.5">
-                <span className="inline-flex items-center gap-1 truncate text-[10px] font-black text-[#4A3525]">
-                  <AssetIcon assetKey="ui_recipe_tea_icon" className="h-3.5 w-3.5 object-contain" />
+              <div className="flex items-center justify-between border-b border-[#4A3525]/30 bg-[#FFF3C4] px-2 py-1">
+                <span className="qh-type-tag inline-flex items-center gap-1 truncate text-[#4A3525]">
+                  <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
                   <span>巷口靈茶舖</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setDioramaOverride((prev) => (prev === null ? true : !prev))}
-                  className="qh-btn-3d qh-btn-wood cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-black"
+                  className="qh-btn-3d qh-btn-wood qh-type-tag inline-flex min-h-7 cursor-pointer items-center justify-center rounded-md px-2 py-1"
                 >
                   {isDioramaCollapsed ? '展開店面' : '收起店面'}
                 </button>

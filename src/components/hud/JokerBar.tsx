@@ -102,15 +102,15 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
                 <div
                   key={`empty-${idx}`}
                   title={isLockedSlot ? '於夜市法寶雜貨舖購買「擴充卡槽券」解鎖' : '可於夜市裝備法寶'}
-                  className={`qh-carved-well flex ${slotHeightClass} items-center justify-center rounded-lg border-2 text-[10px] font-bold lg:text-xs ${
+                  className={`qh-carved-well qh-type-tag flex ${slotHeightClass} items-center justify-center rounded-lg border-2 ${
                     isLockedSlot
                       ? 'border-[#4A3525]/60 text-[#FFF3C4]/80'
                       : 'border-[#4A3525]/45 text-[#FFF3C4]/70'
                   }`}
                 >
                   {isLockedSlot ? (
-                    <span className="inline-flex items-center gap-0.5">
-                      <AssetIcon assetKey="ui_lock" className="h-3.5 w-3.5 object-contain" />
+                    <span className="inline-flex items-center justify-center gap-1 leading-none">
+                      <AssetIcon assetKey="ui_lock" className="h-4 w-4 shrink-0 object-contain" />
                       <span className="hidden sm:inline">第5槽</span>
                     </span>
                   ) : (
@@ -149,7 +149,7 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
                     className="pointer-events-none h-5 w-5 object-contain lg:h-6 lg:w-6"
                   />
                 )}
-                <span className="rounded border border-[#4A3525]/40 bg-[#FFF8EE] px-1 font-mono text-[10px] font-black leading-tight tabular-nums text-[#B83A2A] lg:text-[11px]">
+                <span className="qh-type-tag rounded border border-[#4A3525]/40 bg-[#FFF8EE] px-1 py-0.5 tabular-nums text-[#B83A2A]">
                   {def.effectType === 'add_chips'
                     ? `+${def.value}`
                     : def.effectType === 'add_mult'
@@ -157,7 +157,7 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
                       : `×${def.value}`}
                 </span>
                 {!hasRealArt && (
-                  <span className="w-full truncate text-[10px] font-black text-[#4A3525] lg:text-xs">
+                  <span className="qh-type-tag w-full truncate text-[#4A3525]">
                     {def.name}
                   </span>
                 )}
@@ -172,15 +172,15 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-[10px] font-black text-[#4A3525] shadow-[0_1px_0_#4A3525] lg:text-xs">
-              <AssetIcon assetKey="ui_recipe_tea_icon" className="h-3.5 w-3.5 object-contain" />
+            <span className="qh-tag qh-type-tag rounded-md border-2 border-[#4A3525] bg-[#FFF3C4] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+              <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
               <span>{layout?.name ?? '巷口茶桌'}</span>
             </span>
-            <span className="text-[11px] font-black text-[#4A3525] drop-shadow-[0_1px_0_rgba(255,248,238,0.5)] lg:text-xs">
+            <span className="qh-type-hud-md text-[#4A3525] drop-shadow-[0_1px_0_rgba(255,248,238,0.5)]">
               法寶展示架 Day 2 開張
             </span>
           </div>
-          <span className="hidden rounded-full border border-[#4A3525] bg-[#FFF8EE]/80 px-2 py-0.5 text-[11px] font-bold text-[#8C5E35] lg:inline">
+          <span className="qh-tag qh-type-tag hidden rounded-full border border-[#4A3525] bg-[#FFF8EE]/80 text-[#8C5E35] lg:inline-flex">
             5 槽法寶架
           </span>
         </div>
@@ -198,16 +198,16 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
               : 'bg-gradient-to-b from-[#F7EFE2] to-[#E8D5BE] text-[#B83A2A]'
         } data-[drag-over=true]:scale-105 data-[drag-over=true]:bg-gradient-to-b data-[drag-over=true]:from-[#F06D5A] data-[drag-over=true]:to-[#B83A2A] data-[drag-over=true]:text-[#FFF8EE] data-[drag-over=true]:ring-2 data-[drag-over=true]:ring-[#F4B942]`}
       >
-        <AssetIcon assetKey="ui_recycle_bin" className="h-5 w-5 object-contain lg:h-6 lg:w-6" />
-        <span className="text-xs font-black leading-tight lg:text-sm">回收</span>
-        <span className="font-mono text-[11px] font-black leading-tight tabular-nums opacity-95 lg:text-xs">
+        <AssetIcon assetKey="ui_recycle_bin" className="h-5 w-5 shrink-0 object-contain lg:h-6 lg:w-6" />
+        <span className="qh-type-hud-md leading-tight">回收</span>
+        <span className="qh-type-tag leading-tight tabular-nums opacity-95">
           +1金
         </span>
       </div>
 
       {/* 點擊法寶顯示的浮動木牌說明條 */}
       {selectedTip && (
-        <p className="qh-sticker-shadow-sm absolute top-full right-0 left-0 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1.5 text-[11px] font-bold text-[#4A3525] lg:px-3 lg:text-xs">
+        <p className="qh-sticker-shadow-sm qh-type-hud-md absolute top-full right-0 left-0 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-2 leading-snug text-[#4A3525] lg:px-3">
           {selectedTip}（左右拖曳可調整觸發順序）
         </p>
       )}

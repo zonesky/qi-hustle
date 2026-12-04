@@ -76,7 +76,7 @@ export function RecipeBookModal() {
             <div className="flex items-center gap-2">
               <AssetIcon assetKey="ui_recipe_book" className="h-5 w-5 object-contain" />
               <h2 className="text-base font-black lg:text-lg">巷口配方圖鑑</h2>
-              <span className="rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#8C5E35] lg:text-xs">
+              <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#FFF8EE] text-[#8C5E35]">
                 已解鎖 {discoveredCount} / {totalCount}
               </span>
             </div>
@@ -140,7 +140,7 @@ export function RecipeBookModal() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525]">
+                      <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
                         Day {guide.day}
                       </span>
                       <h3 className="truncate text-sm font-black text-[#4A3525]">
@@ -192,7 +192,7 @@ export function RecipeBookModal() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525]">
+                      <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
                         Lv.{item.level}
                       </span>
                       <h3 className="truncate text-sm font-black text-[#4A3525]">
@@ -202,7 +202,7 @@ export function RecipeBookModal() {
 
                     {discovered ? (
                       <>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#8C5E35]">
+                        <div className="qh-type-tag mt-1 flex flex-wrap items-center gap-2 font-bold text-[#8C5E35]">
                           <span>靈石 +{item.baseScore}</span>
                           <span>倍率 ×{item.baseMult}</span>
                         </div>

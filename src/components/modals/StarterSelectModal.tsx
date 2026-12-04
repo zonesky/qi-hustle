@@ -30,7 +30,7 @@ export function StarterSelectModal() {
               <span className="text-xs font-black text-[#FFF8EE] lg:text-sm">
                 營業難度階級（Tier {activeTier.tier}/8 · {activeTier.title}）
               </span>
-              <span className="shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4] px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#4A3525]">
+              <span className="qh-tag qh-type-tag shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4] text-[#4A3525]">
                 目標 ×{activeTier.targetScoreMult} · 步數{' '}
                 {activeTier.stepModifier === 0 ? '±0' : activeTier.stepModifier}
               </span>
@@ -58,10 +58,10 @@ export function StarterSelectModal() {
                           : 'cursor-not-allowed bg-[#E8D5BE]/70 text-[#8C5E35]/70 opacity-70'
                     }`}
                   >
-                    <span className="font-mono text-xs font-black tabular-nums">
+                    <span className="qh-type-tag tabular-nums">
                       {unlocked ? `T${tierCfg.tier}` : `鎖${tierCfg.tier}`}
                     </span>
-                    <span className="font-mono text-[10px] font-bold tabular-nums leading-tight">
+                    <span className="qh-type-tag font-bold tabular-nums leading-tight">
                       ×{tierCfg.targetScoreMult}
                     </span>
                   </button>
@@ -69,7 +69,7 @@ export function StarterSelectModal() {
               })}
             </div>
 
-            <p className="mt-1.5 text-[11px] font-bold leading-snug text-[#FFF3C4] lg:text-xs">
+            <p className="qh-type-tag mt-1.5 font-bold leading-snug text-[#FFF3C4]">
               {activeTier.description}（通關 Day 7 解鎖下一階並獲得 +{activeTier.ticketReward} 扭蛋券）
             </p>
           </section>
@@ -95,7 +95,7 @@ export function StarterSelectModal() {
                   <span className="text-sm font-black text-[#4A3525] lg:text-base">
                     {starter.name}
                   </span>
-                  <span className="shrink-0 rounded-md border-2 border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2 lg:text-xs">
+                  <span className="qh-tag qh-type-tag shrink-0 rounded-md border-2 border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
                     {starter.subtitle}
                   </span>
                 </div>

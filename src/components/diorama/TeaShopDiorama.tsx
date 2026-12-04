@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { DEFAULT_LOADOUTS } from '../../data/gacha';
+import { PIXI_TEXT_DEFAULTS } from '../../data/uiTokens';
 import type { CharacterLoadout } from '../../types/cosmetics';
 import type { ExpressionId } from '../../types/narrative';
 import { CharacterRigContainer } from './CharacterRigContainer';
@@ -24,7 +25,7 @@ export interface TeaShopDioramaProps {
   onStreetEventTap?: (type: StreetEventType) => void;
 }
 
-const CANVAS_FONT_FAMILY = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+const CANVAS_FONT_FAMILY = PIXI_TEXT_DEFAULTS.fontFamily;
 
 const LOGICAL_WIDTH = 430;
 const LOGICAL_HEIGHT = 176;
@@ -463,7 +464,7 @@ export function TeaShopDiorama({
           <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
           <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
         </svg>
-        <span className="qh-sticker-shadow-sm -rotate-1 rounded border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-[11px] font-black text-[#4A3525]">
+        <span className="qh-sticker-shadow-sm qh-tag -rotate-1 rounded border-2 border-[#4A3525] bg-[#FFF3C4] qh-type-tag text-[#4A3525]">
           現萃靈茶舖
         </span>
         <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
@@ -479,10 +480,10 @@ export function TeaShopDiorama({
 
       {/* 底部木櫃台沿 ＋ 波波／阿宏立體紙牌名牌 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex items-center justify-between px-4 lg:bottom-4 lg:px-6">
-        <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+        <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] text-[#4A3525]">
           波波 Bobo
         </span>
-        <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+        <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525]">
           阿宏 Ahong
         </span>
       </div>

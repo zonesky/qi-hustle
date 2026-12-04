@@ -61,8 +61,8 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
       } ${compact ? 'px-1 py-0.5' : 'px-1.5 py-0.5'}`}
     >
       <span
-        className={`relative flex shrink-0 items-center justify-center rounded border border-[#4A3525] bg-[#FFF8EE] ${
-          compact ? 'h-5 w-5 text-[10px]' : 'h-7 w-7 text-xs lg:h-8 lg:w-8'
+        className={`relative flex shrink-0 items-center justify-center rounded border border-[#4A3525] bg-[#FFF8EE] qh-type-tag ${
+          compact ? 'h-6 w-6' : 'h-7 w-7 lg:h-8 lg:w-8'
         }`}
       >
         {isMysteryDark ? (
@@ -89,26 +89,20 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
 
       {!isMysteryDark && (
         <span
-          className={`qh-hud-pill qh-type-tag rounded border border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] ${
-            compact ? 'h-4 px-1 text-[10px]' : 'h-5 px-1.5'
+          className={`qh-tag qh-type-tag rounded border border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] ${
+            compact ? 'px-1.5' : 'px-1.5'
           }`}
         >
           Lv.{def.level}
         </span>
       )}
 
-      <span
-        className={`qh-hud-pill font-black text-[#4A3525] ${
-          compact ? 'text-[11px]' : 'qh-type-tag'
-        }`}
-      >
+      <span className="qh-type-tag inline-flex items-center justify-center leading-none text-[#4A3525]">
         {isMysteryDark ? (compact ? '神秘料理' : '神秘暗黑料理') : def.shortLabel}
       </span>
 
       <span
-        className={`qh-hud-pill qh-type-tag rounded ${
-          compact ? 'h-4 px-1 text-[10px]' : 'h-5 px-1.5'
-        } ${
+        className={`qh-tag qh-type-tag rounded px-1.5 ${
           isFulfilled
             ? 'bg-[#2F6B3D] text-[#FFF8EE]'
             : 'border border-[#4A3525]/35 bg-[#FFF8EE] text-[#8C5E35]'
@@ -287,12 +281,12 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                       {order.customerName}
                     </h3>
                     {hasRush && (
-                      <span className="qh-hud-pill qh-type-tag h-6 gap-1 rounded-full border-2 border-[#4A3525] bg-[#B83A2A] px-2 text-[#FFF8EE]">
-                        <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 shrink-0 object-contain" />
+                      <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#B83A2A] text-[#FFF8EE]">
+                        <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
                         <span>急單 {order.rushStepsLeft}步</span>
                       </span>
                     )}
-                    <span className="qh-hud-pill qh-type-tag h-6 rounded-full border border-[#4A3525] bg-[#A8D8EA] px-2 text-[#4A3525]">
+                    <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#A8D8EA] text-[#4A3525]">
                       +{order.bonusChips} 靈石
                     </span>
                   </div>
@@ -319,16 +313,16 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                     e.stopPropagation();
                     handleServeOrder(order.id, idx);
                   }}
-                  className={`qh-btn-3d qh-btn-vermilion shrink-0 cursor-pointer rounded-lg font-black tracking-wider disabled:opacity-50 ${
-                    isTight ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs lg:text-sm'
+                  className={`qh-btn-3d qh-btn-vermilion qh-type-hud-md inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg leading-none tracking-wider disabled:opacity-50 ${
+                    isTight ? 'min-h-8 px-2.5 py-1' : 'min-h-9 px-3 py-1.5'
                   }`}
                 >
                   出餐!
                 </button>
               ) : (
                 <span
-                  className={`shrink-0 rounded-lg border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] font-bold text-[#8C5E35] ${
-                    isTight ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-1 text-xs'
+                  className={`qh-tag qh-type-tag shrink-0 rounded-lg border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35] ${
+                    isTight ? 'px-2 py-0.5' : 'px-2.5 py-1'
                   }`}
                 >
                   備料中
@@ -377,12 +371,12 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                       {mobilePrimaryOrder.customerName}
                     </h3>
                     {hasRush && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#4A3525] bg-[#B83A2A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE]">
-                        <AssetIcon assetKey="ui_fever_flame" className="h-2.5 w-2.5 object-contain" />
+                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#B83A2A] px-1.5 text-[#FFF8EE]">
+                        <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
                         <span>急單</span>
                       </span>
                     )}
-                    <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#4A3525]">
+                    <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 text-[#4A3525]">
                       +{mobilePrimaryOrder.bonusChips}
                     </span>
                   </div>
@@ -437,20 +431,20 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                     key={order.id}
                     type="button"
                     onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-                    className={`flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 rounded-md border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-bold ${
+                    className={`qh-type-tag flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 rounded-md border border-[#4A3525] px-1.5 py-1 leading-none ${
                       ready ? 'bg-[#FFF3C4] text-[#2F6B3D]' : 'bg-[#FFFDF7] text-[#4A3525]'
                     }`}
                   >
                     <span className="truncate font-black">{order.customerName}</span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 font-mono tabular-nums">
+                    <span className="inline-flex shrink-0 items-center gap-1 leading-none tabular-nums">
                       {ready ? (
                         <>
-                          <StampCheckSvg className="h-3 w-3" />
+                          <StampCheckSvg className="h-4 w-4 shrink-0" />
                           <span>出餐</span>
                         </>
                       ) : isMysteryDark ? (
                         <>
-                          <AssetIcon assetKey="ui_mystery_q" className="h-3 w-3 object-contain" />
+                          <AssetIcon assetKey="ui_mystery_q" className="h-4 w-4 shrink-0 object-contain" />
                           <span>神秘</span>
                         </>
                       ) : (
@@ -486,21 +480,21 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                       <CustomerAvatarSvg customerName={order.customerName} size={22} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11px] font-black text-[#4A3525]">
+                      <p className="qh-type-tag truncate text-[#4A3525]">
                         {order.customerName}{' '}
-                        <span className="font-mono text-[#E85D4A] tabular-nums">
+                        <span className="text-[#E85D4A] tabular-nums">
                           +{order.bonusChips}
                         </span>
                       </p>
-                      <p className="flex items-center gap-1 truncate text-[10px] font-bold text-[#8C5E35]">
+                      <p className="qh-type-tag mt-0.5 flex items-center gap-1 truncate text-[#8C5E35]">
                         {ready ? (
-                          <span className="inline-flex items-center gap-0.5 text-[#2F6B3D]">
-                            <StampCheckSvg className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 leading-none text-[#2F6B3D]">
+                            <StampCheckSvg className="h-4 w-4 shrink-0" />
                             <span>可出餐</span>
                           </span>
                         ) : isMysteryDark ? (
-                          <span className="inline-flex items-center gap-0.5 text-[#7B4B94]">
-                            <AssetIcon assetKey="ui_mystery_q" className="h-3 w-3 object-contain" />
+                          <span className="inline-flex items-center gap-1 leading-none text-[#7B4B94]">
+                            <AssetIcon assetKey="ui_mystery_q" className="h-4 w-4 shrink-0 object-contain" />
                             <span>神秘料理</span>
                           </span>
                         ) : (
@@ -508,13 +502,13 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                             {def && (
                               <BoardItemSvg
                                 assetKey={def.assetKey}
-                                className="h-3.5 w-3.5 shrink-0"
+                                className="h-4 w-4 shrink-0"
                               />
                             )}
                             <span className="truncate text-[#4A3525]">
                               Lv.{def?.level ?? '?'} {def?.shortLabel ?? ''}
                             </span>
-                            <span className="shrink-0 font-mono tabular-nums">
+                            <span className="shrink-0 tabular-nums">
                               {Math.min(have, need)}/{need}
                               {extraReqs > 0 ? `+${extraReqs}` : ''}
                             </span>

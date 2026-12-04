@@ -79,10 +79,10 @@ export function GachaDressingModal() {
           {/* 頂部標題與關閉鈕 */}
           <header className="flex items-center justify-between gap-2 border-b-2 border-[#4A3525] bg-[#E8D5BE] px-4 py-3">
             <div className="min-w-0">
-              <h2 className="truncate text-base font-black text-[#4A3525] lg:text-xl">
+              <h2 className="qh-type-title truncate text-[#4A3525]">
                 巷口扭蛋・換裝・裝潢
               </h2>
-              <p className="font-mono text-[11px] font-bold tabular-nums text-[#8C5E35] lg:text-xs">
+              <p className="qh-type-tag font-bold tabular-nums text-[#8C5E35]">
                 扭蛋券 {gachaTickets} 張 · 零用錢 {shopGold} 金
               </p>
             </div>
@@ -203,7 +203,7 @@ export function GachaDressingModal() {
                           {item.name}
                         </span>
                         <span
-                          className={`shrink-0 rounded border border-[#4A3525] px-1.5 py-0.5 font-mono text-[10px] font-black ${RARITY_BADGE_CLASS[item.rarity]}`}
+                          className={`qh-tag qh-type-tag shrink-0 rounded border border-[#4A3525] ${RARITY_BADGE_CLASS[item.rarity]}`}
                         >
                           {item.rarity}
                         </span>
@@ -235,8 +235,8 @@ export function GachaDressingModal() {
                           : 'bg-[#F7EFE2] text-[#8C5E35] hover:bg-[#FFF3C4]'
                       }`}
                     >
-                      <span className="text-xs font-black">{ch.name}</span>
-                      <span className="hidden text-[10px] font-bold sm:block">{ch.role}</span>
+                      <span className="qh-type-tag">{ch.name}</span>
+                      <span className="qh-type-tag hidden font-bold sm:block">{ch.role}</span>
                     </button>
                   );
                 })}
@@ -265,7 +265,7 @@ export function GachaDressingModal() {
                           <button
                             type="button"
                             onClick={() => equipCosmetic(selectedCharId, slot, null)}
-                            className="min-h-[28px] cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF8EE] px-2 text-[11px] font-bold text-[#B83A2A] hover:bg-[#F7A072]/30"
+                            className="qh-type-tag min-h-[28px] cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF8EE] px-2 font-bold text-[#B83A2A] hover:bg-[#F7A072]/30"
                           >
                             卸下
                           </button>
@@ -273,7 +273,7 @@ export function GachaDressingModal() {
                       </div>
 
                       {candidates.length === 0 ? (
-                        <p className="mt-1.5 text-[11px] text-[#8C5E35]">
+                        <p className="qh-type-tag mt-1.5 font-bold text-[#8C5E35]">
                           尚未擁有此槽位可用飾品
                         </p>
                       ) : (
@@ -308,8 +308,8 @@ export function GachaDressingModal() {
                 })}
 
                 <div className="rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE]/60 p-2.5">
-                  <span className="text-xs font-black text-[#4A3525]">顏藝表情（第 8 錨點）</span>
-                  <p className="mt-1 text-[11px] text-[#8C5E35]">
+                  <span className="qh-type-tag text-[#4A3525]">顏藝表情（第 8 錨點）</span>
+                  <p className="qh-type-tag mt-1 font-bold leading-snug text-[#8C5E35]">
                     依劇情對話與 Fever 搖搖杯狀態自動切換演出。
                   </p>
                 </div>
@@ -335,14 +335,14 @@ export function GachaDressingModal() {
                         <span className="text-sm font-black text-[#4A3525]">
                           {reno.iconEmoji} {reno.name}
                         </span>
-                        <span className="shrink-0 rounded-md border border-[#4A3525] bg-[#FFF8EE] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525]">
+                        <span className="qh-tag qh-type-tag shrink-0 rounded-md border border-[#4A3525] bg-[#FFF8EE] text-[#4A3525]">
                           Lv.{level}/{reno.maxLevel}
                         </span>
                       </div>
                       <p className="mt-1 text-xs leading-snug text-[#8C5E35]">
                         {reno.description}
                       </p>
-                      <p className="mt-2 rounded-lg border border-[#4A3525]/50 bg-[#FFF8EE] px-2 py-1 text-[11px] font-bold text-[#4A3525]">
+                      <p className="qh-type-tag mt-2 rounded-lg border border-[#4A3525]/50 bg-[#FFF8EE] px-2 py-1.5 leading-snug text-[#4A3525]">
                         💬 「{reno.gossipLine}」
                       </p>
                     </div>

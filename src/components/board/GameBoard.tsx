@@ -683,13 +683,13 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       {/* 狀態提示 / 單擊檢視資訊條 */}
       <div className="flex h-7 w-full shrink-0 items-center justify-between gap-2 lg:h-9">
         {inspectedDef && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-xs lg:px-3 lg:py-1 lg:text-sm">
-            <div className="flex items-center gap-1.5 truncate">
-              <span>{inspectedDef.emoji}</span>
+          <div className="qh-sticker-shadow-sm qh-type-hud-md flex w-full items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 lg:px-3">
+            <div className="flex min-w-0 items-center gap-1.5 truncate">
+              <span className="shrink-0">{inspectedDef.emoji}</span>
               <span className="font-black text-[#4A3525]">
                 {inspectedDef.name} (Lv.{inspectedDef.level})
               </span>
-              <span className="text-[11px] font-bold text-[#8C5E35] lg:text-sm">
+              <span className="truncate font-bold text-[#8C5E35]">
                 {inspectedDef.line === 'tea'
                   ? '🫖靈茶線'
                   : inspectedDef.line === 'alchemy'
@@ -710,37 +710,37 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             <button
               type="button"
               onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
-              className="qh-sticker-press shrink-0 cursor-pointer rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[11px] font-black text-[#FFF8EE] lg:px-3 lg:py-1 lg:text-sm"
+              className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
             >
               回收 +1金
             </button>
           </div>
         ) : inspectedEmptyGuide && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm flex w-full items-center justify-between rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-xs lg:px-3 lg:py-1 lg:text-sm">
-            <div className="flex items-center gap-1.5 truncate">
-              <span>{inspectedEmptyGuide.icon}</span>
+          <div className="qh-sticker-shadow-sm qh-type-hud-md flex w-full items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 lg:px-3">
+            <div className="flex min-w-0 items-center gap-1.5 truncate">
+              <span className="shrink-0">{inspectedEmptyGuide.icon}</span>
               <span className="font-black text-[#4A3525]">
                 {inspectedEmptyGuide.title}
               </span>
-              <span className="truncate text-[11px] font-bold text-[#8C5E35] lg:text-sm">
+              <span className="truncate font-bold text-[#8C5E35]">
                 · {inspectedEmptyGuide.description}
               </span>
             </div>
             <button
               type="button"
               onClick={clearInspection}
-              className="qh-sticker-press shrink-0 cursor-pointer rounded-md border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:px-2.5 lg:py-1 lg:text-xs"
+              className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#F5E6D3] px-2 py-0.5 leading-none text-[#4A3525] lg:px-2.5 lg:py-1"
             >
               ✕
             </button>
           </div>
         ) : lastActionToast ? (
-          <div className="qh-sticker-shadow-sm w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-0.5 text-center text-[11px] font-black text-[#4A3525] lg:px-3 lg:py-1 lg:text-sm">
+          <div className="qh-sticker-shadow-sm qh-type-hud-md w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[#4A3525] lg:px-3">
             {lastActionToast}
           </div>
         ) : day1CoachStep ? (
           <div className="flex w-full items-center justify-center">
-            <span className="qh-wood-plank inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3.5 py-1 text-xs font-black text-[#4A3525] lg:px-4 lg:py-1.5 lg:text-sm">
+            <span className="qh-wood-plank qh-type-hud-md inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3.5 py-1 text-[#4A3525] lg:px-4 lg:py-1.5">
               <span className="h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942]" />
               <span className="truncate">
                 {day1CoachStep === 'spawn'
@@ -752,11 +752,11 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             </span>
           </div>
         ) : (
-          <div className="flex w-full items-center justify-between px-1 text-[11px] font-bold text-[#4A3525]/85 lg:text-xs">
+          <div className="qh-type-hud-md flex w-full items-center justify-between px-1 font-bold text-[#4A3525]/85">
             <span className="truncate drop-shadow-[0_1px_0_rgba(255,248,238,0.45)]">
               經空格通道合成 · 相鄰互換 · 聚靈脈×1.5
             </span>
-            <span className="hidden shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:inline">
+            <span className="qh-tag qh-type-tag hidden shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] lg:inline-flex">
               {layout?.name ?? ''}
             </span>
           </div>
@@ -896,17 +896,17 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                 >
                   {/* 地形角標 */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
-                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-black text-[#8C5E35] lg:text-xs">
+                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1 text-[#8C5E35]">
                       ×1.5
                     </span>
                   )}
                   {cell.terrain === 'TOXIC_MIST' && (
-                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-black text-[#5B2A86] lg:text-xs">
+                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1 text-[#5B2A86]">
                       ×3
                     </span>
                   )}
                   {cell.terrain === 'SCORCHED' && (
-                    <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] lg:text-xs">🔥</span>
+                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1">🔥</span>
                   )}
 
                   {/* 道具渲染（圖片與文字分區堆疊，絕不重疊遮字） */}
@@ -933,15 +933,9 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                         className="min-h-0 w-[68%] flex-1"
                       />
                       <span
-                        className={`w-full shrink-0 truncate px-0.5 text-center leading-none font-black text-[#4A3525] ${
-                          cellSize < 36
-                            ? 'text-[8px]'
-                            : cellSize < 42
-                              ? 'text-[9px]'
-                              : 'text-[9px] lg:text-xs'
-                        }`}
+                        className="qh-type-tag w-full shrink-0 truncate px-0.5 text-center text-[#4A3525]"
                       >
-                        {cellSize < 42
+                        {cellSize < 44
                           ? spawner
                             ? (spawner.shortLabel ?? spawner.name).slice(0, 2)
                             : item
@@ -972,7 +966,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
                   {/* Day 1 點擊工作台提示角標 */}
                   {day1CoachStep === 'spawn' && spawner && !isBeingDragged && (
-                    <span className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[10px] leading-none font-black text-[#4A3525] shadow-sm lg:text-xs">
+                    <span className="qh-type-tag pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[#4A3525] shadow-sm">
                       點我出料
                     </span>
                   )}
@@ -988,7 +982,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   {cell.spiritInfused && cell.itemId && !isBeingDragged && (
                     <span
                       title="已聚靈充能（交單 ×1.5）"
-                      className="pointer-events-none absolute -top-1 -right-1 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-[#4A3525] bg-[#F4B942] text-[9px] leading-none shadow-sm lg:h-5 lg:w-5 lg:text-xs"
+                      className="qh-type-tag pointer-events-none absolute -top-1 -right-1 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#F4B942] shadow-sm"
                     >
                       ✨
                     </span>
@@ -1094,21 +1088,21 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             approved={shouldRenderRealAsset(ghostAsset)}
             className="min-h-0 w-[68%] flex-1"
           />
-          <span className="shrink-0 text-[10px] leading-none font-black text-[#4A3525] lg:text-xs">
+          <span className="qh-type-tag shrink-0 text-[#4A3525]">
             {ghostItem?.shortLabel}
           </span>
           {isOverRecycle && (
-            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#2F6B3D] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] shadow">
+            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-[#FFF8EE] shadow">
               ♻️ 放開回收 +1金
             </span>
           )}
           {!isOverRecycle && dragPreview?.blocked && (
-            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-[10px] font-black text-[#FFF8EE] shadow">
+            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[#FFF8EE] shadow">
               🚫 通道受阻
             </span>
           )}
           {!isOverRecycle && dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
-            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] shadow">
+            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[#4A3525] shadow">
               ✨ 聚靈 ×1.5
             </span>
           )}
