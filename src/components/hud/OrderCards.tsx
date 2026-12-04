@@ -3,11 +3,12 @@ import { useGameStore } from '../../store/useGameStore';
 import { ITEMS_BY_ID } from '../../data';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { audioManager } from '../../audio/audioManager';
-import { canFulfillOrder, estimateOrderScore, type OrderScoreEstimate } from '../../engine';
+import { canFulfillOrder, estimateOrderScore, getItemRecipeStats, type OrderScoreEstimate } from '../../engine';
 import type { CustomerOrder, ItemLine } from '../../types/board';
 import { BoardItemSvg } from '../board/BoardItemSvg';
 import { CustomerAvatarSvg } from './CustomerAvatarSvg';
 import { AssetIcon } from '../common/AssetIcon';
+import { BountyTagSvg, SpiritStoneSvg } from '../common/QiIcons';
 import type { CompactLevel } from '../../hooks/useViewportLayout';
 
 function getSpawnerIdForLine(line: ItemLine | undefined): 'spawner_tea' | 'spawner_alchemy' | null {
@@ -36,15 +37,24 @@ interface OrderReqChipProps {
   need: number;
   have: number;
   discovered: boolean;
+  recipeLevels: Record<string, number>;
   compact?: boolean;
 }
 
-function OrderReqChip({ itemId, need, have, discovered, compact = false }: OrderReqChipProps) {
+function OrderReqChip({
+  itemId,
+  need,
+  have,
+  discovered,
+  recipeLevels,
+  compact = false,
+}: OrderReqChipProps) {
   const def = ITEMS_BY_ID[itemId];
   if (!def) return null;
 
   const isMysteryDark = def.line === 'dark_cuisine' && !discovered;
   const isFulfilled = have >= need;
+  const stats = getItemRecipeStats(def, recipeLevels);
   const assetEntry = getAssetEntry(def.assetKey);
   const showRealAsset = !isMysteryDark && shouldRenderRealAsset(assetEntry);
 
@@ -102,6 +112,13 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
         {isMysteryDark ? (compact ? '神秘料理' : '神秘暗黑料理') : def.shortLabel}
       </span>
 
+      {!isMysteryDark && (
+        <span className="qh-type-tag inline-flex items-center justify-center gap-0.5 leading-none font-bold text-[#2F6B3D] tabular-nums">
+          <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+          <span>{stats.score}</span>
+        </span>
+      )}
+
       <span
         className={`qh-tag qh-type-tag rounded px-1.5 ${
           isFulfilled
@@ -112,6 +129,48 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
         {Math.min(have, need)}/{need}
       </span>
     </span>
+  );
+}
+
+function formatRange(minVal: number, maxVal: number): string {
+  return minVal !== maxVal ? `${minVal}~${maxVal}` : `${minVal}`;
+}
+
+function OrderBreakdownStrip({ est, ready }: { est: OrderScoreEstimate; ready: boolean }) {
+  const chipParts: string[] = [`材料 ${est.itemsBaseChips}`];
+  if (est.orderBonusChips > 0) chipParts.push(`懸賞 ${est.orderBonusChips}`);
+  if (est.maxAddedChips > 0) {
+    chipParts.push(`法寶 ${formatRange(est.minAddedChips, est.maxAddedChips)}`);
+  }
+
+  const multParts: string[] = [];
+  const basePlusRecipe = Number((1 + est.recipeBonusMult).toFixed(2));
+  if (basePlusRecipe > 1 || est.maxAddedMult > 0) {
+    const addMultText =
+      est.maxAddedMult > 0 ? `+${formatRange(est.minAddedMult, est.maxAddedMult)}` : '';
+    multParts.push(`×${basePlusRecipe}${addMultText}`);
+  }
+  if (est.maxJokerMulMult > 1) {
+    multParts.push(`×法寶${formatRange(est.minJokerMulMult, est.maxJokerMulMult)}`);
+  }
+  if (est.terrainMult > 1) {
+    multParts.push(`×${est.starterMult > 1 ? '流派/聚靈' : '聚靈'}${est.terrainMult}`);
+  }
+  if (est.rushMult > 1) multParts.push(`×急單${est.rushMult}`);
+  if (est.feverMult > 1) multParts.push(`×狂熱${est.feverMult}`);
+
+  const totalText = formatRange(est.minScore, est.maxScore);
+
+  return (
+    <div className="qh-type-tag mt-1 flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-[#4A3525]/35 bg-[#FFF8EE]/90 px-2 py-0.5 leading-snug text-[#4A3525] tabular-nums">
+      <span className="font-bold text-[#8C5E35]">算式:</span>
+      <span>{chipParts.join(' + ')}</span>
+      {multParts.length > 0 && <span className="font-bold text-[#B83A2A]">{multParts.join(' ')}</span>}
+      <span className="inline-flex items-center gap-0.5 font-black text-[#2F6B3D]">
+        <span>= {ready ? '可領' : '預計'} +{totalText}</span>
+        <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+      </span>
+    </div>
   );
 }
 
@@ -137,10 +196,11 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
   const draggingFrom = useGameStore((s) => s.draggingFrom);
   const dragHoveredOrderId = useGameStore((s) => s.dragHoveredOrderId);
+  const selectedOrderId = useGameStore((s) => s.selectedOrderId);
   const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
   const submitOrder = useGameStore((s) => s.submitOrder);
   const setHighlightedSpawnerId = useGameStore((s) => s.setHighlightedSpawnerId);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const setSelectedOrderId = useGameStore((s) => s.setSelectedOrderId);
   const [stampFeedback, setStampFeedback] = useState<{ key: number; slotIndex: number | null } | null>(null);
   const stampTimerRef = useRef<number | null>(null);
 
@@ -207,18 +267,16 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
       order,
       isDragHovered && needsDraggedItem ? draggingFrom : null
     );
-    const estimate = check.canFulfill
-      ? estimateOrderScore({
-          order,
-          matchedCells: check.matchedCells,
-          board,
-          jokers,
-          recipeLevels,
-          starterId,
-          stepsLeft,
-          isFeverActive: feverRemainingMs > 0,
-        })
-      : null;
+    const estimate = estimateOrderScore({
+      order,
+      matchedCells: check.canFulfill ? check.matchedCells : [],
+      board,
+      jokers,
+      recipeLevels,
+      starterId,
+      stepsLeft,
+      isFeverActive: feverRemainingMs > 0,
+    });
     return {
       isDragHovered,
       needsDraggedItem,
@@ -294,8 +352,8 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
               <article
                 data-order-drop-id={order.id}
                 onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-                className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer items-center justify-between gap-1.5 rounded-t-lg transition ${
-                  isTight ? 'p-1.5' : 'gap-2 p-2'
+                className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer flex-col rounded-t-lg transition ${
+                  isTight ? 'p-1.5' : 'p-2'
                 } ${dragRingClass} ${
                   isSelected && !isDragHovered ? 'ring-2 ring-[#E85D4A]' : ''
                 }`}
@@ -325,73 +383,83 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                 </div>
               )}
 
-              <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
-                <div
-                  className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#F7EFE2] shadow-[0_2px_0_#4A3525] ${
-                    isTight ? 'h-9 w-9' : 'h-11 w-11 lg:h-12 lg:w-12'
-                  }`}
-                >
-                  <CustomerAvatarSvg customerName={order.customerName} size={isTight ? 32 : 42} />
-                </div>
-                <div className="flex min-w-0 flex-col">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className={`font-black leading-none text-[#4A3525] ${isTight ? 'text-xs' : 'text-sm'}`}>
-                      {order.customerName}
-                    </h3>
-                    {hasRush && (
-                      <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#B83A2A] text-[#FFF8EE]">
-                        <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
-                        <span>急單 {order.rushStepsLeft}步</span>
-                      </span>
-                    )}
-                    {estimate ? (
-                      <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#FFF3C4] text-[#2F6B3D] tabular-nums">
-                        {formatEstimateText(estimate)} 靈石
-                      </span>
-                    ) : (
-                      <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#A8D8EA] text-[#4A3525] tabular-nums">
-                        +{order.bonusChips} 靈石
-                      </span>
-                    )}
+              <div className="flex w-full items-center justify-between gap-1.5 lg:gap-2">
+                <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                  <div
+                    className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#F7EFE2] shadow-[0_2px_0_#4A3525] ${
+                      isTight ? 'h-9 w-9' : 'h-11 w-11 lg:h-12 lg:w-12'
+                    }`}
+                  >
+                    <CustomerAvatarSvg customerName={order.customerName} size={isTight ? 32 : 42} />
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1 lg:mt-1 lg:gap-1.5">
-                    {order.requirements.map((req) => (
-                      <OrderReqChip
-                        key={req.itemId}
-                        itemId={req.itemId}
-                        need={req.count}
-                        have={counts[req.itemId] ?? 0}
-                        discovered={discoveredSet.has(req.itemId)}
-                        compact={isTight}
-                      />
-                    ))}
+                  <div className="flex min-w-0 flex-col">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className={`font-black leading-none text-[#4A3525] ${isTight ? 'text-xs' : 'text-sm'}`}>
+                        {order.customerName}
+                      </h3>
+                      {hasRush && (
+                        <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#B83A2A] text-[#FFF8EE]">
+                          <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
+                          <span>急單 {order.rushStepsLeft}步</span>
+                        </span>
+                      )}
+                      <span
+                        className={`qh-tag qh-type-tag rounded-full border border-[#4A3525] tabular-nums ${
+                          ready ? 'bg-[#FFF3C4] text-[#2F6B3D]' : 'bg-[#E6F4F9] text-[#4A3525]'
+                        }`}
+                      >
+                        <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+                        <span>{formatEstimateText(estimate, ready ? '可領 ' : '預計 ')}</span>
+                      </span>
+                      {order.bonusChips > 0 && (
+                        <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#FCEBD9] text-[#8C5E35] tabular-nums">
+                          <BountyTagSvg className="h-3.5 w-3.5 shrink-0" />
+                          <span>懸賞 +{order.bonusChips}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 lg:mt-1 lg:gap-1.5">
+                      {order.requirements.map((req) => (
+                        <OrderReqChip
+                          key={req.itemId}
+                          itemId={req.itemId}
+                          need={req.count}
+                          have={counts[req.itemId] ?? 0}
+                          discovered={discoveredSet.has(req.itemId)}
+                          recipeLevels={recipeLevels}
+                          compact={isTight}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
+
+                {ready ? (
+                  <button
+                    type="button"
+                    disabled={phase !== 'IDLE'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleServeOrder(order.id, idx);
+                    }}
+                    className={`qh-btn-3d qh-btn-vermilion qh-type-hud-md inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg leading-none tracking-wider disabled:opacity-50 ${
+                      isTight ? 'min-h-8 px-2.5 py-1' : 'min-h-9 px-3 py-1.5'
+                    }`}
+                  >
+                    出餐!
+                  </button>
+                ) : (
+                  <span
+                    className={`qh-tag qh-type-tag shrink-0 rounded-lg border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35] ${
+                      isTight ? 'px-2 py-0.5' : 'px-2.5 py-1'
+                    }`}
+                  >
+                    備料中
+                  </span>
+                )}
               </div>
 
-              {ready ? (
-                <button
-                  type="button"
-                  disabled={phase !== 'IDLE'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleServeOrder(order.id, idx);
-                  }}
-                  className={`qh-btn-3d qh-btn-vermilion qh-type-hud-md inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg leading-none tracking-wider disabled:opacity-50 ${
-                    isTight ? 'min-h-8 px-2.5 py-1' : 'min-h-9 px-3 py-1.5'
-                  }`}
-                >
-                  出餐!
-                </button>
-              ) : (
-                <span
-                  className={`qh-tag qh-type-tag shrink-0 rounded-lg border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35] ${
-                    isTight ? 'px-2 py-0.5' : 'px-2.5 py-1'
-                  }`}
-                >
-                  備料中
-                </span>
-              )}
+              {isSelected && <OrderBreakdownStrip est={estimate} ready={ready} />}
             </article>
             </div>
           );
@@ -419,7 +487,9 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
             <article
               data-order-drop-id={mobilePrimaryOrder.id}
               onClick={() => handleSelectOrder(mobilePrimaryOrder.id, primaryReq?.itemId)}
-              className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer items-center justify-between gap-1.5 rounded-t-lg px-2 py-1 transition ${mobileDragClass}`}
+              className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer flex-col rounded-t-lg px-2 py-1 transition ${mobileDragClass} ${
+                selectedOrderId === mobilePrimaryOrder.id && !isDragHovered ? 'ring-2 ring-[#E85D4A]' : ''
+              }`}
             >
               {isStamping && stampFeedback && (
                 <div
@@ -433,61 +503,73 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                 </div>
               )}
 
-              <div className="flex min-w-0 items-center gap-1.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#4A3525] bg-[#F7EFE2]">
-                  <CustomerAvatarSvg customerName={mobilePrimaryOrder.customerName} size={28} />
-                </div>
-                <div className="flex min-w-0 flex-col">
-                  <div className="flex items-center gap-1">
-                    <h3 className="truncate text-xs font-black text-[#4A3525]">
-                      {mobilePrimaryOrder.customerName}
-                    </h3>
-                    {hasRush && (
-                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#B83A2A] px-1.5 text-[#FFF8EE]">
-                        <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
-                        <span>急單</span>
-                      </span>
-                    )}
-                    {estimate ? (
-                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#FFF3C4] px-1.5 text-[#2F6B3D] tabular-nums">
-                        {formatEstimateText(estimate)}
-                      </span>
-                    ) : (
-                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 text-[#4A3525] tabular-nums">
-                        +{mobilePrimaryOrder.bonusChips}
-                      </span>
-                    )}
+              <div className="flex w-full items-center justify-between gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#4A3525] bg-[#F7EFE2]">
+                    <CustomerAvatarSvg customerName={mobilePrimaryOrder.customerName} size={28} />
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    {mobilePrimaryOrder.requirements.map((req) => (
-                      <OrderReqChip
-                        key={req.itemId}
-                        itemId={req.itemId}
-                        need={req.count}
-                        have={counts[req.itemId] ?? 0}
-                        discovered={discoveredSet.has(req.itemId)}
-                        compact
-                      />
-                    ))}
+                  <div className="flex min-w-0 flex-col">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <h3 className="truncate text-xs font-black text-[#4A3525]">
+                        {mobilePrimaryOrder.customerName}
+                      </h3>
+                      {hasRush && (
+                        <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#B83A2A] px-1.5 text-[#FFF8EE]">
+                          <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
+                          <span>急單</span>
+                        </span>
+                      )}
+                      <span
+                        className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] px-1.5 tabular-nums ${
+                          ready ? 'bg-[#FFF3C4] text-[#2F6B3D]' : 'bg-[#E6F4F9] text-[#4A3525]'
+                        }`}
+                      >
+                        <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+                        <span>{formatEstimateText(estimate, ready ? '可領 ' : '預計 ')}</span>
+                      </span>
+                      {mobilePrimaryOrder.bonusChips > 0 && (
+                        <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#FCEBD9] px-1.5 text-[#8C5E35] tabular-nums">
+                          <BountyTagSvg className="h-3.5 w-3.5 shrink-0" />
+                          <span>懸賞+{mobilePrimaryOrder.bonusChips}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                      {mobilePrimaryOrder.requirements.map((req) => (
+                        <OrderReqChip
+                          key={req.itemId}
+                          itemId={req.itemId}
+                          need={req.count}
+                          have={counts[req.itemId] ?? 0}
+                          discovered={discoveredSet.has(req.itemId)}
+                          recipeLevels={recipeLevels}
+                          compact
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={!ready || phase !== 'IDLE'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleServeOrder(mobilePrimaryOrder.id);
+                  }}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-black ${
+                    ready
+                      ? 'qh-btn-3d qh-btn-vermilion cursor-pointer'
+                      : 'border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35]'
+                  }`}
+                >
+                  {ready ? '出餐!' : '備料'}
+                </button>
               </div>
 
-              <button
-                type="button"
-                disabled={!ready || phase !== 'IDLE'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleServeOrder(mobilePrimaryOrder.id);
-                }}
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-black ${
-                  ready
-                    ? 'qh-btn-3d qh-btn-vermilion cursor-pointer'
-                    : 'border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35]'
-                }`}
-              >
-                {ready ? '出餐!' : '備料'}
-              </button>
+              {selectedOrderId === mobilePrimaryOrder.id && (
+                <OrderBreakdownStrip est={estimate} ready={ready} />
+              )}
             </article>
           );
         })()}
@@ -577,7 +659,7 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                       <p className="qh-type-tag truncate text-[#4A3525]">
                         {order.customerName}{' '}
                         <span className="text-[#E85D4A] tabular-nums">
-                          {estimate ? formatEstimateText(estimate, '') : `+${order.bonusChips}`}
+                          {formatEstimateText(estimate, '')}
                         </span>
                       </p>
                       <p className="qh-type-tag mt-0.5 flex items-center gap-1 truncate text-[#8C5E35]">

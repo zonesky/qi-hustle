@@ -70,6 +70,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
   const draggingFrom = useGameStore((s) => s.draggingFrom);
   const dragHoveredOrderId = useGameStore((s) => s.dragHoveredOrderId);
+  const selectedOrderId = useGameStore((s) => s.selectedOrderId);
   const board = useGameStore((s) => s.board);
   const orders = useGameStore((s) => s.orders);
   const jokers = useGameStore((s) => s.jokers);
@@ -157,6 +158,32 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         showGoldResult = true;
         animKey = `preview-${hoveredOrder.id}-${rightStatus}`;
       }
+    }
+  } else if (selectedOrderId && phase === 'IDLE') {
+    const selectedOrder = orders.find((o) => o.id === selectedOrderId);
+    if (selectedOrder) {
+      const check = canFulfillOrder(board, selectedOrder, null);
+      const est = estimateOrderScore({
+        order: selectedOrder,
+        matchedCells: check.canFulfill ? check.matchedCells : [],
+        board,
+        jokers,
+        recipeLevels,
+        starterId,
+        stepsLeft,
+        isFeverActive: feverRemainingMs > 0,
+      });
+      rushMultValue = est.rushMult > 1 ? est.rushMult : undefined;
+      chipsDisplay =
+        est.minChips !== est.maxChips ? `${est.minChips}~${est.maxChips}` : String(est.minChips);
+      multDisplay =
+        est.minMult !== est.maxMult ? `${est.minMult}~${est.maxMult}` : String(est.minMult);
+      rightStatus =
+        est.hasRandomness && est.minScore !== est.maxScore
+          ? `${check.canFulfill ? '可領' : '預計'} +${est.minScore}~${est.maxScore}`
+          : `${check.canFulfill ? '可領' : '預計'} +${est.minScore}`;
+      showGoldResult = true;
+      animKey = `selected-${selectedOrder.id}-${rightStatus}`;
     }
   } else if (lastScoreBreakdown) {
     rushMultValue = lastScoreBreakdown.rushMult;

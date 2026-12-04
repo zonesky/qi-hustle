@@ -30,7 +30,7 @@ export interface CalculateScoreResult {
   nextPrng: PrngState;
 }
 
-function getItemRecipeStats(
+export function getItemRecipeStats(
   item: ItemDefinition,
   recipeLevels: Record<string, number>
 ): { score: number; mult: number } {
@@ -118,8 +118,8 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   } = params;
 
   const orderItems: ItemDefinition[] = [];
-  let baseChips = order.bonusChips;
-  let baseMult = 0;
+  let itemsBaseChips = 0;
+  let recipeBonusMult = 0;
 
   for (const req of order.requirements) {
     const def = ITEMS_BY_ID[req.itemId];
@@ -127,11 +127,12 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     const stats = getItemRecipeStats(def, recipeLevels);
     for (let i = 0; i < req.count; i++) {
       orderItems.push(def);
-      baseChips += stats.score;
-      baseMult += stats.mult;
+      itemsBaseChips += stats.score;
+      recipeBonusMult += stats.mult - 1;
     }
   }
-  if (baseMult <= 0) baseMult = 1;
+  const baseChips = itemsBaseChips + order.bonusChips;
+  const baseMult = Math.max(1, 1 + recipeBonusMult);
 
   // Terrain & Starter multipliers
   let terrainMult = 1.0;
@@ -235,6 +236,16 @@ export interface OrderScoreEstimate {
   minScore: number;
   maxScore: number;
   hasRandomness: boolean;
+  itemsBaseChips: number;
+  orderBonusChips: number;
+  recipeBonusMult: number;
+  minAddedChips: number;
+  maxAddedChips: number;
+  minAddedMult: number;
+  maxAddedMult: number;
+  minJokerMulMult: number;
+  maxJokerMulMult: number;
+  starterMult: number;
   minChips: number;
   maxChips: number;
   minMult: number;
@@ -264,8 +275,8 @@ export function estimateOrderScore(
   } = params;
 
   const orderItems: ItemDefinition[] = [];
-  let baseChips = order.bonusChips;
-  let baseMult = 0;
+  let itemsBaseChips = 0;
+  let recipeBonusMult = 0;
 
   for (const req of order.requirements) {
     const def = ITEMS_BY_ID[req.itemId];
@@ -273,30 +284,30 @@ export function estimateOrderScore(
     const stats = getItemRecipeStats(def, recipeLevels);
     for (let i = 0; i < req.count; i++) {
       orderItems.push(def);
-      baseChips += stats.score;
-      baseMult += stats.mult;
+      itemsBaseChips += stats.score;
+      recipeBonusMult += stats.mult - 1;
     }
   }
-  if (baseMult <= 0) baseMult = 1;
+  const baseChips = itemsBaseChips + order.bonusChips;
+  const baseMult = Math.max(1, 1 + recipeBonusMult);
 
-  let terrainMult = 1.0;
+  let cellTerrainMult = 1.0;
   for (const cell of matchedCells) {
     if (cell.spiritInfused) {
-      terrainMult *= 1.5;
+      cellTerrainMult *= 1.5;
     }
     if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
       const def = ITEMS_BY_ID[cell.itemId];
       if (def?.line === 'dark_cuisine') {
-        terrainMult *= 3.0;
+        cellTerrainMult *= 3.0;
       }
     }
   }
 
   const starter = STARTERS_BY_ID[starterId];
   const hasDarkCuisine = orderItems.some((it) => it.line === 'dark_cuisine');
-  if (hasDarkCuisine && starter.darkCuisineMult > 1) {
-    terrainMult *= starter.darkCuisineMult;
-  }
+  const starterMult = hasDarkCuisine && starter.darkCuisineMult > 1 ? starter.darkCuisineMult : 1.0;
+  const terrainMult = cellTerrainMult * starterMult;
 
   const emptyCells = countEmptyPlayableCells(board);
   const maxLevel = orderItems.reduce((m, it) => Math.max(m, it.level), 0);
@@ -381,6 +392,16 @@ export function estimateOrderScore(
     minScore,
     maxScore,
     hasRandomness,
+    itemsBaseChips,
+    orderBonusChips: order.bonusChips,
+    recipeBonusMult: Number(recipeBonusMult.toFixed(2)),
+    minAddedChips,
+    maxAddedChips,
+    minAddedMult: Number(minAddedMult.toFixed(2)),
+    maxAddedMult: Number(maxAddedMult.toFixed(2)),
+    minJokerMulMult: Number(minJokerMulMult.toFixed(2)),
+    maxJokerMulMult: Number(maxJokerMulMult.toFixed(2)),
+    starterMult: Number(starterMult.toFixed(2)),
     minChips,
     maxChips,
     minMult,

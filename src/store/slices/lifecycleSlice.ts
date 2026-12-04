@@ -48,6 +48,7 @@ export type LifecycleSlice = Pick<
   | 'setHapticsEnabled'
   | 'setHighlightedSpawnerId'
   | 'setDragHoveredOrderId'
+  | 'setSelectedOrderId'
   | 'setActionToast'
   | 'setShowRecipeBook'
   | 'setShowGachaDressing'
@@ -393,6 +394,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
   setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
   setDragHoveredOrderId: (orderId) => set({ dragHoveredOrderId: orderId }),
+  setSelectedOrderId: (orderId) => set({ selectedOrderId: orderId }),
   setActionToast: (msg) => set({ lastActionToast: msg }),
   setShowRecipeBook: (open) => set({ showRecipeBook: open }),
   setShowGachaDressing: (open) =>

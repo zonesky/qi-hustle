@@ -72,7 +72,7 @@ export function generateOrderForSlot(params: {
     const { item: chosen, nextPrng: p3 } = pickOne(currentPrng, pool);
     currentPrng = p3;
     requirements.push({ itemId: chosen.id, count: 1 });
-    bonusChips = 15 + day * 5;
+    bonusChips = 0;
   } else if (slotType === 'main') {
     const { item: line, nextPrng: p2 } = pickOne(currentPrng, safeBaseLines);
     currentPrng = p2;
@@ -81,7 +81,7 @@ export function generateOrderForSlot(params: {
     const { item: chosen, nextPrng: p3 } = pickOne(currentPrng, pool);
     currentPrng = p3;
     requirements.push({ itemId: chosen.id, count: 1 });
-    bonusChips = 30 + day * 10;
+    bonusChips = 0;
   } else {
     // bounty slot
     const canDark = allowedLines.includes('dark_cuisine');
@@ -90,7 +90,7 @@ export function generateOrderForSlot(params: {
       const { item: chosen, nextPrng: p2 } = pickOne(currentPrng, darkPool);
       currentPrng = p2;
       requirements.push({ itemId: chosen.id, count: 1 });
-      bonusChips = 60 + day * 15;
+      bonusChips = 80 + day * 15;
     } else {
       const { item: lineA, nextPrng: p2 } = pickOne(currentPrng, safeBaseLines);
       currentPrng = p2;
@@ -110,7 +110,7 @@ export function generateOrderForSlot(params: {
         requirements.push({ itemId: itemA.id, count: 1 });
         requirements.push({ itemId: itemB.id, count: 1 });
       }
-      bonusChips = 45 + day * 10;
+      bonusChips = 50 + day * 10;
     }
   }
 

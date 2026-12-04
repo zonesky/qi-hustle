@@ -231,6 +231,7 @@ export interface GameStoreState {
   hintPair: Array<{ row: number; col: number }> | null;
   draggingFrom: { row: number; col: number } | null;
   dragHoveredOrderId: string | null;
+  selectedOrderId: string | null;
   resolvingBreakdown: ScoreBreakdown | null;
   lastScoreBreakdown: ScoreBreakdown | null;
   activeJokerHighlightIndex: number | null;
@@ -294,6 +295,7 @@ export interface GameStoreState {
   setHapticsEnabled: (enabled: boolean) => void;
   setHighlightedSpawnerId: (id: 'spawner_tea' | 'spawner_alchemy' | null) => void;
   setDragHoveredOrderId: (orderId: string | null) => void;
+  setSelectedOrderId: (orderId: string | null) => void;
   setActionToast: (msg: string | null) => void;
   setShowRecipeBook: (open: boolean) => void;
   setShowGachaDressing: (open: boolean) => void;
@@ -484,6 +486,7 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
     resolvingBreakdown: null,
     draggingFrom: null,
     dragHoveredOrderId: null,
+    selectedOrderId: null,
     shopGold: won ? settle.nextShopGold : cur.shopGold,
     unlockedDifficultyTier: nextUnlockedTier,
     gachaTickets: nextGachaTickets,
