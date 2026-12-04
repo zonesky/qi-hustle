@@ -226,10 +226,26 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         state.starterId
       );
       const nextOrders = tickOrderRushTimers(state.orders);
+      let nextStepsLeft = res.stepsLeft;
+      let nextInsuranceSteps = state.activeInsuranceSteps;
+      let insuranceToast: string | null = null;
+      const nextStageScore = state.stageScore + tickRes.bonusScore;
+
+      if (
+        nextStepsLeft === 0 &&
+        nextStageScore < state.targetScore &&
+        nextInsuranceSteps > 0
+      ) {
+        nextStepsLeft = nextInsuranceSteps;
+        nextInsuranceSteps = 0;
+        insuranceToast = `🛡️ 步數保險觸發！緊急補發 +${nextStepsLeft} 步數！`;
+        audioManager.playSfx('sfx_joker_trigger');
+      }
+
       const sl = applySoftlockCheck(
         tickRes.board,
         nextOrders,
-        res.stepsLeft,
+        nextStepsLeft,
         state.flipTableUsed,
         maxOverdraftSteps
       );
@@ -237,9 +253,10 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       set({
         board: sl.board,
         orders: nextOrders,
-        stepsLeft: res.stepsLeft,
+        stepsLeft: nextStepsLeft,
+        activeInsuranceSteps: nextInsuranceSteps,
         stepTickCount: nextTick,
-        stageScore: state.stageScore + tickRes.bonusScore,
+        stageScore: nextStageScore,
         overdraftStepsUsed: res.usedOverdraft
           ? state.overdraftStepsUsed + 1
           : state.overdraftStepsUsed,
@@ -255,6 +272,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         highlightedSpawnerId: null,
         hintPair: null,
         lastActionToast:
+          insuranceToast ??
           sl.toast ??
           tickRes.toast ??
           (res.usedOverdraft

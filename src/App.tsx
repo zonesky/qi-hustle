@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { MAX_DAILY_STREET_EVENTS } from './store/storeHelpers';
 import { MotionConfig } from 'framer-motion';
 import { useGameStore } from './store/useGameStore';
 import { useViewportLayout } from './hooks/useViewportLayout';
@@ -53,6 +54,7 @@ export function App() {
   const hydrateFromStorage = useGameStore((s) => s.hydrateFromStorage);
   const characterLoadouts = useGameStore((s) => s.characterLoadouts);
   const shopRenovations = useGameStore((s) => s.shopRenovations);
+  const streetEventsTriggeredToday = useGameStore((s) => s.streetEventsTriggeredToday);
   const triggerStreetEventReward = useGameStore((s) => s.triggerStreetEventReward);
 
   useEffect(() => {
@@ -145,6 +147,7 @@ export function App() {
                   {...({
                     characterLoadouts,
                     shopRenovations,
+                    streetEventsDisabled: streetEventsTriggeredToday >= MAX_DAILY_STREET_EVENTS,
                     onStreetEventTap: triggerStreetEventReward,
                   } as Record<string, unknown>)}
                 />

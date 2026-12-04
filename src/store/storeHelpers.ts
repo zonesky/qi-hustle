@@ -37,6 +37,7 @@ export const META_UNLOCKED_KEY = 'qi_hustle_meta_unlocked_v1';
 export const META_RETENTION_KEY = 'qi_hustle_meta_retention_v1';
 export const SCHEMA_VERSION = 1;
 export const DEFAULT_DISCOVERED_ITEMS: string[] = ['tea_1', 'alchemy_1'];
+export const MAX_DAILY_STREET_EVENTS = 2;
 
 export interface MetaRetentionState {
   unlockedDifficultyTier: number;
@@ -209,6 +210,9 @@ export interface GameStoreState {
   seenGuideDays: number[];
   maxJokerSlots: number;
   pendingBoosters: ShopBoosterId[];
+  activeInsuranceSteps: number;
+  teaBrickCharges: number;
+  streetEventsTriggeredToday: number;
   overdraftStepsUsed: number;
 
   // Phase 2 Long-Term Retention Meta State
@@ -348,6 +352,9 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       seenGuideDays: state.seenGuideDays,
       maxJokerSlots: state.maxJokerSlots,
       pendingBoosters: state.pendingBoosters,
+      activeInsuranceSteps: state.activeInsuranceSteps,
+      teaBrickCharges: state.teaBrickCharges,
+      streetEventsTriggeredToday: state.streetEventsTriggeredToday,
       overdraftStepsUsed: state.overdraftStepsUsed,
       phase: 'IDLE',
       updatedAt: Date.now(),
@@ -513,6 +520,9 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
  */
 export function checkImmediateSettlement(cur: GameStoreState): Partial<GameStoreState> | null {
   const won = cur.stageScore >= cur.targetScore;
+  if (!won && cur.stepsLeft <= 0 && cur.activeInsuranceSteps > 0) {
+    return null;
+  }
   const overdraftCfg = getOverdraftConfig(cur.jokers);
   const report = detectSoftlock({
     board: cur.board,

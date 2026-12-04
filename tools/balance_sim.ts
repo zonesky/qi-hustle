@@ -5,6 +5,7 @@ import {
   SPAWNERS_BY_ID,
   STARTERS,
   STARTERS_BY_ID,
+  getRecipeUpgradeCost,
 } from '../src/data';
 import {
   applyAutoMerge,
@@ -534,6 +535,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         preferredLine: starter.preferredLine,
         ownedJokers: jokers,
         prdShopRerollMisses,
+        day,
       });
       prng = shopRoll.prng;
       prdShopRerollMisses = shopRoll.prdShopRerollMisses;
@@ -549,15 +551,20 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       }
       jokers = sortJokersOptimal(jokers);
 
-      // Upgrade key Lv.3/Lv.4 recipes if gold remains
-      const upgradeTargets =
-        starterId === 'starter_boba_king'
-          ? ['tea_3', 'tea_4', 'tea_2']
-          : ['tea_3', 'alchemy_3', 'tea_4', 'alchemy_4'];
-      for (const itemId of upgradeTargets) {
-        if (shopGold >= 3 && (recipeLevels[itemId] ?? 1) < 3) {
-          recipeLevels[itemId] = (recipeLevels[itemId] ?? 1) + 1;
-          shopGold -= 3;
+      // Upgrade recipe lines if gold remains
+      const upgradeLines: Array<'tea' | 'alchemy'> =
+        starterId === 'starter_boba_king' ? ['tea'] : ['tea', 'alchemy'];
+      for (const line of upgradeLines) {
+        const currentLv = recipeLevels[line] ?? 1;
+        const cost = getRecipeUpgradeCost(line, currentLv);
+        if (shopGold >= cost && currentLv < 4) {
+          const prefix = line === 'tea' ? 'tea_' : 'alchemy_';
+          for (let lv = 1; lv <= 6; lv++) {
+            const id = `${prefix}${lv}`;
+            recipeLevels[id] = (recipeLevels[id] ?? 1) + 1;
+          }
+          recipeLevels[line] = currentLv + 1;
+          shopGold -= cost;
         }
       }
     }

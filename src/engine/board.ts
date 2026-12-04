@@ -374,29 +374,6 @@ export function initializeStageBoard(params: {
     }
   }
 
-  // Shop v2 tactical booster: clear all WEB obstacles at start of day
-  if (params.pendingBoosters?.includes('booster_web_broom')) {
-    for (const row of board) {
-      for (const cell of row) {
-        if (cell.terrain !== 'VOID' && cell.obstacle === 'WEB') {
-          cell.obstacle = 'NONE';
-          cell.isLocked = false;
-        }
-      }
-    }
-  }
-
-  // Shop v2 tactical booster: spawn up to 2 Lv.1 tea items on empty playable cells
-  if (params.pendingBoosters?.includes('booster_tea_pack')) {
-    let pool = getEmptyPlayableCells(board);
-    for (let i = 0; i < 2 && pool.length > 0; i++) {
-      const { item: picked, nextPrng } = pickOne(currentPrng, pool);
-      currentPrng = nextPrng;
-      board[picked.row][picked.col].itemId = 'tea_1';
-      pool = pool.filter((c) => !(c.row === picked.row && c.col === picked.col));
-    }
-  }
-
   return { board, rows, cols, prng: currentPrng };
 }
 

@@ -208,6 +208,7 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
   const starterId = useGameStore((s) => s.starterId);
   const stepsLeft = useGameStore((s) => s.stepsLeft);
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
+  const teaBrickCharges = useGameStore((s) => s.teaBrickCharges);
   const draggingFrom = useGameStore((s) => s.draggingFrom);
   const dragHoveredOrderId = useGameStore((s) => s.dragHoveredOrderId);
   const selectedOrderId = useGameStore((s) => s.selectedOrderId);
@@ -290,6 +291,7 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
       starterId,
       stepsLeft,
       isFeverActive: feverRemainingMs > 0,
+      teaBrickActive: teaBrickCharges > 0,
     });
     return {
       isDragHovered,

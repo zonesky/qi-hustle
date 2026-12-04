@@ -1,4 +1,4 @@
-import { ITEMS_BY_ID, JOKERS_BY_ID, STARTERS_BY_ID } from '../data';
+import { ITEMS_BY_ID, JOKERS_BY_ID, RECIPE_CURVES, STARTERS_BY_ID } from '../data';
 import type {
   BoardCell,
   CustomerOrder,
@@ -21,6 +21,7 @@ export interface CalculateScoreParams {
   starterId: StarterId;
   stepsLeft: number;
   isFeverActive: boolean;
+  teaBrickActive?: boolean;
   coopResonanceMult?: number;
   prng: PrngState;
 }
@@ -34,11 +35,19 @@ export function getItemRecipeStats(
   item: ItemDefinition,
   recipeLevels: Record<string, number>
 ): { score: number; mult: number } {
-  const level = Math.max(1, recipeLevels[item.id] ?? 1);
+  const level = Math.max(1, recipeLevels[item.id] ?? recipeLevels[item.line] ?? 1);
   const bonusLevels = level - 1;
+  const curve =
+    item.line === 'tea'
+      ? RECIPE_CURVES.tea
+      : item.line === 'alchemy'
+        ? RECIPE_CURVES.alchemy
+        : null;
+  const scorePct = curve ? curve.scorePctPerLevel : 0.4;
+  const multStep = curve ? curve.multPerLevel : 0.5;
   return {
-    score: Math.round(item.baseScore * (1 + 0.4 * bonusLevels)),
-    mult: item.baseMult + 0.5 * bonusLevels,
+    score: Math.round(item.baseScore * (1 + scorePct * bonusLevels)),
+    mult: Number((item.baseMult + multStep * bonusLevels).toFixed(2)),
   };
 }
 
@@ -113,6 +122,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     starterId,
     stepsLeft,
     isFeverActive,
+    teaBrickActive = false,
     coopResonanceMult = 1.0,
     prng,
   } = params;
@@ -131,7 +141,8 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       recipeBonusMult += stats.mult - 1;
     }
   }
-  const baseChips = itemsBaseChips + order.bonusChips;
+  const rawBaseChips = itemsBaseChips + order.bonusChips;
+  const baseChips = teaBrickActive ? Math.round(rawBaseChips * 1.5) : rawBaseChips;
   const baseMult = Math.max(1, 1 + recipeBonusMult);
 
   // Terrain & Starter multipliers
@@ -281,6 +292,7 @@ export function estimateOrderScore(
     starterId,
     stepsLeft,
     isFeverActive,
+    teaBrickActive = false,
     coopResonanceMult = 1.0,
   } = params;
 
@@ -298,7 +310,8 @@ export function estimateOrderScore(
       recipeBonusMult += stats.mult - 1;
     }
   }
-  const baseChips = itemsBaseChips + order.bonusChips;
+  const rawBaseChips = itemsBaseChips + order.bonusChips;
+  const baseChips = teaBrickActive ? Math.round(rawBaseChips * 1.5) : rawBaseChips;
   const baseMult = Math.max(1, 1 + recipeBonusMult);
 
   let cellTerrainMult = 1.0;
