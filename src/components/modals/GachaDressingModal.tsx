@@ -73,55 +73,56 @@ export function GachaDressingModal() {
         role="dialog"
         aria-modal="true"
         aria-label="巷口扭蛋與換裝裝潢"
-        className="flex max-h-[88dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] shadow-[0_6px_0_#4A3525] lg:max-w-2xl"
+        className="qh-wood-plank flex max-h-[88dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-3 border-[#4A3525] p-2.5 shadow-[0_10px_0_#4A3525] lg:max-w-2xl lg:p-3.5"
       >
-        {/* 頂部標題與關閉鈕 */}
-        <header className="flex items-center justify-between gap-2 border-b-2 border-[#4A3525] bg-[#F7EFE2] px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-black text-[#4A3525] lg:text-xl">
-              巷口扭蛋・換裝・裝潢
-            </h2>
-            <p className="font-mono text-[11px] font-bold tabular-nums text-[#8C5E35] lg:text-xs">
-              🎟️ 扭蛋券 {gachaTickets} 張 · 💰 零用錢 {shopGold} 金
-            </p>
-          </div>
+        <div className="qh-craft-paper flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525]">
+          {/* 頂部標題與關閉鈕 */}
+          <header className="flex items-center justify-between gap-2 border-b-2 border-[#4A3525] bg-[#E8D5BE] px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black text-[#4A3525] lg:text-xl">
+                巷口扭蛋・換裝・裝潢
+              </h2>
+              <p className="font-mono text-[11px] font-bold tabular-nums text-[#8C5E35] lg:text-xs">
+                扭蛋券 {gachaTickets} 張 · 零用錢 {shopGold} 金
+              </p>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              audioManager.playSfx('sfx_ui_click');
-              setShowGachaDressing(false);
-            }}
-            className="min-h-[44px] min-w-[44px] shrink-0 cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-3 text-sm font-black text-[#4A3525] hover:bg-[#FFF3C4]"
-          >
-            關閉
-          </button>
-        </header>
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playSfx('sfx_ui_click');
+                setShowGachaDressing(false);
+              }}
+              className="qh-btn-3d qh-btn-wood min-h-[44px] min-w-[44px] shrink-0 cursor-pointer rounded-xl px-3 text-sm font-black"
+            >
+              關閉
+            </button>
+          </header>
 
-        {/* 3 分頁切換列 */}
-        <nav className="grid grid-cols-3 gap-1.5 border-b-2 border-[#4A3525] bg-[#E8D5BE] p-2">
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  audioManager.playSfx('sfx_ui_click');
-                  setActiveTab(tab.id);
-                }}
-                className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] px-2 text-xs font-black transition motion-reduce:transition-none lg:text-sm ${
-                  active
-                    ? 'bg-[#F4B942] text-[#4A3525] shadow-[0_2px_0_#4A3525]'
-                    : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4] hover:text-[#4A3525]'
-                }`}
-              >
-                <span>{tab.emoji}</span>
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+          {/* 3 分頁切換列 */}
+          <nav className="grid grid-cols-3 gap-1.5 border-b-2 border-[#4A3525] bg-[#D9BA95] p-2">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    audioManager.playSfx('sfx_ui_click');
+                    setActiveTab(tab.id);
+                  }}
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] px-2 text-xs font-black transition motion-reduce:transition-none lg:text-sm ${
+                    active
+                      ? 'qh-btn-3d qh-btn-gold'
+                      : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4] hover:text-[#4A3525]'
+                  }`}
+                >
+                  <span>{tab.emoji}</span>
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
         {/* 內容捲動區 */}
         <div className="flex-1 overflow-y-auto p-3 lg:p-4">
@@ -359,6 +360,7 @@ export function GachaDressingModal() {
               })}
             </div>
           )}
+        </div>
         </div>
       </article>
     </div>

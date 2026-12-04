@@ -4,21 +4,24 @@ import { audioManager } from '../../audio/audioManager';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { AssetIcon } from '../common/AssetIcon';
 
-function PaperLanternSvg() {
+function PaperLantern({ className = '' }: { className?: string }) {
   return (
-    <AssetIcon
-      assetKey="diorama_lantern"
-      className="h-12 w-9 object-contain"
-      fallback={
-        <svg width="36" height="48" viewBox="0 0 26 34" fill="none" aria-hidden="true">
-          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
-          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
-          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-          <line x1="13" y1="29" x2="13" y2="34" stroke="#F4B942" strokeWidth="2" />
-        </svg>
-      }
-    />
+    <div className={`animate-lantern-sway flex flex-col items-center ${className}`}>
+      <div className="h-3 w-0.5 bg-[#4A3525]" />
+      <AssetIcon
+        assetKey="diorama_lantern"
+        className="h-14 w-10 object-contain drop-shadow-[0_3px_0_#4A3525] lg:h-16 lg:w-12"
+        fallback={
+          <svg width="36" height="48" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+            <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+            <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+            <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+            <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+            <line x1="13" y1="29" x2="13" y2="34" stroke="#F4B942" strokeWidth="2" />
+          </svg>
+        }
+      />
+    </div>
   );
 }
 
@@ -64,11 +67,11 @@ export function ShutterOverlay() {
           lifting ? 'animate-shutter-lift pointer-events-none' : ''
         }`}
       >
-        {/* 頂部垂掛紙燈籠與和紙膠帶貼紙 */}
-        <header className="flex w-full items-start justify-between px-4 pt-3 lg:px-10 lg:pt-4">
+        {/* 頂部木樑 ＋ 輕晃紙燈籠 ＋ 小招牌 */}
+        <header className="relative flex w-full items-start justify-between border-b-4 border-[#4A3525] bg-gradient-to-b from-[#A37246] to-[#8C5E35] px-4 pt-2 pb-2 shadow-[0_4px_0_rgba(74,53,37,0.35)] lg:px-10">
           <div className="flex items-start gap-3 lg:gap-5">
-            <PaperLanternSvg />
-            <div className="qh-sticker-shadow-sm relative mt-2 hidden -rotate-3 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1 sm:block">
+            <PaperLantern />
+            <div className="qh-sticker-shadow-sm relative mt-3 hidden -rotate-2 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1 sm:block">
               <span
                 aria-hidden="true"
                 className="qh-washi-tape-mint absolute -top-2 left-1/2 h-2.5 w-10 -translate-x-1/2 rotate-2 rounded-sm"
@@ -77,106 +80,64 @@ export function ShutterOverlay() {
             </div>
           </div>
 
-          <div className="qh-sticker-shadow-sm relative mt-1 rotate-1 rounded-lg border-2 border-[#4A3525] bg-[#C89B6E] px-3.5 py-1 lg:px-5 lg:py-1.5">
-            <span
-              aria-hidden="true"
-              className="qh-washi-tape absolute -top-2 left-3 h-2.5 w-7 -rotate-6 rounded-sm"
-            />
-            <span
-              aria-hidden="true"
-              className="qh-washi-tape absolute -top-2 right-3 h-2.5 w-7 rotate-6 rounded-sm"
-            />
-            <span className="text-xs font-black text-[#4A3525] lg:text-sm">
+          <div className="qh-wood-plank relative mt-2 rounded-xl border-2 border-[#4A3525] px-4 py-1.5 lg:px-6">
+            <span className="text-xs font-black tracking-wider text-[#4A3525] lg:text-sm">
               巷口第一靈氣手搖飲
             </span>
           </div>
 
           <div className="flex items-start gap-3 lg:gap-5">
-            <div className="qh-sticker-shadow-sm relative mt-2 hidden rotate-3 items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-3 py-1 sm:flex">
-              <span
-                aria-hidden="true"
-                className="qh-washi-tape absolute -top-2 left-1/2 h-2.5 w-9 -translate-x-1/2 -rotate-2 rounded-sm"
-              />
+            <div className="qh-sticker-shadow-sm relative mt-3 hidden rotate-2 items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1 sm:flex">
               <span className="h-2.5 w-2.5 rounded-full border border-[#4A3525] bg-[#E85D4A]" />
               <span className="text-xs font-black text-[#4A3525]">欠債打工中</span>
             </div>
-            <PaperLanternSvg />
+            <PaperLantern />
           </div>
         </header>
 
-        {/* 中央木牌招牌卡 */}
+        {/* 中央雕刻木頭店招匾額（無白色登入框） */}
         <div className="flex flex-1 items-center justify-center px-4">
-          <article className="relative flex w-full max-w-[374px] flex-col items-center gap-3 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-6 text-center shadow-[0_6px_0_#4A3525] lg:max-w-[560px] lg:gap-4 lg:p-8">
-            <span
-              aria-hidden="true"
-              className="qh-washi-tape pointer-events-none absolute -top-2.5 left-8 h-3.5 w-12 -rotate-6 rounded-sm"
-            />
-            <span
-              aria-hidden="true"
-              className="qh-washi-tape-mint pointer-events-none absolute -top-2.5 right-8 h-3.5 w-12 rotate-6 rounded-sm"
-            />
+          <div className="qh-wood-plank relative flex w-full max-w-[360px] flex-col items-center gap-3 rounded-2xl border-4 border-[#4A3525] px-6 py-7 text-center shadow-[0_10px_0_#4A3525,0_18px_28px_rgba(74,53,37,0.38)] lg:max-w-[520px] lg:gap-4 lg:px-10 lg:py-9">
+            {/* 四角銅釘 */}
+            <span aria-hidden="true" className="absolute top-2.5 left-2.5 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#F4B942]" />
+            <span aria-hidden="true" className="absolute top-2.5 right-2.5 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#F4B942]" />
+            <span aria-hidden="true" className="absolute bottom-2.5 left-2.5 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#F4B942]" />
+            <span aria-hidden="true" className="absolute bottom-2.5 right-2.5 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#F4B942]" />
 
-            {/* 刀模珍珠靈茶徽章 SVG */}
-            <AssetIcon
-              assetKey="diorama_title_cup"
-              className="h-[66px] w-[72px] object-contain"
-              fallback={
-                <svg width="72" height="66" viewBox="0 0 78 72" fill="none" aria-hidden="true">
-                  <path
-                    d="M18 22H54L50 62H22L18 22Z"
-                    fill="#FFF8EE"
-                    stroke="#FFF8EE"
-                    strokeWidth="8"
-                    strokeLinejoin="round"
-                  />
-                  <circle cx="54" cy="24" r="14" fill="#FFF8EE" stroke="#FFF8EE" strokeWidth="6" />
-                  <path
-                    d="M20 22H52L48 60H24L20 22Z"
-                    fill="#F7A072"
-                    stroke="#4A3525"
-                    strokeWidth="2.5"
-                    strokeLinejoin="round"
-                  />
-                  <path d="M16 22H56" stroke="#4A3525" strokeWidth="3" strokeLinecap="round" />
-                  <path d="M36 22L42 8" stroke="#E85D4A" strokeWidth="3.5" strokeLinecap="round" />
-                  <circle cx="30" cy="51" r="3" fill="#4A3525" />
-                  <circle cx="38" cy="53" r="3" fill="#4A3525" />
-                  <circle cx="42" cy="46" r="3" fill="#4A3525" />
-                  <circle cx="54" cy="24" r="11" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
-                  <path
-                    d="M49 27C49 21 55 18 59 19C59 24 55 28 49 27Z"
-                    fill="#8CD790"
-                    stroke="#4A3525"
-                    strokeWidth="1.8"
-                  />
-                </svg>
-              }
-            />
+            {/* 招牌靈茶徽章 */}
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border-3 border-[#4A3525] bg-[#FFF3C4] shadow-[0_4px_0_#4A3525] lg:h-24 lg:w-24">
+              <AssetIcon
+                assetKey="diorama_title_cup"
+                className="h-16 w-16 object-contain lg:h-20 lg:w-20"
+              />
+            </div>
 
-            <p className="text-xs font-bold tracking-widest text-[#8C5E35] lg:text-sm">
+            <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-0.5 font-mono text-xs font-black tracking-widest text-[#4A3525] shadow-[0_2px_0_#4A3525] lg:text-sm">
               QI HUSTLE · 巷口靈茶舖
-            </p>
-            <h1 className="text-[28px] leading-8 font-black tracking-wide text-[#4A3525] lg:text-4xl lg:leading-10">
+            </span>
+
+            <h1 className="qh-game-num text-4xl leading-none font-black tracking-wider lg:text-5xl">
               煉氣打工仔
             </h1>
-            <p className="max-w-[400px] text-sm font-bold text-[#8C5E35] lg:text-base">
+
+            <p className="max-w-[380px] rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE]/90 px-4 py-1.5 text-sm font-black text-[#4A3525] shadow-[0_2px_0_#4A3525] lg:text-base">
               師父跑路欠債，今天也要準時開門搖飲料！
             </p>
-
-            <button
-              type="button"
-              onPointerDown={handleOpen}
-              className="qh-sticker-shadow qh-sticker-press mt-2 min-h-14 w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#E85D4A] px-4 py-3 text-base font-black text-[#FFF8EE] hover:bg-[#B83A2A] lg:text-lg"
-            >
-              🏮 點擊拉門開張
-            </button>
-          </article>
+          </div>
         </div>
 
-        {/* 底部捲門把手 */}
-        <div className="flex h-7 items-center justify-center border-t-2 border-[#4A3525] bg-[#8C5E35] lg:h-8">
-          <div className="h-2 w-24 rounded-full border border-[#4A3525] bg-[#F4B942] lg:w-32" />
-        </div>
+        {/* 底部互動式金色拉環 ＋ 朱紅開張捲門桿 */}
+        <footer className="flex flex-col items-center border-t-4 border-[#4A3525] bg-gradient-to-b from-[#A37246] to-[#7A4F2A] px-4 pt-3 pb-4 shadow-[0_-4px_0_rgba(74,53,37,0.3)] lg:pt-4 lg:pb-5">
+          <button
+            type="button"
+            onPointerDown={handleOpen}
+            className="qh-btn-3d qh-btn-vermilion flex min-h-14 w-full max-w-[360px] cursor-pointer items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg font-black tracking-wider lg:max-w-[440px] lg:text-xl"
+          >
+            <span className="h-3.5 w-10 rounded-full border-2 border-[#4A3525] bg-[#F4B942] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]" />
+            <span>拉起鐵捲門開張</span>
+            <span className="h-3.5 w-10 rounded-full border-2 border-[#4A3525] bg-[#F4B942] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]" />
+          </button>
+        </footer>
       </div>
     </div>
   );

@@ -312,18 +312,15 @@ export function ShopModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="night-market-title"
-        className="qh-corrugated-rim qh-cabinet-shadow relative flex h-full max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525] p-1.5 lg:h-[min(768px,92dvh)] lg:max-w-[1248px] lg:rounded-3xl lg:p-2 xl:h-[min(940px,92dvh)] xl:max-w-[1480px] 2xl:h-[min(1120px,90dvh)] 2xl:max-w-[1680px]"
+        className="qh-wood-plank qh-cabinet-shadow relative flex h-full max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl border-3 border-[#4A3525] p-2 lg:h-[min(768px,92dvh)] lg:max-w-[1248px] lg:rounded-3xl lg:p-3 xl:h-[min(940px,92dvh)] xl:max-w-[1480px] 2xl:h-[min(1120px,90dvh)] 2xl:max-w-[1680px]"
       >
-        <span
+        {/* 夜市攤位紅白條紋棚頂 */}
+        <div
           aria-hidden="true"
-          className="qh-washi-tape pointer-events-none absolute -top-2 left-10 z-20 hidden h-3.5 w-16 -rotate-3 rounded-sm lg:block"
-        />
-        <span
-          aria-hidden="true"
-          className="qh-washi-tape-mint pointer-events-none absolute -top-2 right-12 z-20 hidden h-3.5 w-14 rotate-2 rounded-sm lg:block"
+          className="mb-1.5 h-3 w-full shrink-0 rounded-t-lg border-2 border-[#4A3525] bg-[repeating-linear-gradient(90deg,#E85D4A_0px,#E85D4A_18px,#FFF8EE_18px,#FFF8EE_36px)] shadow-[0_2px_0_#4A3525]"
         />
 
-        <div className="flex h-full flex-col gap-2 overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#F5E6D3] p-2 lg:gap-3 lg:p-3">
+        <div className="qh-craft-paper flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-xl border-2 border-[#4A3525] p-2 lg:gap-3 lg:p-3">
           {/* 1. TOP HEADER BAR */}
           <header className="qh-sticker-shadow-sm flex shrink-0 flex-col gap-1.5 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1.5 lg:flex-row lg:items-center lg:justify-between lg:px-3 lg:py-2">
             <div className="flex items-center justify-between gap-2">
@@ -371,7 +368,7 @@ export function ShopModal() {
                   rerollShop();
                   setShopSpeech('「剛拆封的新貨！快看看有沒有合適的！」');
                 }}
-                className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#A8D8EA] px-2.5 py-1.5 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:rounded-full lg:px-3.5"
+                className="qh-btn-3d inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#A8D8EA] px-2.5 py-1.5 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:rounded-full lg:px-3.5"
               >
                 <AssetIcon
                   assetKey="ui_shop_reroll"
@@ -394,7 +391,7 @@ export function ShopModal() {
                   audioManager.playSfx('sfx_store_chime');
                   proceedToNextDay();
                 }}
-                className="qh-sticker-shadow-sm qh-sticker-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#B83A2A] px-3 py-1.5 text-xs font-black text-[#FFF8EE] hover:bg-[#E85D4A] lg:px-4"
+                className="qh-btn-3d qh-btn-vermilion inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-xs font-black lg:px-4"
               >
                 {nextDay > 7 ? `前往無盡 Day ${nextDay} →` : `前往 Day ${nextDay} →`}
               </button>
