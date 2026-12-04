@@ -173,16 +173,16 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           <div className="flex items-baseline justify-between gap-1">
             <span
               className={`qh-game-num-dark truncate font-mono font-black tabular-nums ${
-                isTight ? 'text-xs' : 'text-sm lg:text-base'
+                isTight ? 'text-xs' : 'text-sm lg:text-lg'
               }`}
             >
               {formatCompactScore(stageScore)}
-              <span className="text-[11px] font-bold text-[#8C5E35]">
+              <span className="text-xs font-bold text-[#6E4726] lg:text-sm">
                 {' '}
                 / {formatCompactScore(targetScore)}
               </span>
             </span>
-            <span className="shrink-0 font-mono text-[10px] font-black tabular-nums text-[#B83A2A]">
+            <span className="shrink-0 font-mono text-xs font-black tabular-nums text-[#B83A2A] lg:text-sm">
               {progressPct}%
             </span>
           </div>
@@ -269,21 +269,21 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         initial={activeBreakdown ? { scale: 0.96, y: 2 } : false}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-        className={`qh-carved-well flex items-center justify-between gap-1 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
-          isTight ? 'h-6 px-1.5 text-[10px]' : 'h-7 px-2 text-[11px] lg:h-8 lg:px-2.5 lg:text-xs'
+        className={`qh-carved-well flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
+          isTight ? 'h-7 px-1.5 text-[11px]' : 'h-8 px-2 text-xs lg:h-9 lg:px-3 lg:text-sm'
         }`}
       >
-        <div className="flex items-center gap-1">
-          <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-md border border-[#4A3525] bg-[#A8D8EA] px-2 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
             靈石 {displayChips}
           </span>
-          <span className="qh-game-num font-mono text-xs font-black">×</span>
-          <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-1.5 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+          <span className="qh-game-num font-mono text-xs font-black lg:text-sm">×</span>
+          <span className="rounded-md border border-[#4A3525] bg-[#F7A072] px-2 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
             倍率 {displayMult}
           </span>
           {activeBreakdown?.rushMult && activeBreakdown.rushMult > 1 && (
-            <span className="inline-flex items-center gap-0.5 rounded-md border border-[#4A3525] bg-[#F4B942] px-1 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
-              <AssetIcon assetKey="ui_rush_bolt" className="h-3 w-3 object-contain" />
+            <span className="inline-flex items-center gap-0.5 rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 font-mono font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525]">
+              <AssetIcon assetKey="ui_rush_bolt" className="h-3.5 w-3.5 object-contain" />
               <span>×{activeBreakdown.rushMult}</span>
             </span>
           )}
@@ -294,7 +294,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             +{activeBreakdown.finalScore}
           </span>
         ) : (
-          <span className="font-mono text-[10px] font-bold tabular-nums text-[#FFF3C4]/80">
+          <span className="font-mono text-xs font-black tabular-nums text-[#FFF3C4] lg:text-sm">
             交單計分
           </span>
         )}

@@ -16,8 +16,8 @@
   --color-mult: #F7A072;
   --color-success: #2F6B3D;
 
-  --font-sans: "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
-  --font-mono: "Sono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "Sono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {

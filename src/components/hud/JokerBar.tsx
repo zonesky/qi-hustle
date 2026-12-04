@@ -190,7 +190,7 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
       <div
         id="qh-recycle-zone"
         title="拖曳道具至此回收（+1金 · 0步）"
-        className={`qh-sticker-shadow-sm flex w-14 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] px-1 text-center transition lg:w-[78px] ${
+        className={`qh-sticker-shadow-sm flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-[#4A3525] px-1.5 py-1 text-center transition lg:w-[90px] ${
           softlockWarning
             ? 'animate-hint-pulse bg-gradient-to-b from-[#F06D5A] to-[#B83A2A] text-[#FFF8EE]'
             : phase === 'DRAGGING'
@@ -198,9 +198,9 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
               : 'bg-gradient-to-b from-[#F7EFE2] to-[#E8D5BE] text-[#B83A2A]'
         } data-[drag-over=true]:scale-105 data-[drag-over=true]:bg-gradient-to-b data-[drag-over=true]:from-[#F06D5A] data-[drag-over=true]:to-[#B83A2A] data-[drag-over=true]:text-[#FFF8EE] data-[drag-over=true]:ring-2 data-[drag-over=true]:ring-[#F4B942]`}
       >
-        <AssetIcon assetKey="ui_recycle_bin" className="h-4 w-4 object-contain lg:h-5 lg:w-5" />
-        <span className="text-[10px] font-black leading-tight lg:text-xs">回收</span>
-        <span className="font-mono text-[9px] font-black leading-none tabular-nums opacity-90 lg:text-[11px]">
+        <AssetIcon assetKey="ui_recycle_bin" className="h-5 w-5 object-contain lg:h-6 lg:w-6" />
+        <span className="text-xs font-black leading-tight lg:text-sm">回收</span>
+        <span className="font-mono text-[11px] font-black leading-tight tabular-nums opacity-95 lg:text-xs">
           +1金
         </span>
       </div>
