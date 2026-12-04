@@ -157,7 +157,7 @@ export interface StarterLicense {
   preferredLine: 'tea' | 'alchemy' | 'dark_cuisine' | 'any';
 }
 
-export type JokerRarity = 'common' | 'rare' | 'epic';
+export type JokerRarity = 'common' | 'rare';
 export type JokerEffectType = 'add_chips' | 'add_mult' | 'mul_mult';
 
 export type JokerCondition =
@@ -170,7 +170,7 @@ export type JokerCondition =
   | { kind: 'probability_min_level'; minLevel: number; chance: number }
   | { kind: 'remaining_steps_each' };
 
-export type ShopBoosterId = 'booster_web_broom' | 'booster_tea_pack';
+export type ShopBoosterId = 'booster_step_insurance' | 'booster_tea_brick';
 
 export interface ShopBoosterDefinition {
   id: ShopBoosterId;
@@ -278,6 +278,9 @@ export interface ActiveRunSnapshot {
   seenGuideDays?: number[];
   maxJokerSlots?: number;
   pendingBoosters?: ShopBoosterId[];
+  activeInsuranceSteps?: number;
+  teaBrickCharges?: number;
+  streetEventsTriggeredToday?: number;
   overdraftStepsUsed?: number;
   phase: GamePhase;
   updatedAt: number;

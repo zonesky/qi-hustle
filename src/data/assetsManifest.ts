@@ -116,8 +116,8 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   terrain_toxic_mist: { key: 'terrain_toxic_mist', path: '/assets/board/terrain_toxic_mist.webp', fallbackEmoji: '☠️', fallbackColor: '#EFE3F7', status: 'placeholder', category: 'terrain' },
 
   // 夜市戰術補給 & 擴充券（3 款）
-  booster_web_broom: { key: 'booster_web_broom', path: '/assets/shop/booster_web_broom.webp', fallbackEmoji: '🧹', fallbackColor: '#FFF8EE', status: 'placeholder', category: 'booster' },
-  booster_tea_pack: { key: 'booster_tea_pack', path: '/assets/shop/booster_tea_pack.webp', fallbackEmoji: '🍃', fallbackColor: '#D8E8C8', status: 'placeholder', category: 'booster' },
+  booster_step_insurance: { key: 'booster_step_insurance', path: '/assets/shop/booster_step_insurance.webp', fallbackEmoji: '🛡️', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'booster' },
+  booster_tea_brick: { key: 'booster_tea_brick', path: '/assets/shop/booster_tea_brick.webp', fallbackEmoji: '🧱', fallbackColor: '#D8E8C8', status: 'placeholder', category: 'booster' },
   shop_slot_unlock: { key: 'shop_slot_unlock', path: '/assets/shop/slot_unlock.webp', fallbackEmoji: '➕', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'booster' },
 
   // 起局執照徽章（4 款）

@@ -20,6 +20,7 @@ export interface TeaShopDioramaProps {
   loadouts?: Record<string, CharacterLoadout>;
   characterLoadouts?: Partial<Record<string, CharacterLoadout>>;
   shopRenovations?: Record<string, number>;
+  streetEventsDisabled?: boolean;
   className?: string;
   onCharacterTap?: (characterId: string) => void;
   onStreetEventTap?: (type: StreetEventType) => void;
@@ -45,6 +46,7 @@ export function TeaShopDiorama({
   loadouts = DEFAULT_LOADOUTS,
   characterLoadouts,
   shopRenovations = {},
+  streetEventsDisabled = false,
   className = '',
   onCharacterTap,
   onStreetEventTap,
@@ -62,17 +64,19 @@ export function TeaShopDiorama({
   const eventToggleRef = useRef(false);
 
   const initialSpawnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const spawnIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const spawnIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const despawnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const reducedMotionRef = useRef(false);
   const shutterOpenRef = useRef(shutterOpen);
+  const streetEventsDisabledRef = useRef(streetEventsDisabled);
   const shopRenovationsRef = useRef(shopRenovations);
   const effectiveLoadoutsRef = useRef(effectiveLoadouts);
   const onCharacterTapRef = useRef(onCharacterTap);
   const onStreetEventTapRef = useRef(onStreetEventTap);
 
   shutterOpenRef.current = shutterOpen;
+  streetEventsDisabledRef.current = streetEventsDisabled;
   shopRenovationsRef.current = shopRenovations;
   effectiveLoadoutsRef.current = effectiveLoadouts;
   onCharacterTapRef.current = onCharacterTap;
@@ -99,7 +103,7 @@ export function TeaShopDiorama({
 
   const spawnStreetEvent = useCallback(() => {
     const layer = streetEventLayerRef.current;
-    if (!layer || activeEventNodeRef.current || !shutterOpenRef.current) return;
+    if (!layer || activeEventNodeRef.current || !shutterOpenRef.current || streetEventsDisabledRef.current) return;
 
     eventToggleRef.current = !eventToggleRef.current;
     const type: StreetEventType = eventToggleRef.current ? 'thief' : 'flyer';
@@ -351,12 +355,20 @@ export function TeaShopDiorama({
           }
         });
 
+        const scheduleNextSpawn = () => {
+          const delayMs = 35000 + Math.floor(Math.random() * 10001);
+          spawnIntervalRef.current = setTimeout(() => {
+            if (destroyed) return;
+            spawnStreetEvent();
+            scheduleNextSpawn();
+          }, delayMs);
+        };
+
         initialSpawnTimerRef.current = setTimeout(() => {
-          if (!destroyed) spawnStreetEvent();
-        }, 4500);
-        spawnIntervalRef.current = setInterval(() => {
-          if (!destroyed) spawnStreetEvent();
-        }, 14000);
+          if (destroyed) return;
+          spawnStreetEvent();
+          scheduleNextSpawn();
+        }, 20000);
       } catch {
         if (!destroyed) {
           setFallbackMode(true);
@@ -373,7 +385,7 @@ export function TeaShopDiorama({
         initialSpawnTimerRef.current = null;
       }
       if (spawnIntervalRef.current) {
-        clearInterval(spawnIntervalRef.current);
+        clearTimeout(spawnIntervalRef.current);
         spawnIntervalRef.current = null;
       }
       despawnStreetEvent();
@@ -413,10 +425,10 @@ export function TeaShopDiorama({
     if (shutterRef.current) {
       shutterRef.current.visible = !shutterOpen;
     }
-    if (!shutterOpen) {
+    if (!shutterOpen || streetEventsDisabled) {
       despawnStreetEvent();
     }
-  }, [shutterOpen, despawnStreetEvent]);
+  }, [shutterOpen, streetEventsDisabled, despawnStreetEvent]);
 
   if (fallbackMode) {
     return (

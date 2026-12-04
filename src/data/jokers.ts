@@ -36,18 +36,18 @@ export const JOKERS: JokerDefinition[] = [
     rarity: 'common',
     costGold: 4,
     effectType: 'add_chips',
-    value: 15,
+    value: 4,
     condition: { kind: 'empty_cells_each' },
     preferredLine: 'any',
     categoryTag: '盤面輔助',
-    description: '盤面每有 1 個空木格，+15 基礎靈石（不含破桌缺角與障礙）。',
+    description: '盤面每有 1 個空木格，+4 基礎靈石（不含破桌缺角與障礙）。',
     assetKey: 'joker_abacus_turtle',
   },
   {
     id: 'joker_red_plastic_stool',
     name: '巷口紅塑膠凳',
-    rarity: 'common',
-    costGold: 4,
+    rarity: 'rare',
+    costGold: 6,
     effectType: 'add_mult',
     value: 0.6,
     condition: { kind: 'always' },
@@ -89,7 +89,7 @@ export const JOKERS: JokerDefinition[] = [
     id: 'joker_shaker_soul',
     name: '瘋狂雪克之魂',
     rarity: 'rare',
-    costGold: 6,
+    costGold: 7,
     effectType: 'mul_mult',
     value: 1.5,
     condition: { kind: 'fever_active' },
@@ -99,11 +99,11 @@ export const JOKERS: JokerDefinition[] = [
     assetKey: 'joker_shaker_soul',
   },
 
-  // Epic (8 金)
+  // Rare (8 金)
   {
     id: 'joker_dandan_blackcard',
     name: '旦旦的黑卡飛劍',
-    rarity: 'epic',
+    rarity: 'rare',
     costGold: 8,
     effectType: 'mul_mult',
     value: 2.5,
@@ -117,7 +117,7 @@ export const JOKERS: JokerDefinition[] = [
   {
     id: 'joker_mimi_thermos',
     name: '米米的無限酒壺',
-    rarity: 'epic',
+    rarity: 'rare',
     costGold: 8,
     effectType: 'mul_mult',
     value: 2.0,
@@ -131,7 +131,7 @@ export const JOKERS: JokerDefinition[] = [
   {
     id: 'joker_thunder_insurance',
     name: '渡劫意外險保單',
-    rarity: 'epic',
+    rarity: 'rare',
     costGold: 8,
     effectType: 'mul_mult',
     value: 1.75,
@@ -142,12 +142,12 @@ export const JOKERS: JokerDefinition[] = [
     assetKey: 'joker_thunder_insurance',
   },
 
-  // Overdraft Risk-Reward Jokers
+  // Overdraft Risk-Reward Jokers (Rare)
   {
     id: 'joker_overdraft_tab',
     name: '欠條茶帳本',
     rarity: 'rare',
-    costGold: 5,
+    costGold: 6,
     effectType: 'add_mult',
     value: 0.8,
     condition: { kind: 'always' },
@@ -162,7 +162,7 @@ export const JOKERS: JokerDefinition[] = [
   {
     id: 'joker_loan_shark_abacus',
     name: '地下錢莊金算盤',
-    rarity: 'epic',
+    rarity: 'rare',
     costGold: 7,
     effectType: 'mul_mult',
     value: 1.6,

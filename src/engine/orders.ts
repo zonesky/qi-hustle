@@ -312,6 +312,7 @@ export function fulfillOrder(params: {
   starterId: StarterId;
   stepsLeft: number;
   isFeverActive: boolean;
+  teaBrickActive?: boolean;
   coopResonanceMult?: number;
   preferredCell?: GridCoord | null;
   prng: PrngState;
@@ -347,6 +348,7 @@ export function fulfillOrder(params: {
     starterId: params.starterId,
     stepsLeft: params.stepsLeft,
     isFeverActive: params.isFeverActive,
+    teaBrickActive: params.teaBrickActive,
     coopResonanceMult: params.coopResonanceMult,
     prng: params.prng,
   });
@@ -378,14 +380,16 @@ export function fulfillOrder(params: {
 }
 
 /**
- * Roll shop Jokers with PRD guarantee:
- * If 2 consecutive rolls had no Joker matching preferredLine, the 3rd roll guarantees at least 1.
+ * Roll shop Jokers with rarity weighting by day and PRD guarantee:
+ * - Day 1–2: 25% rare, Day 3–4: 40% rare, Day 5+: 55% rare.
+ * - If 2 consecutive rolls had no Joker matching preferredLine, the 3rd roll guarantees at least 1.
  */
 export function rollShopJokers(params: {
   prng: PrngState;
   preferredLine: 'tea' | 'alchemy' | 'dark_cuisine' | 'any';
   ownedJokers: string[];
   prdShopRerollMisses: number;
+  day?: number;
   count?: number;
 }): {
   offers: JokerDefinition[];
@@ -393,11 +397,35 @@ export function rollShopJokers(params: {
   prng: PrngState;
 } {
   const count = params.count ?? 3;
+  const day = params.day ?? 1;
+  const rareChance = day <= 2 ? 0.25 : day <= 4 ? 0.4 : 0.55;
+
   const available = JOKERS.filter((j) => !params.ownedJokers.includes(j.id));
   const pool = available.length >= count ? available : [...JOKERS];
 
-  const { items: shuffled, nextPrng } = shuffleArray(params.prng, pool);
-  let offers = shuffled.slice(0, count);
+  let currentPrng = params.prng;
+  let remaining = [...pool];
+  const offers: JokerDefinition[] = [];
+
+  for (let i = 0; i < count && remaining.length > 0; i++) {
+    const { value: roll, nextPrng } = nextFloat(currentPrng);
+    currentPrng = nextPrng;
+    const wantRare = roll < rareChance;
+    const rarePool = remaining.filter((j) => j.rarity === 'rare');
+    const commonPool = remaining.filter((j) => j.rarity === 'common');
+    const bucket =
+      wantRare && rarePool.length > 0
+        ? rarePool
+        : !wantRare && commonPool.length > 0
+          ? commonPool
+          : remaining;
+
+    const { items: shuffledBucket, nextPrng: afterShuffle } = shuffleArray(currentPrng, bucket);
+    currentPrng = afterShuffle;
+    const picked = shuffledBucket[0];
+    offers.push(picked);
+    remaining = remaining.filter((j) => j.id !== picked.id);
+  }
 
   const isPreferred = (j: JokerDefinition) =>
     params.preferredLine === 'any' || j.preferredLine === params.preferredLine;
@@ -405,9 +433,14 @@ export function rollShopJokers(params: {
   let hasPreferred = offers.some(isPreferred);
 
   if (!hasPreferred && params.prdShopRerollMisses >= 2) {
-    const preferredPool = pool.filter(isPreferred);
-    if (preferredPool.length > 0) {
-      offers = [preferredPool[0], ...offers.slice(1)];
+    const preferredPool = pool.filter(
+      (j) => isPreferred(j) && !offers.some((o) => o.id === j.id)
+    );
+    const fallbackPreferred = preferredPool.length > 0 ? preferredPool : pool.filter(isPreferred);
+    if (fallbackPreferred.length > 0) {
+      const { items: shuffledPref, nextPrng: afterPref } = shuffleArray(currentPrng, fallbackPreferred);
+      currentPrng = afterPref;
+      offers[0] = shuffledPref[0];
       hasPreferred = true;
     }
   }
@@ -415,7 +448,7 @@ export function rollShopJokers(params: {
   return {
     offers,
     prdShopRerollMisses: hasPreferred ? 0 : params.prdShopRerollMisses + 1,
-    prng: nextPrng,
+    prng: currentPrng,
   };
 }
 

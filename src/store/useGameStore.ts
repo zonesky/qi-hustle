@@ -74,6 +74,9 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   seenGuideDays: [],
   maxJokerSlots: DEFAULT_MAX_JOKER_SLOTS,
   pendingBoosters: [],
+  activeInsuranceSteps: 0,
+  teaBrickCharges: 0,
+  streetEventsTriggeredToday: 0,
   overdraftStepsUsed: 0,
 
   unlockedDifficultyTier: initMeta.unlockedDifficultyTier,

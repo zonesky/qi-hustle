@@ -3,9 +3,10 @@ import { useGameStore } from '../../store/useGameStore';
 import {
   JOKERS_BY_ID,
   MAX_JOKER_SLOTS_CAP,
-  RECIPE_UPGRADE_COST,
   SHOP_BOOSTERS_BY_ID,
   SLOT_UNLOCK_COST,
+  getRecipeCumulativeBonus,
+  getRecipeUpgradeCost,
 } from '../../data';
 import type { JokerDefinition, ShopBoosterId } from '../../types/board';
 import { audioManager } from '../../audio/audioManager';
@@ -45,13 +46,76 @@ function getEffectBadgeColor(def: JokerDefinition): string {
   return 'bg-[#F4B942] text-[#4A3525]';
 }
 
-function getCategoryTagColor(tag?: string): string {
-  if (tag === '店長推薦' || tag === '透支風險') return 'bg-[#B83A2A] text-[#FFF8EE]';
-  if (tag === '急單特化' || tag === '盤面輔助' || tag === '狂熱爆發') return 'bg-[#A8D8EA] text-[#4A3525]';
-  return 'bg-[#F7A072] text-[#4A3525]';
+function GoldCoinIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  return (
+    <AssetIcon
+      assetKey="ui_gold_coin"
+      className={`shrink-0 object-contain ${className}`}
+      fallback={
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+          <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
+          <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
+        </svg>
+      }
+    />
+  );
 }
 
-function JokerStickerIcon({ def }: { def: JokerDefinition }) {
+function getCategoryTagColor(): string {
+  return 'border-[#4A3525]/60 bg-[#F5E8D5] text-[#6B4F35]';
+}
+
+function ShelfPriceStandee({
+  actionLabel,
+  cost,
+  disabled,
+  isOwned = false,
+  statusText,
+  onClick,
+}: {
+  actionLabel: '買' | '升';
+  cost: number;
+  disabled: boolean;
+  isOwned?: boolean;
+  statusText?: string;
+  onClick: (e: React.MouseEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="group/standee relative z-10 flex shrink-0 cursor-pointer flex-col items-center disabled:cursor-not-allowed"
+    >
+      <span
+        className={`qh-sticker-shadow-sm flex min-w-[44px] flex-col items-center justify-center rounded-md border-2 border-[#4A3525] px-1.5 py-0.5 leading-tight transition-colors ${
+          isOwned
+            ? 'bg-[#2F6B3D] text-[#FFF8EE]'
+            : !disabled
+              ? 'bg-[#F4B942] text-[#4A3525] group-hover/standee:bg-[#FFF3C4]'
+              : 'bg-[#E8D5BE] text-[#8C5E35] opacity-80'
+        }`}
+      >
+        {statusText ? (
+          <span className="qh-type-tag font-black whitespace-nowrap">{statusText}</span>
+        ) : (
+          <>
+            <span className="qh-type-tag leading-none font-black">{actionLabel}</span>
+            <span className="qh-type-tag mt-0.5 inline-flex items-center justify-center gap-0.5 leading-none font-black tabular-nums">
+              <GoldCoinIcon className="h-3.5 w-3.5" />
+              <span>{cost}</span>
+            </span>
+          </>
+        )}
+      </span>
+      {/* Standee wooden stem & base flush on the shelf */}
+      <span aria-hidden="true" className="h-1 w-2 border-x border-[#4A3525] bg-[#8C5E35]" />
+      <span aria-hidden="true" className="h-1 w-7 rounded-t-sm border border-b-0 border-[#4A3525] bg-[#8C5E35]" />
+    </button>
+  );
+}
+
+function JokerStickerIcon({ def, className = 'h-12 w-12 lg:h-14 lg:w-14' }: { def: JokerDefinition; className?: string }) {
   const [imgError, setImgError] = useState(false);
   const asset = getAssetEntry(def.assetKey);
   if (shouldRenderRealAsset(asset) && !imgError) {
@@ -61,13 +125,13 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
         alt={def.name}
         draggable={false}
         onError={() => setImgError(true)}
-        className="pointer-events-none h-9 w-9 select-none object-contain"
+        className={`pointer-events-none select-none object-contain object-bottom ${className}`}
       />
     );
   }
   if (def.overdraftLimit) {
     return (
-      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
         <rect x="6" y="5" width="20" height="22" rx="3" fill="#FFF3C4" stroke="#4A3525" strokeWidth="2.2" />
         <path d="M11 11h10M11 16h10M11 21h6" stroke="#B83A2A" strokeWidth="2.2" strokeLinecap="round" />
         <circle cx="23" cy="22" r="4" fill="#F4B942" stroke="#4A3525" strokeWidth="1.8" />
@@ -76,7 +140,7 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
   }
   if (def.effectType === 'add_chips') {
     return (
-      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
         <path d="M12 8h8l1 3H11l1-3Z" fill="#F4B942" stroke="#4A3525" strokeWidth="2" />
         <ellipse cx="16" cy="18" rx="8" ry="7" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
         <path d="M8 16L4 13v4l4 2" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" strokeLinejoin="round" />
@@ -86,7 +150,7 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
   }
   if (def.effectType === 'add_mult') {
     return (
-      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
         <circle cx="16" cy="17" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
         <path d="M10 15h12" stroke="#4A3525" strokeWidth="2" />
         <circle cx="16" cy="20" r="2" fill="#4A3525" />
@@ -95,7 +159,7 @@ function JokerStickerIcon({ def }: { def: JokerDefinition }) {
     );
   }
   return (
-    <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
       <path d="M7 10h18l-2 10a7 7 0 0 1-14 0L7 10Z" fill="#A8D8EA" stroke="#4A3525" strokeWidth="2" strokeLinejoin="round" />
       <path d="M12 25h8M16 20v5" stroke="#4A3525" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
@@ -107,9 +171,9 @@ function ShopkeeperCatSvg() {
     <AssetIcon
       assetKey="npc_shopkeeper_cat"
       alt="靈貓掌櫃"
-      className="h-[72px] w-[64px] object-contain lg:h-[80px] lg:w-[72px]"
+      className="h-[94px] w-[84px] object-contain lg:h-[104px] lg:w-[94px]"
       fallback={
-        <svg width="64" height="72" viewBox="0 0 80 88" fill="none" aria-label="靈貓掌櫃紙板立牌" className="lg:h-[80px] lg:w-[72px]">
+        <svg width="84" height="94" viewBox="0 0 80 88" fill="none" aria-label="靈貓掌櫃紙板立牌" className="lg:h-[104px] lg:w-[94px]">
           <path
             d="M18 22 L14 8 L28 16 C35 13 45 13 52 16 L66 8 L62 22 C67 28 69 36 66 44 C70 52 68 68 62 76 L18 76 C12 68 10 52 14 44 C11 36 13 28 18 22 Z"
             fill="#FFF8EE"
@@ -160,6 +224,7 @@ export function ShopModal() {
 
   const [bgError, setBgError] = useState(false);
   const [selected, setSelected] = useState<ShopSelection>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [shopSpeech, setShopSpeech] = useState<string>('');
 
   // Keep default selection valid whenever shop opens or offerings change
@@ -201,8 +266,9 @@ export function ShopModal() {
       }
       const slotsFull = jokers.length >= maxJokerSlots;
       const lackGold = shopGold < def.costGold;
+      const rarityLabel = def.rarity === 'rare' ? '★稀有' : '普通';
       return {
-        title: `${def.name}（${def.costGold} 金）`,
+        title: `[${rarityLabel}] ${def.name}（${def.costGold} 金）`,
         subtitle: def.description,
         ctaLabel: slotsFull ? '裝備欄已滿' : lackGold ? '零用錢不足' : '購買裝備',
         disabled: slotsFull || lackGold,
@@ -213,11 +279,13 @@ export function ShopModal() {
     if (selected.kind === 'recipe') {
       const isTea = selected.line === 'tea';
       const lv = recipeLevels[selected.line] ?? 1;
-      const lackGold = shopGold < RECIPE_UPGRADE_COST;
+      const cost = getRecipeUpgradeCost(selected.line, lv);
+      const bonus = getRecipeCumulativeBonus(selected.line, lv);
+      const lackGold = shopGold < cost;
       return {
-        title: `${isTea ? '靈茶食譜' : '煉丹食譜'} Lv.${lv}（${RECIPE_UPGRADE_COST} 金）`,
-        subtitle: `永久提升${isTea ? '靈茶' : '丹藥'}系列配方：基礎靈石 +40%，交單倍率 +0.5。`,
-        ctaLabel: lackGold ? '零用錢不足' : '升級食譜',
+        title: `${isTea ? '靈茶食譜' : '煉丹食譜'} Lv.${lv}（升級 ${cost} 金）`,
+        subtitle: `目前累計：基礎 +${bonus.scorePct}%、倍率 +${bonus.multBonus}；升級後再 +${bonus.nextScorePctDelta}% 靈石、+${bonus.nextMultDelta} 倍率。`,
+        ctaLabel: lackGold ? '零用錢不足' : `升級食譜 (${cost}金)`,
         disabled: lackGold,
         isSell: false,
       };
@@ -272,8 +340,14 @@ export function ShopModal() {
   const nextDay = day + 1;
   const teaLv = recipeLevels.tea ?? 1;
   const alchemyLv = recipeLevels.alchemy ?? 1;
-  const broomOwned = pendingBoosters.includes('booster_web_broom');
-  const teaPackOwned = pendingBoosters.includes('booster_tea_pack');
+  const teaCost = getRecipeUpgradeCost('tea', teaLv);
+  const alchemyCost = getRecipeUpgradeCost('alchemy', alchemyLv);
+  const teaBonus = getRecipeCumulativeBonus('tea', teaLv);
+  const alchemyBonus = getRecipeCumulativeBonus('alchemy', alchemyLv);
+  const insuranceDef = SHOP_BOOSTERS_BY_ID.booster_step_insurance;
+  const teaBrickDef = SHOP_BOOSTERS_BY_ID.booster_tea_brick;
+  const insuranceOwned = pendingBoosters.includes('booster_step_insurance');
+  const teaBrickOwned = pendingBoosters.includes('booster_tea_brick');
 
   const handleConfirmAction = () => {
     if (!selected || inspectorInfo.disabled) return;
@@ -295,7 +369,7 @@ export function ShopModal() {
       audioManager.playSfx('sfx_joker_trigger');
       unlockFifthJokerSlot();
       setShopSpeech('「木架擴建完成！現在可以掛滿 5 件鎮店法寶囉！」');
-      setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+      setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
     } else if (selected.kind === 'equipped') {
       const jId = jokers[selected.slotIndex];
       const def = jId ? JOKERS_BY_ID[jId] : null;
@@ -337,53 +411,20 @@ export function ShopModal() {
 
               {/* Mobile Gold Pill */}
               <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-xs font-black text-[#4A3525] lg:hidden">
+                <GoldCoinIcon className="h-3.5 w-3.5" />
                 <span>零用錢</span>
                 <span className="font-mono font-bold tabular-nums">{shopGold}</span>
               </div>
             </div>
 
-            {/* Action Controls */}
-            <div className="grid grid-cols-2 gap-1.5 lg:flex lg:items-center lg:gap-2">
+            {/* Action Controls (Reroll moved beside 鎮店法寶架 signboard) */}
+            <div className="flex items-center justify-end gap-1.5 lg:gap-2">
               {/* Desktop Gold Pill */}
               <div className="qh-sticker-shadow-sm hidden items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-1.5 text-xs font-black text-[#4A3525] lg:inline-flex">
-                <AssetIcon
-                  assetKey="ui_gold_coin"
-                  className="h-4 w-4 object-contain"
-                  fallback={
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9" fill="#F4B942" stroke="#4A3525" strokeWidth="2.2" />
-                      <rect x="9.5" y="9.5" width="5" height="5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
-                    </svg>
-                  }
-                />
+                <GoldCoinIcon className="h-4 w-4" />
                 <span>零用錢</span>
                 <span className="font-mono text-base font-bold tabular-nums">{shopGold}</span>
               </div>
-
-              <button
-                type="button"
-                disabled={shopGold < rerollCost}
-                onClick={() => {
-                  audioManager.playSfx('sfx_ui_click');
-                  rerollShop();
-                  setShopSpeech('「剛拆封的新貨！快看看有沒有合適的！」');
-                }}
-                className="qh-btn-3d inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#A8D8EA] px-2.5 py-1.5 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:rounded-full lg:px-3.5"
-              >
-                <AssetIcon
-                  assetKey="ui_shop_reroll"
-                  className="h-4 w-4 object-contain"
-                  fallback={
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M20 4v4.5h-4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M4 20v-4.5h4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  }
-                />
-                <span>刷新貨架 {rerollCost}金</span>
-              </button>
 
               <button
                 type="button"
@@ -391,7 +432,7 @@ export function ShopModal() {
                   audioManager.playSfx('sfx_store_chime');
                   proceedToNextDay();
                 }}
-                className="qh-btn-3d qh-btn-vermilion inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-xs font-black lg:px-4"
+                className="qh-btn-3d qh-btn-vermilion inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-xs font-black lg:w-auto lg:px-4"
               >
                 {nextDay > 7 ? `前往無盡 Day ${nextDay} →` : `前往 Day ${nextDay} →`}
               </button>
@@ -418,7 +459,7 @@ export function ShopModal() {
                 />
 
                 {/* Speech Bubble */}
-                <div className="absolute top-1.5 left-2 right-20 flex justify-start lg:top-2.5 lg:right-3 lg:left-3 lg:justify-center">
+                <div className="absolute top-1.5 left-2 right-28 flex justify-start lg:top-2.5 lg:right-3 lg:left-3 lg:justify-center">
                   <div className="qh-sticker-shadow-sm relative max-w-full rounded-md border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-1 lg:-rotate-[0.5deg] lg:max-w-[92%] lg:px-3">
                     <span
                       aria-hidden="true"
@@ -430,10 +471,10 @@ export function ShopModal() {
                   </div>
                 </div>
 
-                {/* Chibi Standee: 靈貓掌櫃 */}
-                <div className="absolute right-2 bottom-2 flex flex-col items-center drop-shadow-[0_3px_0_rgba(74,53,37,0.55)] lg:right-4 lg:bottom-3.5">
+                {/* Chibi Standee: 靈貓掌櫃 (1.3x enlarged & shifted left) */}
+                <div className="absolute right-5 bottom-1.5 flex flex-col items-center drop-shadow-[0_3px_0_rgba(74,53,37,0.55)] lg:right-10 lg:bottom-3">
                   <ShopkeeperCatSvg />
-                  <span className="qh-tag qh-type-tag -mt-1.5 rounded-full border-2 border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
+                  <span className="qh-tag qh-type-tag -mt-2 rounded-full border-2 border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
                     靈貓掌櫃
                   </span>
                 </div>
@@ -478,13 +519,13 @@ export function ShopModal() {
                           }}
                           className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-2 border-[#4A3525] px-2.5 py-1.5 text-left transition-colors ${
                             isSel
-                              ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]'
+                              ? 'bg-[#FFF4D6] ring-2 ring-[#D99B26]'
                               : 'bg-[#FFF8EE] hover:bg-[#FFF3C4]'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span
-                              className={`qh-type-tag flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-[#4A3525] ${getEffectBadgeColor(def)}`}
+                              className={`qh-type-tag flex h-7 min-w-[3.25rem] shrink-0 items-center justify-center whitespace-nowrap rounded-md border-2 border-[#4A3525] px-1.5 font-black tabular-nums ${getEffectBadgeColor(def)}`}
                             >
                               {formatJokerEffectBadge(def)}
                             </span>
@@ -516,7 +557,7 @@ export function ShopModal() {
                           setSelected({ kind: 'equipped', slotIndex: idx });
                         }}
                         className={`qh-sticker-press min-h-[44px] cursor-pointer rounded-md border-2 border-[#4A3525] p-1 text-center ${
-                          isSel ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]' : 'bg-[#FFF8EE]'
+                          isSel ? 'bg-[#FFF4D6] ring-2 ring-[#D99B26]' : 'bg-[#FFF8EE]'
                         }`}
                       >
                         <span className="qh-type-tag block font-bold tabular-nums text-[#B83A2A]">
@@ -561,16 +602,46 @@ export function ShopModal() {
             </section>
 
             {/* RIGHT COLUMN: Multi-Tier Papercraft Wooden Shop Shelves */}
-            <section className="qh-sticker-shadow flex flex-col justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] p-2 lg:min-h-0 lg:gap-3 lg:p-3">
+            <section className="qh-sticker-shadow flex flex-col justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#E8D5BE] p-2 lg:min-h-0 lg:gap-2.5 lg:p-3">
               {/* 1. Top Shelf: 鎮店法寶架 */}
-              <div className="flex flex-col gap-1.5 lg:gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:-rotate-[0.4deg]">
-                    <span className="text-xs">✨</span>
-                    <h2 className="text-xs font-black lg:text-sm">鎮店法寶架（每次交單自動觸發）</h2>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:-rotate-[0.4deg]">
+                      <span className="text-xs">✨</span>
+                      <h2 className="text-xs font-black lg:text-sm">鎮店法寶架</h2>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={shopGold < rerollCost}
+                      onClick={() => {
+                        audioManager.playSfx('sfx_ui_click');
+                        rerollShop();
+                        setShopSpeech('「剛拆封的新貨！快看看有沒有合適的！」');
+                      }}
+                      className="qh-btn-3d inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#A8D8EA] pr-1.5 pl-3 py-1 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] disabled:cursor-not-allowed disabled:opacity-45 lg:min-h-[40px]"
+                    >
+                      <AssetIcon
+                        assetKey="ui_shop_reroll"
+                        className="h-4 w-4 shrink-0 object-contain"
+                        fallback={
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M20 4v4.5h-4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M4 20v-4.5h4.5" stroke="#4A3525" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        }
+                      />
+                      <span>刷新貨架</span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 font-mono text-xs font-bold leading-none text-[#4A3525] tabular-nums">
+                        <GoldCoinIcon className="h-3.5 w-3.5" />
+                        <span>{rerollCost}</span>
+                      </span>
+                    </button>
                   </div>
-                  <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] font-bold text-[#4A3525]">
-                    點按鈕直接購買 · 永久被動
+                  <span className="qh-tag qh-type-tag hidden rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] font-bold text-[#4A3525] xl:inline-flex">
+                    點卡片選購 · 每次交單自動觸發
                   </span>
                 </div>
 
@@ -585,12 +656,14 @@ export function ShopModal() {
                         const def = JOKERS_BY_ID[jId];
                         if (!def) return null;
                         const isSel = selected?.kind === 'joker' && selected.jokerId === jId;
+                        const isHovered = hoveredKey === `joker-${jId}`;
+                        const isRare = def.rarity === 'rare';
                         const tiltClass =
                           idx === 0
-                            ? 'lg:-rotate-[0.6deg]'
+                            ? 'lg:-rotate-[0.4deg]'
                             : idx === 1
-                              ? 'lg:rotate-[0.5deg]'
-                              : 'lg:-rotate-[0.4deg]';
+                              ? 'lg:rotate-[0.3deg]'
+                              : 'lg:-rotate-[0.3deg]';
 
                         const slotsFull = jokers.length >= maxJokerSlots;
                         const lackGold = shopGold < def.costGold;
@@ -607,6 +680,8 @@ export function ShopModal() {
                             key={jId}
                             role="button"
                             tabIndex={0}
+                            onMouseEnter={() => setHoveredKey(`joker-${jId}`)}
+                            onMouseLeave={() => setHoveredKey((prev) => (prev === `joker-${jId}` ? null : prev))}
                             onClick={() => {
                               if (isSel && canBuyNow) {
                                 buyJokerNow();
@@ -622,55 +697,72 @@ export function ShopModal() {
                                 else setSelected({ kind: 'joker', jokerId: jId });
                               }
                             }}
-                            className={`qh-sticker-shadow qh-sticker-press relative flex cursor-pointer flex-col items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] p-1.5 text-center transition-transform hover:-translate-y-0.5 lg:gap-1.5 lg:p-2 ${tiltClass} ${
-                              isSel
-                                ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]'
-                                : 'bg-[#FFF8EE] hover:bg-[#FFF3C4]'
-                            }`}
+                            className={`group relative flex cursor-pointer flex-col items-center justify-between text-center ${tiltClass}`}
                           >
-                            <span
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute -top-2 left-1/2 hidden h-2.5 w-11 -translate-x-1/2 rounded-sm lg:block ${
-                                idx % 2 === 0 ? 'qh-washi-tape -rotate-2' : 'qh-washi-tape-mint rotate-2'
+                            {/* Top Hanging Info Plaque */}
+                            <div
+                              className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] p-1.5 transition-colors lg:p-2 ${
+                                isSel
+                                  ? 'bg-[#FFF4D6] ring-2 ring-[#D99B26]'
+                                  : isRare
+                                    ? 'bg-[#FDF1D2] shadow-[inset_0_0_0_2px_#E6B85C] hover:bg-[#FFF4D6]'
+                                    : 'bg-[#FFF8EE] hover:bg-[#FFF4D6]'
                               }`}
-                            />
-                            <span
-                              className={`qh-tag qh-type-tag rounded-full border border-[#4A3525] lg:border-2 ${getCategoryTagColor(def.categoryTag)}`}
                             >
-                              {def.categoryTag ?? '鎮店法寶'}
-                            </span>
-
-                            <div className="hidden h-10 w-10 items-center justify-center rounded-md border-2 border-[#4A3525] bg-[#F7EFE2] lg:flex">
-                              <JokerStickerIcon def={def} />
-                            </div>
-
-                            <div className="flex w-full flex-col gap-0.5">
-                              <h3 className="truncate text-xs font-black text-[#4A3525] lg:text-sm">
+                              <div className="flex w-full flex-wrap items-center justify-center gap-1">
+                                <span
+                                  className={`qh-tag qh-type-tag rounded-full border px-1.5 font-black ${
+                                    isRare
+                                      ? 'border-[#4A3525] bg-[#F4B942] text-[#4A3525]'
+                                      : 'border-[#4A3525]/60 bg-[#EFE3D0] text-[#6B4F35]'
+                                  }`}
+                                >
+                                  {isRare ? '★ 稀有' : '普通'}
+                                </span>
+                                <span
+                                  className={`qh-tag qh-type-tag hidden rounded-full border lg:inline-flex ${getCategoryTagColor()}`}
+                                >
+                                  {def.categoryTag ?? '鎮店法寶'}
+                                </span>
+                              </div>
+                              <h3 className="w-full truncate text-xs font-black text-[#4A3525] lg:text-sm">
                                 {def.name}
                               </h3>
                               <p className="qh-type-tag font-bold text-[#8C5E35]">
                                 {getJokerEffectShort(def)}
                               </p>
-                              <p className="qh-type-tag hidden line-clamp-2 font-bold leading-tight text-[#4A3525]/80 lg:block">
-                                {def.description}
-                              </p>
                             </div>
 
-                            <button
-                              type="button"
-                              disabled={!canBuyNow}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                buyJokerNow();
-                              }}
-                              className={`qh-type-tag inline-flex min-h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 leading-none tabular-nums transition lg:border-2 ${
-                                canBuyNow
-                                  ? 'bg-[#F4B942] text-[#4A3525] hover:bg-[#E85D4A] hover:text-[#FFF8EE]'
-                                  : 'cursor-not-allowed bg-[#E8D5BE] text-[#8C5E35] opacity-70'
-                              }`}
-                            >
-                              {slotsFull ? '欄滿' : lackGold ? `${def.costGold}金` : `買 ${def.costGold}金`}
-                            </button>
+                            {/* Standee Price Tag (Left) + Grounded Object Sitting on Shelf (Right) */}
+                            <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2.5 lg:pt-2.5">
+                              <ShelfPriceStandee
+                                actionLabel="買"
+                                cost={def.costGold}
+                                disabled={!canBuyNow}
+                                statusText={slotsFull ? '欄滿' : undefined}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  buyJokerNow();
+                                }}
+                              />
+                              <div className="relative flex flex-col items-center justify-end">
+                                <div className="relative z-10 -mb-2 flex items-center justify-center transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2.5">
+                                  <JokerStickerIcon def={def} className="h-11 w-11 lg:h-16 lg:w-16 xl:h-[72px] xl:w-[72px]" />
+                                </div>
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none relative z-0 h-2 w-12 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-14"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Close-proximity floating tooltip BELOW shelf plank (never covers icon) */}
+                            {isHovered && (
+                              <div className="pointer-events-none absolute top-full left-1/2 z-30 mt-2 hidden w-56 -translate-x-1/2 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                                <p className="font-black text-[#4A3525]">{def.name}</p>
+                                <p className="mt-0.5 text-[#6B4F35]">{def.description}</p>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -678,13 +770,13 @@ export function ShopModal() {
                   )}
                   <div
                     aria-hidden="true"
-                    className="qh-wood-plank relative z-0 -mt-1.5 h-3.5 rounded-md border-2 border-[#4A3525] lg:-mt-2 lg:h-4"
+                    className="qh-wood-plank relative z-0 -mt-1 h-4 rounded-md border-2 border-[#4A3525] lg:-mt-1.5 lg:h-4.5"
                   />
                 </div>
               </div>
 
               {/* 2. Middle Shelf: 秘傳食譜與茶料補給 */}
-              <div className="flex flex-col gap-1.5 lg:gap-2">
+              <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="qh-sticker-shadow-sm inline-flex items-center gap-1.5 rounded-md border-2 border-[#4A3525] bg-[#8C5E35] px-2.5 py-1 text-[#FFF8EE] lg:rotate-[0.3deg]">
                     <span className="text-xs">
@@ -698,183 +790,421 @@ export function ShopModal() {
                 </div>
 
                 <div className="relative pt-1">
-                  <div className="relative z-10 grid grid-cols-2 gap-1.5 px-0.5 lg:grid-cols-4 lg:gap-2 lg:px-1">
+                  <div className="relative z-10 grid grid-cols-2 gap-1.5 px-0.5 lg:grid-cols-4 lg:gap-2.5 lg:px-1">
                     {/* Recipe: Tea */}
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onMouseEnter={() => setHoveredKey('recipe-tea')}
+                      onMouseLeave={() => setHoveredKey((prev) => (prev === 'recipe-tea' ? null : prev))}
                       onClick={() => {
-                        if (shopGold >= RECIPE_UPGRADE_COST) {
+                        if (shopGold >= teaCost) {
                           audioManager.playSfx('sfx_ui_click');
                           upgradeRecipe('tea');
-                          setShopSpeech('「靈茶食譜精進成功，明天客人一定大排長龍！」');
+                          setShopSpeech(`「靈茶食譜升至 Lv.${teaLv + 1}！基礎靈石穩步提升！」`);
                         } else {
                           audioManager.playSfx('sfx_ui_click');
                         }
                         setSelected({ kind: 'recipe', line: 'tea' });
                       }}
-                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#D8E8C8] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
-                        selected?.kind === 'recipe' && selected.line === 'tea'
-                          ? 'ring-2 ring-[#E85D4A]'
-                          : ''
-                      }`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelected({ kind: 'recipe', line: 'tea' });
+                        }
+                      }}
+                      className="group relative flex cursor-pointer flex-col items-center justify-between text-center"
                     >
-                      <div className="min-w-0">
-                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
-                          <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
-                          <span className="truncate">靈茶食譜 Lv.{teaLv}</span>
+                      <div
+                        className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] bg-[#D8E8C8] p-1.5 transition-colors lg:p-2 ${
+                          selected?.kind === 'recipe' && selected.line === 'tea'
+                            ? 'ring-2 ring-[#D99B26]'
+                            : 'hover:bg-[#E2EED6]'
+                        }`}
+                      >
+                        <span className="w-full truncate text-xs font-black text-[#4A3525]">
+                          靈茶食譜 Lv.{teaLv}
                         </span>
-                        <span className="qh-type-tag mt-0.5 block font-bold text-[#4A3525]/85">
-                          基礎+40% / 倍率+0.5
+                        <span className="qh-type-tag font-bold text-[#2F6B3D]">
+                          累計 +{teaBonus.scorePct}% / +{teaBonus.multBonus}倍
                         </span>
+                        <span className="qh-type-tag hidden font-bold text-[#4A3525]/80 lg:block">
+                          下級 +{teaBonus.nextScorePctDelta}% / +{teaBonus.nextMultDelta}倍
+                        </span>
+
+                        {hoveredKey === 'recipe-tea' && (
+                          <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-56 -translate-x-1/2 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                            <p className="font-black">靈茶食譜 Lv.{teaLv}</p>
+                            <p className="mt-0.5 text-[#6B4F35]">
+                              目前累計基礎 +{teaBonus.scorePct}%、倍率 +{teaBonus.multBonus}；升級後再 +{teaBonus.nextScorePctDelta}% 靈石、+{teaBonus.nextMultDelta} 倍率。
+                            </p>
+                          </div>
+                        )}
                       </div>
-                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
-                        {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
-                      </span>
-                    </button>
+                      <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2">
+                        <ShelfPriceStandee
+                          actionLabel="升"
+                          cost={teaCost}
+                          disabled={shopGold < teaCost}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (shopGold >= teaCost) {
+                              audioManager.playSfx('sfx_ui_click');
+                              upgradeRecipe('tea');
+                              setShopSpeech(`「靈茶食譜升至 Lv.${teaLv + 1}！基礎靈石穩步提升！」`);
+                            } else {
+                              audioManager.playSfx('sfx_ui_click');
+                            }
+                            setSelected({ kind: 'recipe', line: 'tea' });
+                          }}
+                        />
+                        <div className="relative flex flex-col items-center justify-end">
+                          <div className="relative z-10 -mb-1.5 transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2">
+                            <AssetIcon
+                              assetKey="ui_recipe_tea_icon"
+                              className="h-10 w-10 object-contain object-bottom lg:h-13 lg:w-13"
+                            />
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none relative z-0 h-2 w-10 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-12"
+                          />
+                        </div>
+                      </div>
+                    </div>
 
                     {/* Recipe: Alchemy */}
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onMouseEnter={() => setHoveredKey('recipe-alchemy')}
+                      onMouseLeave={() => setHoveredKey((prev) => (prev === 'recipe-alchemy' ? null : prev))}
                       onClick={() => {
-                        if (shopGold >= RECIPE_UPGRADE_COST) {
+                        if (shopGold >= alchemyCost) {
                           audioManager.playSfx('sfx_ui_click');
                           upgradeRecipe('alchemy');
-                          setShopSpeech('「煉丹食譜精進成功，明天客人一定大排長龍！」');
+                          setShopSpeech(`「煉丹食譜升至 Lv.${alchemyLv + 1}！倍率爆發更猛了！」`);
                         } else {
                           audioManager.playSfx('sfx_ui_click');
                         }
                         setSelected({ kind: 'recipe', line: 'alchemy' });
                       }}
-                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#CFE8D5] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
-                        selected?.kind === 'recipe' && selected.line === 'alchemy'
-                          ? 'ring-2 ring-[#E85D4A]'
-                          : ''
-                      }`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelected({ kind: 'recipe', line: 'alchemy' });
+                        }
+                      }}
+                      className="group relative flex cursor-pointer flex-col items-center justify-between text-center"
                     >
-                      <div className="min-w-0">
-                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
-                          <AssetIcon assetKey="ui_recipe_alchemy_icon" className="h-4 w-4 shrink-0 object-contain" />
-                          <span className="truncate">煉丹食譜 Lv.{alchemyLv}</span>
+                      <div
+                        className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] bg-[#CFE8D5] p-1.5 transition-colors lg:p-2 ${
+                          selected?.kind === 'recipe' && selected.line === 'alchemy'
+                            ? 'ring-2 ring-[#D99B26]'
+                            : 'hover:bg-[#DCEFE1]'
+                        }`}
+                      >
+                        <span className="w-full truncate text-xs font-black text-[#4A3525]">
+                          煉丹食譜 Lv.{alchemyLv}
                         </span>
-                        <span className="qh-type-tag mt-0.5 block font-bold text-[#4A3525]/85">
-                          基礎+40% / 倍率+0.5
+                        <span className="qh-type-tag font-bold text-[#2F6B3D]">
+                          累計 +{alchemyBonus.scorePct}% / +{alchemyBonus.multBonus}倍
                         </span>
-                      </div>
-                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
-                        {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
-                      </span>
-                    </button>
+                        <span className="qh-type-tag hidden font-bold text-[#4A3525]/80 lg:block">
+                          下級 +{alchemyBonus.nextScorePctDelta}% / +{alchemyBonus.nextMultDelta}倍
+                        </span>
 
-                    {/* Booster 1: Web Broom */}
-                    <button
-                      type="button"
+                        {hoveredKey === 'recipe-alchemy' && (
+                          <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-56 -translate-x-1/2 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                            <p className="font-black">煉丹食譜 Lv.{alchemyLv}</p>
+                            <p className="mt-0.5 text-[#6B4F35]">
+                              目前累計基礎 +{alchemyBonus.scorePct}%、倍率 +{alchemyBonus.multBonus}；升級後再 +{alchemyBonus.nextScorePctDelta}% 靈石、+{alchemyBonus.nextMultDelta} 倍率。
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2">
+                        <ShelfPriceStandee
+                          actionLabel="升"
+                          cost={alchemyCost}
+                          disabled={shopGold < alchemyCost}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (shopGold >= alchemyCost) {
+                              audioManager.playSfx('sfx_ui_click');
+                              upgradeRecipe('alchemy');
+                              setShopSpeech(`「煉丹食譜升至 Lv.${alchemyLv + 1}！倍率爆發更猛了！」`);
+                            } else {
+                              audioManager.playSfx('sfx_ui_click');
+                            }
+                            setSelected({ kind: 'recipe', line: 'alchemy' });
+                          }}
+                        />
+                        <div className="relative flex flex-col items-center justify-end">
+                          <div className="relative z-10 -mb-1.5 transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2">
+                            <AssetIcon
+                              assetKey="ui_recipe_alchemy_icon"
+                              className="h-10 w-10 object-contain object-bottom lg:h-13 lg:w-13"
+                            />
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none relative z-0 h-2 w-10 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-12"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Booster 1: 步數保險 */}
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onMouseEnter={() => setHoveredKey('booster-insurance')}
+                      onMouseLeave={() => setHoveredKey((prev) => (prev === 'booster-insurance' ? null : prev))}
                       onClick={() => {
-                        if (!broomOwned && shopGold >= 4) {
+                        if (!insuranceOwned && shopGold >= insuranceDef.costGold) {
                           audioManager.playSfx('sfx_ui_click');
-                          buyShopBooster('booster_web_broom');
-                          setShopSpeech('「除網掃帚幫你打包好了，明天開門立刻生效！」');
+                          buyShopBooster('booster_step_insurance');
+                          setShopSpeech('「步數保險買好囉！明天步數歸零未達標時會自動補 +2 步！」');
                         } else {
                           audioManager.playSfx('sfx_ui_click');
                         }
-                        setSelected({ kind: 'booster', boosterId: 'booster_web_broom' });
+                        setSelected({ kind: 'booster', boosterId: 'booster_step_insurance' });
                       }}
-                      className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
-                        selected?.kind === 'booster' && selected.boosterId === 'booster_web_broom'
-                          ? 'ring-2 ring-[#E85D4A]'
-                          : ''
-                      }`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelected({ kind: 'booster', boosterId: 'booster_step_insurance' });
+                        }
+                      }}
+                      className="group relative flex cursor-pointer flex-col items-center justify-between text-center"
                     >
-                      <div className="min-w-0">
-                        <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
-                          <AssetIcon assetKey="booster_web_broom" className="h-4 w-4 shrink-0 object-contain" />
-                          <span className="truncate">除網掃帚</span>
-                        </span>
-                        <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
-                          {broomOwned ? '已備妥 ✓' : '明日開局清蛛網'}
-                        </span>
-                      </div>
-                      <span
-                        className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] font-bold lg:border-2 ${
-                          broomOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
+                      <div
+                        className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 transition-colors lg:p-2 ${
+                          selected?.kind === 'booster' && selected.boosterId === 'booster_step_insurance'
+                            ? 'bg-[#FFF4D6] ring-2 ring-[#D99B26]'
+                            : 'hover:bg-[#FFF4D6]'
                         }`}
                       >
-                        {broomOwned ? '已購' : shopGold >= 4 ? '買 4金' : '4 金'}
-                      </span>
-                    </button>
+                        <span className="w-full truncate text-xs font-black text-[#4A3525]">
+                          {insuranceDef.name}
+                        </span>
+                        <span className="qh-type-tag font-bold text-[#8C5E35]">
+                          {insuranceOwned ? '明日已投保 ✓' : insuranceDef.shortEffect}
+                        </span>
+                        <span className="qh-type-tag hidden font-bold text-[#4A3525]/75 lg:block">
+                          明日戰術保險
+                        </span>
 
-                    {/* Slot 4: 擴充卡槽券 (before unlock) OR 特級茶葉包 (after unlock) */}
+                        {hoveredKey === 'booster-insurance' && (
+                          <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-56 -translate-x-1/2 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                            <p className="font-black">{insuranceDef.name}</p>
+                            <p className="mt-0.5 text-[#6B4F35]">{insuranceDef.description}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2">
+                        <ShelfPriceStandee
+                          actionLabel="買"
+                          cost={insuranceDef.costGold}
+                          disabled={insuranceOwned || shopGold < insuranceDef.costGold}
+                          isOwned={insuranceOwned}
+                          statusText={insuranceOwned ? '已購' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!insuranceOwned && shopGold >= insuranceDef.costGold) {
+                              audioManager.playSfx('sfx_ui_click');
+                              buyShopBooster('booster_step_insurance');
+                              setShopSpeech('「步數保險買好囉！明天步數歸零未達標時會自動補 +2 步！」');
+                            } else {
+                              audioManager.playSfx('sfx_ui_click');
+                            }
+                            setSelected({ kind: 'booster', boosterId: 'booster_step_insurance' });
+                          }}
+                        />
+                        <div className="relative flex flex-col items-center justify-end">
+                          <div className="relative z-10 -mb-1.5 transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2">
+                            <AssetIcon
+                              assetKey="booster_step_insurance"
+                              className="h-10 w-10 object-contain object-bottom lg:h-13 lg:w-13"
+                            />
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none relative z-0 h-2 w-10 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-12"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Slot 4: 擴充卡槽券 (before unlock) OR 濃縮茶磚 (after unlock) */}
                     {maxJokerSlots < MAX_JOKER_SLOTS_CAP ? (
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onMouseEnter={() => setHoveredKey('slot-unlock')}
+                        onMouseLeave={() => setHoveredKey((prev) => (prev === 'slot-unlock' ? null : prev))}
                         onClick={() => {
                           if (shopGold >= SLOT_UNLOCK_COST) {
                             audioManager.playSfx('sfx_joker_trigger');
                             unlockFifthJokerSlot();
                             setShopSpeech('「木架擴建完成！現在可以掛滿 5 件鎮店法寶囉！」');
-                            setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+                            setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
                           } else {
                             audioManager.playSfx('sfx_ui_click');
                             setSelected({ kind: 'slot_unlock' });
                           }
                         }}
-                        className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF3C4] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
-                          selected?.kind === 'slot_unlock' ? 'ring-2 ring-[#E85D4A]' : ''
-                        }`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelected({ kind: 'slot_unlock' });
+                          }
+                        }}
+                        className="group relative flex cursor-pointer flex-col items-center justify-between text-center"
                       >
-                        <div className="min-w-0">
-                          <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
-                            <AssetIcon assetKey="shop_slot_unlock" className="h-4 w-4 shrink-0 object-contain" />
-                            <span className="truncate">擴充卡槽券</span>
+                        <div
+                          className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] bg-[#FDF1D2] p-1.5 transition-colors lg:p-2 ${
+                            selected?.kind === 'slot_unlock' ? 'ring-2 ring-[#D99B26]' : 'hover:bg-[#FFF4D6]'
+                          }`}
+                        >
+                          <span className="w-full truncate text-xs font-black text-[#4A3525]">
+                            擴充卡槽券
                           </span>
-                          <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
+                          <span className="qh-type-tag font-bold text-[#8C5E35]">
                             解鎖第 5 法寶槽
                           </span>
+                          <span className="qh-type-tag hidden font-bold text-[#4A3525]/75 lg:block">
+                            永久擴建木架
+                          </span>
+
+                          {hoveredKey === 'slot-unlock' && (
+                            <div className="pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 hidden w-56 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                              <p className="font-black">擴充卡槽券</p>
+                              <p className="mt-0.5 text-[#6B4F35]">
+                                立即解鎖第 5 個鎮店法寶裝備槽位，容納更多被動加成組合。
+                              </p>
+                            </div>
+                          )}
                         </div>
-                        <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
-                          {shopGold >= SLOT_UNLOCK_COST ? `買 ${SLOT_UNLOCK_COST}金` : `${SLOT_UNLOCK_COST} 金`}
-                        </span>
-                      </button>
+                        <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2">
+                          <ShelfPriceStandee
+                            actionLabel="買"
+                            cost={SLOT_UNLOCK_COST}
+                            disabled={shopGold < SLOT_UNLOCK_COST}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (shopGold >= SLOT_UNLOCK_COST) {
+                                audioManager.playSfx('sfx_joker_trigger');
+                                unlockFifthJokerSlot();
+                                setShopSpeech('「木架擴建完成！現在可以掛滿 5 件鎮店法寶囉！」');
+                                setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
+                              } else {
+                                audioManager.playSfx('sfx_ui_click');
+                                setSelected({ kind: 'slot_unlock' });
+                              }
+                            }}
+                          />
+                          <div className="relative flex flex-col items-center justify-end">
+                            <div className="relative z-10 -mb-1.5 transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2">
+                              <AssetIcon
+                                assetKey="shop_slot_unlock"
+                                className="h-10 w-10 object-contain object-bottom lg:h-13 lg:w-13"
+                              />
+                            </div>
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none relative z-0 h-2 w-10 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-12"
+                            />
+                          </div>
+                        </div>
+                      </div>
                     ) : (
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onMouseEnter={() => setHoveredKey('booster-tea-brick')}
+                        onMouseLeave={() => setHoveredKey((prev) => (prev === 'booster-tea-brick' ? null : prev))}
                         onClick={() => {
-                          if (!teaPackOwned && shopGold >= 4) {
+                          if (!teaBrickOwned && shopGold >= teaBrickDef.costGold) {
                             audioManager.playSfx('sfx_ui_click');
-                            buyShopBooster('booster_tea_pack');
-                            setShopSpeech('「特級茶葉包幫你打包好了，明天開門立刻生效！」');
+                            buyShopBooster('booster_tea_brick');
+                            setShopSpeech('「濃縮茶磚幫你打包好了，明天開門首 3 單靈石 ×1.5！」');
                           } else {
                             audioManager.playSfx('sfx_ui_click');
                           }
-                          setSelected({ kind: 'booster', boosterId: 'booster_tea_pack' });
+                          setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
                         }}
-                        className={`qh-sticker-shadow-sm qh-sticker-press flex min-h-[48px] cursor-pointer items-center justify-between gap-1 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 text-left transition-transform hover:-translate-y-0.5 lg:flex-col lg:items-center lg:justify-between lg:p-2 lg:text-center ${
-                          selected?.kind === 'booster' && selected.boosterId === 'booster_tea_pack'
-                            ? 'ring-2 ring-[#E85D4A]'
-                            : ''
-                        }`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
+                          }
+                        }}
+                        className="group relative flex cursor-pointer flex-col items-center justify-between text-center"
                       >
-                        <div className="min-w-0">
-                          <span className="flex items-center gap-1 truncate text-xs font-black text-[#4A3525]">
-                            <AssetIcon assetKey="booster_tea_pack" className="h-4 w-4 shrink-0 object-contain" />
-                            <span className="truncate">特級茶葉包</span>
-                          </span>
-                          <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
-                            {teaPackOwned ? '已備妥 ✓' : '明日開局送2茶'}
-                          </span>
-                        </div>
-                        <span
-                          className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] font-bold lg:border-2 ${
-                            teaPackOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
+                        <div
+                          className={`qh-sticker-shadow-sm relative flex w-full flex-col items-center gap-0.5 rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] p-1.5 transition-colors lg:p-2 ${
+                            selected?.kind === 'booster' && selected.boosterId === 'booster_tea_brick'
+                              ? 'bg-[#FFF4D6] ring-2 ring-[#D99B26]'
+                              : 'hover:bg-[#FFF4D6]'
                           }`}
                         >
-                          {teaPackOwned ? '已購' : shopGold >= 4 ? '買 4金' : '4 金'}
-                        </span>
-                      </button>
+                          <span className="w-full truncate text-xs font-black text-[#4A3525]">
+                            {teaBrickDef.name}
+                          </span>
+                          <span className="qh-type-tag font-bold text-[#8C5E35]">
+                            {teaBrickOwned ? '已備妥 ✓' : teaBrickDef.shortEffect}
+                          </span>
+                          <span className="qh-type-tag hidden font-bold text-[#4A3525]/75 lg:block">
+                            明日戰術補給
+                          </span>
+
+                          {hoveredKey === 'booster-tea-brick' && (
+                            <div className="pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 hidden w-56 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF7] px-3 py-2 text-left text-xs font-medium leading-snug text-[#4A3525] shadow-[0_4px_0_#4A3525] lg:block lg:text-sm">
+                              <p className="font-black">{teaBrickDef.name}</p>
+                              <p className="mt-0.5 text-[#6B4F35]">{teaBrickDef.description}</p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="relative z-10 flex w-full items-end justify-center gap-1.5 pt-2 lg:gap-2">
+                          <ShelfPriceStandee
+                            actionLabel="買"
+                            cost={teaBrickDef.costGold}
+                            disabled={teaBrickOwned || shopGold < teaBrickDef.costGold}
+                            isOwned={teaBrickOwned}
+                            statusText={teaBrickOwned ? '已購' : undefined}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!teaBrickOwned && shopGold >= teaBrickDef.costGold) {
+                                audioManager.playSfx('sfx_ui_click');
+                                buyShopBooster('booster_tea_brick');
+                                setShopSpeech('「濃縮茶磚幫你打包好了，明天開門首 3 單靈石 ×1.5！」');
+                              } else {
+                                audioManager.playSfx('sfx_ui_click');
+                              }
+                              setSelected({ kind: 'booster', boosterId: 'booster_tea_brick' });
+                            }}
+                          />
+                          <div className="relative flex flex-col items-center justify-end">
+                            <div className="relative z-10 -mb-1.5 transition-transform duration-150 group-hover:-translate-y-1.5 lg:-mb-2">
+                              <AssetIcon
+                                assetKey="booster_tea_brick"
+                                className="h-10 w-10 object-contain object-bottom lg:h-13 lg:w-13"
+                              />
+                            </div>
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none relative z-0 h-2 w-10 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,53,37,0.38)_0%,rgba(74,53,37,0.12)_55%,transparent_75%)] transition-all duration-150 group-hover:scale-75 group-hover:opacity-50 lg:w-12"
+                            />
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </div>
                   <div
                     aria-hidden="true"
-                    className="qh-wood-plank relative z-0 -mt-1.5 h-3.5 rounded-md border-2 border-[#4A3525] lg:-mt-2 lg:h-4"
+                    className="qh-wood-plank relative z-0 -mt-1 h-4 rounded-md border-2 border-[#4A3525] lg:-mt-1.5 lg:h-4.5"
                   />
                 </div>
               </div>
@@ -888,7 +1218,7 @@ export function ShopModal() {
                       <path d="M16.5 16.5L21 21" stroke="#4A3525" strokeWidth="2.2" strokeLinecap="round" />
                     </svg>
                   </span>
-                  <p className="min-w-0 text-xs font-medium leading-snug text-[#4A3525]">
+                  <p className="min-w-0 text-xs font-medium leading-snug text-[#4A3525] lg:text-sm">
                     <strong className="font-black">{inspectorInfo.title}</strong>
                     {inspectorInfo.subtitle ? ` — ${inspectorInfo.subtitle}` : ''}
                   </p>

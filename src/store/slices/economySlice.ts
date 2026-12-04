@@ -5,12 +5,12 @@ import {
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
   MAX_JOKER_SLOTS_CAP,
-  RECIPE_UPGRADE_COST,
   SHOP_BOOSTERS_BY_ID,
   SHOP_RENOVATIONS,
   SLOT_UNLOCK_COST,
   STARTERS_BY_ID,
   getDifficultyTier,
+  getRecipeUpgradeCost,
   getRenovationCost,
   getStageForDay,
   getTuning,
@@ -89,6 +89,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       starterId: state.starterId,
       stepsLeft: state.stepsLeft,
       isFeverActive: state.feverRemainingMs > 0,
+      teaBrickActive: state.teaBrickCharges > 0,
       preferredCell,
       prng: state.prngState,
     });
@@ -101,6 +102,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     }
 
     const breakdown = res.breakdown;
+    const nextTeaBrickCharges = state.teaBrickCharges > 0 ? state.teaBrickCharges - 1 : 0;
 
     const finishResolution = () => {
       clearScoreAnimTimers();
@@ -146,6 +148,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         board: res.board,
         orders: res.orders,
         prngState: res.prng,
+        teaBrickCharges: nextTeaBrickCharges,
         stageScore: state.stageScore + breakdown.finalScore,
         feverCharge: Math.min(100, state.feverCharge + 20),
         resolvingBreakdown: null,
@@ -170,6 +173,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       board: res.board,
       orders: res.orders,
       prngState: res.prng,
+      teaBrickCharges: nextTeaBrickCharges,
       feverCharge: Math.min(100, state.feverCharge + 20),
       resolvingBreakdown: breakdown,
       lastScoreBreakdown: null,
@@ -296,6 +300,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       preferredLine: starter.preferredLine,
       ownedJokers: state.jokers,
       prdShopRerollMisses: state.prdShopRerollMisses,
+      day: state.day,
     });
     set({
       phase: 'SHOP_PHASE',
@@ -332,16 +337,18 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
 
   upgradeRecipe: (line) => {
     const state = get();
-    if (state.shopGold < RECIPE_UPGRADE_COST) return;
+    const currentLv = state.recipeLevels[line] ?? 1;
+    const cost = getRecipeUpgradeCost(line, currentLv);
+    if (state.shopGold < cost) return;
     const nextLevels = { ...state.recipeLevels };
     const prefix = line === 'tea' ? 'tea_' : 'alchemy_';
     for (let lv = 1; lv <= 6; lv++) {
       const id = `${prefix}${lv}`;
       nextLevels[id] = (nextLevels[id] ?? 1) + 1;
     }
-    nextLevels[line] = (nextLevels[line] ?? 1) + 1;
+    nextLevels[line] = currentLv + 1;
     set({
-      shopGold: state.shopGold - RECIPE_UPGRADE_COST,
+      shopGold: state.shopGold - cost,
       recipeLevels: nextLevels,
     });
   },
@@ -375,6 +382,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       preferredLine: starter.preferredLine,
       ownedJokers: state.jokers,
       prdShopRerollMisses: state.prdShopRerollMisses,
+      day: state.day,
     });
     set({
       shopGold: state.shopGold - cost,
@@ -415,6 +423,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     const introEp = stage.introEpisodeId ? EPISODES_BY_ID[stage.introEpisodeId] : null;
     const tierCfg = getDifficultyTier(state.selectedDifficultyTier);
 
+    const hasInsurance = state.pendingBoosters.includes('booster_step_insurance');
+    const hasTeaBrick = state.pendingBoosters.includes('booster_tea_brick');
+
     set({
       day: nextDay,
       prngState: ord.nextPrng,
@@ -428,6 +439,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       stepTickCount: 0,
       flipTableUsed: false,
       pendingBoosters: [],
+      activeInsuranceSteps: hasInsurance ? 2 : 0,
+      teaBrickCharges: hasTeaBrick ? 3 : 0,
+      streetEventsTriggeredToday: 0,
       overdraftStepsUsed: 0,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,

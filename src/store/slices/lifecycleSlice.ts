@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_JOKER_SLOTS,
   EPISODES_BY_ID,
   LAYOUTS_BY_ID,
+  SHOP_BOOSTERS_BY_ID,
   getDifficultyTier,
   getStageForDay,
   getUnlockedFeaturesForDay,
@@ -19,6 +20,7 @@ import {
 import { audioManager } from '../../audio/audioManager';
 import {
   DEFAULT_DISCOVERED_ITEMS,
+  MAX_DAILY_STREET_EVENTS,
   SCHEMA_VERSION,
   STORAGE_KEY,
   type GameSliceCreator,
@@ -101,7 +103,12 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         ),
         seenGuideDays: Array.isArray(snap.seenGuideDays) ? snap.seenGuideDays : [],
         maxJokerSlots: snap.maxJokerSlots ?? DEFAULT_MAX_JOKER_SLOTS,
-        pendingBoosters: Array.isArray(snap.pendingBoosters) ? snap.pendingBoosters : [],
+        pendingBoosters: Array.isArray(snap.pendingBoosters)
+          ? snap.pendingBoosters.filter((id) => Boolean(SHOP_BOOSTERS_BY_ID[id]))
+          : [],
+        activeInsuranceSteps: snap.activeInsuranceSteps ?? 0,
+        teaBrickCharges: snap.teaBrickCharges ?? 0,
+        streetEventsTriggeredToday: snap.streetEventsTriggeredToday ?? 0,
         overdraftStepsUsed: snap.overdraftStepsUsed ?? 0,
       });
     } catch {
@@ -196,6 +203,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       seenGuideDays: [],
       maxJokerSlots: DEFAULT_MAX_JOKER_SLOTS,
       pendingBoosters: [],
+      activeInsuranceSteps: 0,
+      teaBrickCharges: 0,
+      streetEventsTriggeredToday: 0,
       overdraftStepsUsed: 0,
       pendingQueue: [],
       pendingStreetRewards: [],
@@ -307,29 +317,37 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
 
     if (state.pendingStreetRewards.length > 0) {
       let nextGold = state.shopGold;
-      let nextSteps = state.stepsLeft;
+      let nextFever = state.feverCharge;
       let nextScore = state.stageScore;
+      let nextCount = state.streetEventsTriggeredToday;
       let lastToast = state.lastActionToast;
+      let applied = false;
       for (const rewardType of state.pendingStreetRewards) {
+        if (nextCount >= MAX_DAILY_STREET_EVENTS) break;
+        applied = true;
+        nextCount += 1;
         if (rewardType === 'thief') {
-          nextGold += 15;
-          lastToast = '趕走夜市小偷！獲得 +15 零用錢';
+          nextGold += 2;
+          lastToast = '趕走夜市小偷！獲得 +2 零用錢';
         } else {
-          nextSteps += 1;
-          nextScore += 25;
-          lastToast = '巷口發傳單成功！+1 步數、+25 靈石';
+          nextFever = Math.min(100, nextFever + 20);
+          nextScore += 15;
+          lastToast = '巷口發傳單成功！狂熱 +20%、+15 靈石';
         }
       }
-      audioManager.playSfx(
-        state.pendingStreetRewards[state.pendingStreetRewards.length - 1] === 'thief'
-          ? 'sfx_coin_cascade'
-          : 'sfx_store_chime'
-      );
+      if (applied) {
+        audioManager.playSfx(
+          state.pendingStreetRewards[state.pendingStreetRewards.length - 1] === 'thief'
+            ? 'sfx_coin_cascade'
+            : 'sfx_store_chime'
+        );
+      }
       set({
         pendingStreetRewards: [],
         shopGold: nextGold,
-        stepsLeft: nextSteps,
+        feverCharge: nextFever,
         stageScore: nextScore,
+        streetEventsTriggeredToday: nextCount,
         lastActionToast: lastToast,
       });
       writeAtomicSnapshot(get());
@@ -417,22 +435,28 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   },
   triggerStreetEventReward: (type) => {
     const state = get();
+    if (state.streetEventsTriggeredToday >= MAX_DAILY_STREET_EVENTS) {
+      return;
+    }
     if (state.phase !== 'IDLE') {
       set({ pendingStreetRewards: [...state.pendingStreetRewards, type] });
       return;
     }
+    const nextCount = state.streetEventsTriggeredToday + 1;
     if (type === 'thief') {
       audioManager.playSfx('sfx_coin_cascade');
       set({
-        shopGold: state.shopGold + 15,
-        lastActionToast: '趕走夜市小偷！獲得 +15 零用錢',
+        shopGold: state.shopGold + 2,
+        streetEventsTriggeredToday: nextCount,
+        lastActionToast: '趕走夜市小偷！獲得 +2 零用錢',
       });
     } else {
       audioManager.playSfx('sfx_store_chime');
       set({
-        stepsLeft: state.stepsLeft + 1,
-        stageScore: state.stageScore + 25,
-        lastActionToast: '巷口發傳單成功！+1 步數、+25 靈石',
+        feverCharge: Math.min(100, state.feverCharge + 20),
+        stageScore: state.stageScore + 15,
+        streetEventsTriggeredToday: nextCount,
+        lastActionToast: '巷口發傳單成功！狂熱 +20%、+15 靈石',
       });
     }
     writeAtomicSnapshot(get());
