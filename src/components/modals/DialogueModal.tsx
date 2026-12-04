@@ -51,76 +51,80 @@ export function DialogueModal() {
       <article
         role="dialog"
         aria-label="劇情對話"
-        className="relative mb-2 flex w-full max-w-[430px] cursor-pointer flex-col gap-2 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-4 shadow-[0_6px_0_#4A3525] select-none lg:mb-3 lg:max-w-3xl lg:gap-3 lg:p-6"
+        className="qh-wood-plank relative mb-2 flex w-full max-w-[430px] cursor-pointer flex-col gap-2 rounded-2xl border-3 border-[#4A3525] p-2.5 shadow-[0_8px_0_#4A3525] select-none lg:mb-3 lg:max-w-3xl lg:p-3.5"
       >
         <span
           aria-hidden="true"
           className="qh-washi-tape pointer-events-none absolute -top-2.5 left-8 h-3 w-12 -rotate-3 rounded-sm"
         />
 
-        <header className="flex items-center justify-between gap-2 border-b-2 border-[#C89B6E]/50 pb-2 lg:pb-3">
-          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <span
-              className="qh-sticker-shadow-sm flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#4A3525] text-lg lg:h-12 lg:w-12 lg:text-2xl"
-              style={{ backgroundColor: charAsset.fallbackColor }}
-            >
-              {shouldRenderRealAsset(charAsset) && !failedAssets[charAsset.key] ? (
-                <img
-                  src={charAsset.path}
-                  alt={speaker?.name ?? line.speakerId}
-                  onError={() =>
-                    setFailedAssets((prev) => ({ ...prev, [charAsset.key]: true }))
-                  }
-                  className="h-full w-full object-contain p-0.5"
-                />
-              ) : (
-                charAsset.fallbackEmoji
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-black text-[#4A3525] lg:text-lg">
-                {speaker?.name ?? line.speakerId}
-              </p>
-              <p className="truncate text-xs font-bold text-[#8C5E35] lg:text-sm">
-                {activeEpisode.title}
-              </p>
+        <div className="qh-craft-paper flex flex-col gap-2 rounded-xl border-2 border-[#4A3525] p-3.5 lg:gap-3 lg:p-5">
+          <header className="flex items-center justify-between gap-2 border-b-2 border-[#C89B6E]/55 pb-2 lg:pb-3">
+            <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+              <span
+                className="qh-sticker-shadow-sm flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#4A3525] text-lg lg:h-14 lg:w-14 lg:text-2xl"
+                style={{ backgroundColor: charAsset.fallbackColor }}
+              >
+                {shouldRenderRealAsset(charAsset) && !failedAssets[charAsset.key] ? (
+                  <img
+                    src={charAsset.path}
+                    alt={speaker?.name ?? line.speakerId}
+                    onError={() =>
+                      setFailedAssets((prev) => ({ ...prev, [charAsset.key]: true }))
+                    }
+                    className="h-full w-full object-contain p-0.5"
+                  />
+                ) : (
+                  charAsset.fallbackEmoji
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-[#4A3525] lg:text-lg">
+                  {speaker?.name ?? line.speakerId}
+                </p>
+                <p className="truncate text-xs font-bold text-[#8C5E35] lg:text-sm">
+                  {activeEpisode.title}
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#F5E6D3] px-2.5 py-1 text-sm lg:px-3 lg:text-base">
-              <AssetIcon
-                assetKey={exprAsset.key}
-                className="h-4 w-4 object-contain"
-                fallback={exprAsset.fallbackEmoji}
-              />
-              {line.bubble !== 'none' && (
+            <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-sm shadow-[0_1px_0_#4A3525] lg:px-3 lg:text-base">
                 <AssetIcon
-                  assetKey={`bubble_${line.bubble}`}
+                  assetKey={exprAsset.key}
                   className="h-4 w-4 object-contain"
-                  fallback={bubbleEmoji}
+                  fallback={exprAsset.fallbackEmoji}
                 />
-              )}
+                {line.bubble !== 'none' && (
+                  <AssetIcon
+                    assetKey={`bubble_${line.bubble}`}
+                    className="h-4 w-4 object-contain"
+                    fallback={bubbleEmoji}
+                  />
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={handleSkip}
+                className="qh-btn-3d qh-btn-wood min-h-11 cursor-pointer rounded-xl px-3 text-xs font-black lg:px-4 lg:text-sm"
+              >
+                跳過
+              </button>
+            </div>
+          </header>
+
+          <p className="min-h-[3.25rem] py-1 text-[15px] leading-relaxed font-bold text-[#4A3525] lg:text-xl">
+            {line.text}
+          </p>
+
+          <footer className="flex items-center justify-between pt-1 text-xs font-bold text-[#8C5E35] lg:text-sm">
+            <span className="font-mono tabular-nums">
+              {lineIndex + 1} / {activeEpisode.lines.length}
             </span>
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="qh-sticker-shadow-sm qh-sticker-press min-h-11 cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] px-3 text-xs font-black text-[#4A3525] hover:bg-[#FFF3C4] lg:px-4 lg:text-sm"
-            >
-              跳過
-            </button>
-          </div>
-        </header>
-
-        <p className="min-h-[3.25rem] py-1 text-[15px] leading-relaxed font-bold text-[#4A3525] lg:text-xl">
-          {line.text}
-        </p>
-
-        <footer className="flex items-center justify-between pt-1 text-xs font-bold text-[#8C5E35] lg:text-sm">
-          <span className="font-mono tabular-nums">
-            {lineIndex + 1} / {activeEpisode.lines.length}
-          </span>
-          <span>點擊繼續 ▶</span>
-        </footer>
+            <span className="rounded-full border border-[#4A3525]/35 bg-[#FFF3C4] px-2.5 py-0.5 text-[#4A3525]">
+              點擊繼續 ▶
+            </span>
+          </footer>
+        </div>
       </article>
     </div>
   );

@@ -67,52 +67,49 @@ export function RecipeBookModal() {
         role="dialog"
         aria-modal="true"
         aria-label="配方圖鑑"
-        className="flex max-h-[86dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] shadow-[0_8px_0_#4A3525] lg:max-w-3xl"
+        className="qh-wood-plank flex max-h-[86dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-3 border-[#4A3525] p-2.5 text-[#4A3525] shadow-[0_10px_0_#4A3525] lg:max-w-3xl lg:p-3.5"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-lg lg:text-xl">
+        <div className="qh-craft-paper flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525]">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#E8D5BE] px-4 py-3">
+            <div className="flex items-center gap-2">
               <AssetIcon assetKey="ui_recipe_book" className="h-5 w-5 object-contain" />
-            </span>
-            <h2 className="text-base font-black lg:text-lg">巷口配方圖鑑</h2>
-            <span className="rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#8C5E35] lg:text-xs">
-              已解鎖 {discoveredCount} / {totalCount}
-            </span>
+              <h2 className="text-base font-black lg:text-lg">巷口配方圖鑑</h2>
+              <span className="rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-[11px] font-black text-[#8C5E35] lg:text-xs">
+                已解鎖 {discoveredCount} / {totalCount}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRecipeBook(false)}
+              className="qh-btn-3d qh-btn-wood cursor-pointer rounded-lg px-2.5 py-1 text-xs font-black lg:text-sm"
+            >
+              ✕ 關閉
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowRecipeBook(false)}
-            className="rounded-lg border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 text-xs font-black text-[#4A3525] hover:bg-[#F4B942] lg:text-sm"
-          >
-            ✕ 關閉
-          </button>
-        </div>
 
-        {/* Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 border-b-2 border-[#4A3525] bg-[#F7EFE2] p-2 sm:grid-cols-4 lg:gap-2 lg:px-4">
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] py-1.5 text-xs font-black transition lg:py-2 lg:text-sm ${
-                  active
-                    ? 'bg-[#F4B942] text-[#4A3525] shadow-[0_2px_0_#4A3525]'
-                    : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4]'
-                }`}
-              >
-                <span>
+          {/* Tabs */}
+          <div className="grid grid-cols-2 gap-1.5 border-b-2 border-[#4A3525] bg-[#F7EFE2] p-2 sm:grid-cols-4 lg:gap-2 lg:px-4">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] py-1.5 text-xs font-black transition lg:py-2 lg:text-sm ${
+                    active
+                      ? 'qh-btn-3d qh-btn-gold'
+                      : 'bg-[#FFF8EE] text-[#8C5E35] hover:bg-[#FFF3C4]'
+                  }`}
+                >
                   <AssetIcon assetKey={tab.iconKey} className="h-4 w-4 object-contain" />
-                </span>
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
         {/* Content Grid */}
         {activeTab === 'guides' ? (
@@ -224,6 +221,7 @@ export function RecipeBookModal() {
             })}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

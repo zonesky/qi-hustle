@@ -44,7 +44,7 @@ export function StageSettleModal() {
       <article
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex w-full max-w-[430px] flex-col gap-4 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-5 text-center shadow-[0_8px_0_#4A3525] lg:max-w-[560px] lg:gap-5 lg:p-7"
+        className="qh-receipt-slip qh-receipt-serrated relative z-10 flex w-full max-w-[430px] flex-col gap-4 rounded-t-2xl p-5 text-center shadow-[0_10px_0_#4A3525] lg:max-w-[560px] lg:gap-5 lg:p-7"
       >
         <span
           aria-hidden="true"
@@ -55,7 +55,7 @@ export function StageSettleModal() {
           }`}
         />
 
-        {/* 1. 頂部刀模印章與傾斜狀態章 */}
+        {/* 1. 頂部茶舖帳簿標題與紅印章 */}
         <header className="flex flex-col items-center gap-2 text-center">
           <div className="relative mb-1 inline-flex items-center justify-center">
             <div
@@ -69,11 +69,11 @@ export function StageSettleModal() {
               />
             </div>
             <span
-              className={`qh-sticker-shadow absolute -top-2 -right-14 rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-black text-[#FFF8EE] ${
-                settlement.won ? 'rotate-6 bg-[#2F6B3D]' : '-rotate-6 bg-[#B83A2A]'
+              className={`animate-stamp-slam qh-sticker-shadow absolute -top-2 -right-16 rounded-lg border-2 border-[#4A3525] px-2.5 py-0.5 text-xs font-black tracking-wider text-[#FFF8EE] ${
+                settlement.won ? 'bg-[#2F6B3D]' : 'bg-[#B83A2A]'
               }`}
             >
-              {settlement.won ? '營業達標 ✓' : '業績未達標 ✕'}
+              {settlement.won ? '營業達標 ✓' : '業績未達 ✕'}
             </span>
           </div>
 

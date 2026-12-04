@@ -38,59 +38,59 @@ export function DayGuideModal() {
         role="dialog"
         aria-modal="true"
         aria-label={`Day ${activeDayGuideDay} 新地形與新系統介紹`}
-        className="flex max-h-[84dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] shadow-[0_8px_0_#4A3525] lg:max-w-xl"
+        className="qh-wood-plank flex max-h-[84dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border-3 border-[#4A3525] p-2.5 text-[#4A3525] shadow-[0_10px_0_#4A3525] lg:max-w-xl lg:p-3.5"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-lg lg:text-xl">
+        <div className="qh-craft-paper flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#4A3525]">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b-2 border-[#4A3525] bg-[#E8D5BE] px-4 py-3">
+            <div className="flex items-center gap-2">
               <AssetIcon assetKey="ui_clipboard" className="h-5 w-5 object-contain" />
-            </span>
-            <h2 className="text-base font-black lg:text-lg">
-              Day {activeDayGuideDay} 新地形／新系統介紹
-            </h2>
-          </div>
-          <span className="rounded-full border border-[#4A3525] bg-[#F4B942] px-2.5 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
-            今日重點
-          </span>
-        </div>
-
-        {/* Entries */}
-        <div className="flex flex-col gap-2.5 overflow-y-auto p-3.5 lg:p-5">
-          {entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex items-start gap-3 rounded-2xl border-2 border-[#4A3525] bg-[#F5E6D3]/60 p-3"
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] text-2xl">
-                <AssetIcon
-                  assetKey={GUIDE_ASSET_KEYS[entry.id] ?? entry.id}
-                  fallback={entry.icon}
-                  className="h-8 w-8 object-contain"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-black text-[#4A3525] lg:text-base">
-                  {entry.title}
-                </h3>
-                <p className="mt-0.5 text-xs font-bold leading-relaxed text-[#8C5E35] lg:text-sm">
-                  {entry.description}
-                </p>
-              </div>
+              <h2 className="text-base font-black lg:text-lg">
+                Day {activeDayGuideDay} 巷口布告欄
+              </h2>
             </div>
-          ))}
-        </div>
+            <span className="rounded-full border-2 border-[#4A3525] bg-[#F4B942] px-2.5 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
+              今日重點
+            </span>
+          </div>
 
-        {/* Footer */}
-        <div className="border-t-2 border-[#4A3525] bg-[#F5E6D3] px-4 py-3">
-          <button
-            type="button"
-            onClick={dismissDayGuide}
-            className="w-full rounded-2xl border-2 border-[#4A3525] bg-[#F4B942] py-2.5 text-sm font-black text-[#4A3525] shadow-[0_3px_0_#4A3525] transition hover:brightness-105 active:translate-y-0.5 lg:text-base"
-          >
-            知道了，開工！
-          </button>
+          {/* Entries */}
+          <div className="flex flex-col gap-2.5 overflow-y-auto p-3.5 lg:p-5">
+            {entries.map((entry) => (
+              <div
+                key={entry.id}
+                className="qh-sticker-shadow-sm flex items-start gap-3 rounded-2xl border-2 border-[#4A3525] bg-[#FFFDF7] p-3"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] text-2xl">
+                  <AssetIcon
+                    assetKey={GUIDE_ASSET_KEYS[entry.id] ?? entry.id}
+                    fallback={entry.icon}
+                    className="h-8 w-8 object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-black text-[#4A3525] lg:text-base">
+                    {entry.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-bold leading-relaxed text-[#8C5E35] lg:text-sm">
+                    {entry.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Footer */}
+          <div className="border-t-2 border-[#4A3525] bg-[#E8D5BE] px-4 py-3">
+            <button
+              type="button"
+              onClick={dismissDayGuide}
+              className="qh-btn-3d qh-btn-gold w-full cursor-pointer rounded-2xl py-2.5 text-sm font-black lg:text-base"
+            >
+              知道了，開工！
+            </button>
+          </div>
         </div>
       </div>
     </div>

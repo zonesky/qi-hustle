@@ -133,9 +133,9 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
   const highlightedSpawnerId = useGameStore((s) => s.highlightedSpawnerId);
   const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
-  const softlockWarning = useGameStore((s) => s.softlockWarning);
   const hintPair = useGameStore((s) => s.hintPair);
   const lastActionToast = useGameStore((s) => s.lastActionToast);
+  const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
 
   const startDragging = useGameStore((s) => s.startDragging);
   const tapCell = useGameStore((s) => s.tapCell);
@@ -147,12 +147,105 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const prevBoardItemsRef = useRef<Record<string, string | null>>({});
+  const juiceTimersRef = useRef<Map<string, number>>(new Map());
   const [cellSize, setCellSize] = useState(48);
   const [gridGap, setGridGap] = useState(4);
   const [dragGhost, setDragGhost] = useState<DragGhost | null>(null);
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
   const [isOverRecycle, setIsOverRecycle] = useState(false);
+  const [juicedCells, setJuicedCells] = useState<Set<string>>(() => new Set());
+  const [floatingScore, setFloatingScore] = useState<{
+    id: number;
+    score: number;
+    mult: number;
+  } | null>(null);
+  const [boardShake, setBoardShake] = useState(false);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
+
+  // Clean up all per-cell juice timers on unmount
+  useEffect(() => {
+    const timers = juiceTimersRef.current;
+    return () => {
+      for (const timerId of timers.values()) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  // Detect newly spawned or merged tiles for squash-and-stretch + sparkle burst
+  useEffect(() => {
+    const prev = prevBoardItemsRef.current;
+    const nextMap: Record<string, string | null> = {};
+    const changedKeys: string[] = [];
+
+    for (const row of board) {
+      for (const cell of row) {
+        const key = `${cell.row},${cell.col}`;
+        nextMap[key] = cell.itemId ?? null;
+        if (cell.itemId && prev[key] !== undefined && prev[key] !== cell.itemId) {
+          changedKeys.push(key);
+        }
+      }
+    }
+    prevBoardItemsRef.current = nextMap;
+
+    if (changedKeys.length > 0) {
+      setJuicedCells((cur) => {
+        const next = new Set(cur);
+        for (const k of changedKeys) next.add(k);
+        return next;
+      });
+      const timers = juiceTimersRef.current;
+      for (const k of changedKeys) {
+        const existing = timers.get(k);
+        if (existing !== undefined) {
+          window.clearTimeout(existing);
+        }
+        const timerId = window.setTimeout(() => {
+          timers.delete(k);
+          setJuicedCells((cur) => {
+            if (!cur.has(k)) return cur;
+            const next = new Set(cur);
+            next.delete(k);
+            return next;
+          });
+        }, 440);
+        timers.set(k, timerId);
+      }
+    }
+  }, [board]);
+
+  // Floating score popup & micro-shake on order submit / big score
+  useEffect(() => {
+    if (!lastScoreBreakdown || lastScoreBreakdown.finalScore <= 0) return;
+    const totalMult = Number(
+      (
+        (lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
+        lastScoreBreakdown.productMult
+      ).toFixed(2)
+    );
+    const id = Date.now();
+    setFloatingScore({ id, score: lastScoreBreakdown.finalScore, mult: totalMult });
+    if (lastScoreBreakdown.finalScore >= 120) {
+      setBoardShake(true);
+    }
+    const tPop = window.setTimeout(() => setFloatingScore((cur) => (cur?.id === id ? null : cur)), 920);
+    const tShake = window.setTimeout(() => setBoardShake(false), 240);
+    return () => {
+      window.clearTimeout(tPop);
+      window.clearTimeout(tShake);
+    };
+  }, [lastScoreBreakdown]);
+
+  // Micro-shake on Fever activation
+  useEffect(() => {
+    if (phase !== 'FEVER_ACTIVE') return;
+    setBoardShake(true);
+    const t = window.setTimeout(() => setBoardShake(false), 240);
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
   useEffect(() => {
     return subscribeTuning((next) => {
@@ -585,10 +678,6 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     return 'spawn' as const;
   }, [day, stageScore, phase, board, orders]);
 
-  const { softlockWarning: _unusedSoftlock, ..._ } = { softlockWarning };
-  void _unusedSoftlock;
-  void _;
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1 overflow-hidden">
       {/* 狀態提示 / 單擊檢視資訊條 */}
@@ -650,34 +739,54 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             {lastActionToast}
           </div>
         ) : day1CoachStep ? (
-          <div className="qh-sticker-shadow-sm flex w-full items-center justify-center rounded-xl border-2 border-[#4A3525] bg-[#F4B942] px-2.5 py-0.5 text-center text-[11px] font-black text-[#4A3525] lg:px-3 lg:py-1 lg:text-sm">
-            <span className="truncate">
-              {day1CoachStep === 'spawn'
-                ? '👆 第1步：點擊「茶壺／丹爐」出料（-1步），湊上方目標業績！'
-                : day1CoachStep === 'merge'
-                  ? '👆 第2步：按住拖曳相同材料合成升級（不扣步）！'
-                  : '👆 第3步：點上方「交單！」賺取今日目標業績！'}
+          <div className="flex w-full items-center justify-center">
+            <span className="qh-wood-plank inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+              <span className="truncate">
+                {day1CoachStep === 'spawn'
+                  ? '第1步：點茶壺／丹爐出料（-1步）'
+                  : day1CoachStep === 'merge'
+                    ? '第2步：拖曳相同材料合成升級（0步）'
+                    : '第3步：點上方「出餐!」賺取今日業績'}
+              </span>
             </span>
           </div>
         ) : (
-          <div className="flex w-full items-center justify-between px-1 text-[11px] font-bold text-[#8C5E35] lg:text-xs">
-            <span className="truncate">經由空格通道拖曳合成 · 相鄰可互換 · 聚靈脈×1.5</span>
-            <span className="hidden shrink-0 rounded border border-[#4A3525]/30 bg-[#F7EFE2] px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:inline">
+          <div className="flex w-full items-center justify-between px-1 text-[11px] font-bold text-[#4A3525]/85 lg:text-xs">
+            <span className="truncate drop-shadow-[0_1px_0_rgba(255,248,238,0.45)]">
+              經空格通道合成 · 相鄰互換 · 聚靈脈×1.5
+            </span>
+            <span className="hidden shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 px-1.5 py-0.5 text-[10px] font-black text-[#4A3525] lg:inline">
               {layout?.name ?? ''}
             </span>
           </div>
         )}
       </div>
 
-      {/* 三層鑲嵌木質盤面工作台（四角金釘木框 → 瓦楞紙內圈 → 內陷木托盤） */}
+      {/* 深雕木質盤面托盤（四角銅釘木框 → 內陷木井） */}
       <div
         ref={containerRef}
-        className="qh-board-surface flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+        className="qh-board-surface relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
       >
+        {floatingScore && (
+          <div
+            key={floatingScore.id}
+            aria-hidden="true"
+            className="animate-float-score pointer-events-none absolute top-4 left-1/2 z-40 flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <span className="qh-game-num-gold font-mono text-2xl font-black tabular-nums lg:text-3xl">
+              +{floatingScore.score}
+            </span>
+            <span className="qh-game-num rounded-full border-2 border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 font-mono text-xs font-black tabular-nums">
+              ×{floatingScore.mult}
+            </span>
+          </div>
+        )}
+
         <div
-          className={`qh-board-well relative rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] ${
-            compactLevel >= 1 ? 'p-1' : 'p-2 lg:p-2.5'
-          }`}
+          className={`qh-board-well relative rounded-2xl border-2 border-[#4A3525] ${
+            compactLevel >= 1 ? 'p-1.5' : 'p-2.5 lg:p-3'
+          } ${boardShake ? 'animate-micro-shake' : ''}`}
         >
           {/* 四角金色鉚釘 */}
           <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
@@ -686,13 +795,13 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
           <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
 
           <div
-            className={`qh-corrugated-rim rounded-xl border-2 border-[#4A3525] ${
-              compactLevel >= 1 ? 'p-0.5' : 'p-1'
+            className={`rounded-xl border-2 border-[#4A3525] bg-[#D9BA95] shadow-[inset_0_3px_6px_rgba(74,53,37,0.28)] ${
+              compactLevel >= 1 ? 'p-1' : 'p-1.5 lg:p-2'
             }`}
           >
             <div
-              className={`rounded-lg border-2 border-[#4A3525] bg-[#E8D5BE] ${
-                compactLevel >= 1 ? 'p-0.5' : 'p-1.5 lg:p-2'
+              className={`rounded-lg bg-[#C8A177]/45 ${
+                compactLevel >= 1 ? 'p-0.5' : 'p-1'
               }`}
             >
               <div
@@ -803,7 +912,9 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   {/* 道具渲染（圖片與文字分區堆疊，絕不重疊遮字） */}
                   {asset && !isBeingDragged && (
                     <div
-                      className={`pointer-events-none relative flex h-[86%] w-[86%] flex-col items-center justify-between overflow-hidden rounded-lg border-2 py-0.5 ${
+                      className={`pointer-events-none relative flex h-[88%] w-[88%] flex-col items-center justify-between overflow-hidden rounded-lg border-2 py-0.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.65)] ${
+                        juicedCells.has(cellKey) ? 'animate-tile-squash' : ''
+                      } ${
                         spawner
                           ? spawner.line === 'tea'
                             ? 'border-[#5C8D4A] bg-[#E8F4DC]'
@@ -841,6 +952,22 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                             : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
                       </span>
                     </div>
+                  )}
+
+                  {/* 合成 / 出料星芒粒子爆發 */}
+                  {juicedCells.has(cellKey) && !isBeingDragged && (
+                    <svg
+                      viewBox="0 0 48 48"
+                      aria-hidden="true"
+                      className="animate-sparkle-burst pointer-events-none absolute top-1/2 left-1/2 z-30 h-[125%] w-[125%]"
+                    >
+                      <circle cx="8" cy="10" r="2.8" fill="#F4B942" stroke="#4A3525" strokeWidth="1.2" />
+                      <circle cx="40" cy="10" r="2.5" fill="#E85D4A" stroke="#4A3525" strokeWidth="1.2" />
+                      <circle cx="6" cy="26" r="2.2" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.2" />
+                      <circle cx="42" cy="28" r="2.6" fill="#F4B942" stroke="#4A3525" strokeWidth="1.2" />
+                      <circle cx="14" cy="40" r="2.4" fill="#A8D8EA" stroke="#4A3525" strokeWidth="1.2" />
+                      <circle cx="34" cy="40" r="2.5" fill="#FFF3C4" stroke="#4A3525" strokeWidth="1.2" />
+                    </svg>
                   )}
 
                   {/* Day 1 點擊工作台提示角標 */}
