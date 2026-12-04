@@ -204,9 +204,10 @@ function buildCatShrine(level: number): Container {
 
   const label = new Text({
     text: level >= 3 ? '🐱✨' : '🐱',
+    resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: 'bold',
       fill: DIORAMA_COLORS.outline,
     }),
@@ -289,27 +290,29 @@ export function createStreetEventNode(
   g.stroke({ width: 2.5, color: DIORAMA_COLORS.outline });
 
   // Alert / action badge
-  g.roundRect(-22, -40, 44, 16, 8);
+  g.roundRect(-26, -42, 52, 18, 9);
   g.fill(isThief ? DIORAMA_COLORS.vermilion : DIORAMA_COLORS.cream);
   g.stroke({ width: 2, color: DIORAMA_COLORS.outline });
 
   const badgeText = new Text({
     text: isThief ? '⚠️ 偷茶賊' : '📜 傳單',
+    resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 9,
+      fontSize: 11,
       fontWeight: 'bold',
       fill: isThief ? DIORAMA_COLORS.paperBg : DIORAMA_COLORS.outline,
     }),
   });
   badgeText.anchor.set(0.5);
-  badgeText.position.set(0, -32);
+  badgeText.position.set(0, -33);
 
   const faceText = new Text({
     text: isThief ? 'Ò_Ó' : '^▽^',
+    resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 9,
+      fontSize: 10,
       fontWeight: 'bold',
       fill: DIORAMA_COLORS.outline,
     }),

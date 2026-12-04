@@ -89,8 +89,8 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
 
       {!isMysteryDark && (
         <span
-          className={`rounded border border-[#4A3525] bg-[#FFF8EE] px-1 font-mono font-bold tabular-nums text-[#4A3525] ${
-            compact ? 'text-[9px] leading-tight' : 'text-[10px] lg:text-xs'
+          className={`qh-hud-pill qh-type-tag rounded border border-[#4A3525] bg-[#FFF8EE] text-[#4A3525] ${
+            compact ? 'h-4 px-1 text-[10px]' : 'h-5 px-1.5'
           }`}
         >
           Lv.{def.level}
@@ -98,16 +98,16 @@ function OrderReqChip({ itemId, need, have, discovered, compact = false }: Order
       )}
 
       <span
-        className={`font-black text-[#4A3525] ${
-          compact ? 'text-[10px]' : 'text-xs lg:text-sm'
+        className={`qh-hud-pill font-black text-[#4A3525] ${
+          compact ? 'text-[11px]' : 'qh-type-tag'
         }`}
       >
         {isMysteryDark ? (compact ? '神秘料理' : '神秘暗黑料理') : def.shortLabel}
       </span>
 
       <span
-        className={`rounded px-1 font-mono font-bold tabular-nums ${
-          compact ? 'text-[9px] leading-tight' : 'text-[10px] lg:text-xs'
+        className={`qh-hud-pill qh-type-tag rounded ${
+          compact ? 'h-4 px-1 text-[10px]' : 'h-5 px-1.5'
         } ${
           isFulfilled
             ? 'bg-[#2F6B3D] text-[#FFF8EE]'
@@ -206,21 +206,21 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
     >
       {/* 橫向雙欄端：木質麻繩掛單架標題列 */}
       <div className={isLandscape ? 'flex items-center justify-between px-0.5' : 'hidden'}>
-        <span className="qh-wood-plank inline-flex items-center gap-1 rounded-lg border-2 border-[#4A3525] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
-          <AssetIcon assetKey="ui_order_clip" className="h-3.5 w-3.5 object-contain" />
+        <span className="qh-wood-plank qh-hud-pill qh-type-hud-md h-7 gap-1.5 rounded-lg border-2 border-[#4A3525] px-2.5 text-[#4A3525]">
+          <AssetIcon assetKey="ui_order_clip" className="h-4 w-4 shrink-0 object-contain" />
           <span>出餐夾單繩</span>
         </span>
         <div className="mx-2 flex-1 border-b-2 border-dashed border-[#4A3525]/60" />
-        <span className="rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#4A3525] shadow-[0_1px_0_#4A3525] lg:text-xs">
+        <span className="qh-hud-pill qh-type-hud-md h-7 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 text-[#4A3525] shadow-[0_1px_0_#4A3525]">
           {orders.length} 單
         </span>
       </div>
 
-      {/* 橫向雙欄端（isLandscape）：3 張垂掛鋸齒點單紙條 */}
+      {/* 橫向雙欄端（isLandscape）：每張點單皆垂掛於專屬夾單麻繩下 */}
       <div
         className={
           isLandscape
-            ? `flex flex-1 flex-col justify-between overflow-y-auto pb-2 ${isTight ? 'gap-1.5' : 'gap-2.5'}`
+            ? `flex flex-1 flex-col justify-start overflow-y-auto pb-2 ${isTight ? 'gap-2 pt-1' : 'gap-3 pt-1.5'}`
             : 'hidden'
         }
       >
@@ -232,24 +232,33 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
           const primaryReq = order.requirements[0];
 
           return (
-            <article
-              key={order.id}
-              onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-              className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer items-center justify-between gap-1.5 rounded-t-lg transition ${
-                isTight ? 'p-1.5' : 'gap-2 p-2'
-              } ${
-                ready ? 'animate-ready-bounce bg-[#FFFDF2] ring-2 ring-[#F4B942]' : ''
-              } ${
-                isSelected ? 'ring-2 ring-[#E85D4A]' : ''
-              }`}
-            >
-              {/* 頂部金屬夾／和紙膠帶 */}
-              <span
+            <div key={order.id} className="relative pt-1.5">
+              {/* 每張單據上方皆有一條貫穿的麻繩 */}
+              <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute -top-1.5 left-5 h-2.5 w-7 rounded-sm ${
-                  idx % 2 === 0 ? 'qh-washi-tape -rotate-2' : 'qh-washi-tape-mint rotate-2'
-                }`}
+                className="pointer-events-none absolute top-1.5 right-1 left-1 border-t-2 border-dashed border-[#4A3525]/55"
               />
+              <article
+                onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
+                className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer items-center justify-between gap-1.5 rounded-t-lg transition ${
+                  isTight ? 'p-1.5' : 'gap-2 p-2'
+                } ${
+                  ready ? 'animate-ready-bounce bg-[#FFFDF2] ring-2 ring-[#F4B942]' : ''
+                } ${
+                  isSelected ? 'ring-2 ring-[#E85D4A]' : ''
+                }`}
+              >
+                {/* 夾住麻繩的實體木夾／和紙膠帶 */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -top-2.5 left-5 h-3.5 w-7 rounded-sm ${
+                    idx % 2 === 0 ? 'qh-washi-tape -rotate-2' : 'qh-washi-tape-mint rotate-2'
+                  }`}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-2.5 right-6 h-3.5 w-3 rounded-sm border border-[#4A3525] bg-[#C89B6E] shadow-[0_1px_0_#4A3525]"
+                />
 
               {/* 出餐紅印蓋章動畫 */}
               {isStamping && stampFeedback && (
@@ -273,17 +282,17 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                   <CustomerAvatarSvg customerName={order.customerName} size={isTight ? 32 : 42} />
                 </div>
                 <div className="flex min-w-0 flex-col">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <h3 className={`font-black text-[#4A3525] ${isTight ? 'text-xs' : 'text-sm'}`}>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className={`font-black leading-none text-[#4A3525] ${isTight ? 'text-xs' : 'text-sm'}`}>
                       {order.customerName}
                     </h3>
                     {hasRush && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full border-2 border-[#4A3525] bg-[#B83A2A] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#FFF8EE]">
-                        <AssetIcon assetKey="ui_fever_flame" className="h-3 w-3 object-contain" />
+                      <span className="qh-hud-pill qh-type-tag h-6 gap-1 rounded-full border-2 border-[#4A3525] bg-[#B83A2A] px-2 text-[#FFF8EE]">
+                        <AssetIcon assetKey="ui_fever_flame" className="h-3.5 w-3.5 shrink-0 object-contain" />
                         <span>急單 {order.rushStepsLeft}步</span>
                       </span>
                     )}
-                    <span className="inline-flex items-center rounded-full border border-[#4A3525] bg-[#A8D8EA] px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-[#4A3525] lg:text-[11px]">
+                    <span className="qh-hud-pill qh-type-tag h-6 rounded-full border border-[#4A3525] bg-[#A8D8EA] px-2 text-[#4A3525]">
                       +{order.bonusChips} 靈石
                     </span>
                   </div>
@@ -326,6 +335,7 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                 </span>
               )}
             </article>
+            </div>
           );
         })}
       </div>

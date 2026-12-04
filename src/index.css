@@ -17,7 +17,7 @@
   --color-success: #2F6B3D;
 
   --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
-  --font-mono: "Sono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
 }
 
 :root {
@@ -480,6 +480,46 @@ body,
 
 .animate-shutter-lift {
   animation: qh-shutter-lift 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Consistent typography & vertical-centered pill primitives */
+.qh-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.qh-type-hud-lg {
+  font-size: 0.9375rem;
+  line-height: 1;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-type-hud-md {
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-type-tag {
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1024px) {
+  .qh-type-hud-lg {
+    font-size: 1rem;
+  }
+  .qh-type-hud-md {
+    font-size: 0.875rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
