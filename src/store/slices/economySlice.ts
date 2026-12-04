@@ -19,7 +19,7 @@ import {
   pickGachaCosmetic,
 } from '../../data';
 import {
-  calculateStageSettleGold,
+  calculateOrderScore as _unusedCalcOrderScore,
   detectSoftlock,
   fulfillOrder,
   generateOrdersForStage,
@@ -33,6 +33,7 @@ import { audioManager } from '../../audio/audioManager';
 import {
   type GameSliceCreator,
   type GameStoreState,
+  checkImmediateSettlement,
   clearScoreAnimTimers,
   extractBoardItemIds,
   getEffectiveSpawners,
@@ -40,7 +41,6 @@ import {
   mergeDiscoveredItems,
   pushScoreAnimTimer,
   saveMetaRetention,
-  saveMetaUnlocked,
   writeAtomicSnapshot,
 } from '../storeHelpers';
 
@@ -53,67 +53,6 @@ function scheduleClearLastScoreBreakdown(clearFn: () => void): void {
     lastScoreBreakdownTimer = null;
     clearFn();
   }, 2200);
-}
-
-function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial<GameStoreState> {
-  const overdraftCfg = getOverdraftConfig(cur.jokers);
-  const settle = calculateStageSettleGold({
-    currentGold: cur.shopGold,
-    stepsLeft: cur.stepsLeft,
-    overdraftStepsUsed: cur.overdraftStepsUsed,
-    overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
-    overdraftInterestFlat: overdraftCfg.interestFlat,
-  });
-  const earned = won ? settle.totalEarned : 0;
-
-  let nextUnlockedTier = cur.unlockedDifficultyTier;
-  let nextGachaTickets = cur.gachaTickets;
-
-  if (won && cur.day >= 7) {
-    saveMetaUnlocked();
-    if (cur.day === 7) {
-      const tierCfg = getDifficultyTier(cur.selectedDifficultyTier);
-      nextUnlockedTier = Math.min(8, Math.max(cur.unlockedDifficultyTier, cur.selectedDifficultyTier + 1));
-      nextGachaTickets = cur.gachaTickets + tierCfg.ticketReward;
-    } else {
-      nextGachaTickets = cur.gachaTickets + 1;
-    }
-    saveMetaRetention({
-      unlockedDifficultyTier: nextUnlockedTier,
-      selectedDifficultyTier: cur.selectedDifficultyTier,
-      gachaTickets: nextGachaTickets,
-      ownedCosmeticIds: cur.ownedCosmeticIds,
-      characterLoadouts: cur.characterLoadouts,
-      shopRenovations: cur.shopRenovations,
-    });
-  }
-
-  const curStage = getStageForDay(cur.day);
-  const clearEp = won && curStage.clearEpisodeId ? EPISODES_BY_ID[curStage.clearEpisodeId] : null;
-
-  return {
-    phase: clearEp ? 'DIALOGUE_LOCK' : 'STAGE_SETTLE',
-    activeEpisode: clearEp ?? null,
-    dialogueLineIndex: 0,
-    activeJokerHighlightIndex: null,
-    resolvingBreakdown: null,
-    shopGold: won ? settle.nextShopGold : cur.shopGold,
-    unlockedDifficultyTier: nextUnlockedTier,
-    gachaTickets: nextGachaTickets,
-    settlement: {
-      won,
-      day: cur.day,
-      stageScore: cur.stageScore,
-      targetScore: cur.targetScore,
-      baseSalary: won ? settle.basePay : 0,
-      stepBonus: won ? settle.stepsBonus : 0,
-      interestBonus: won ? settle.interest : 0,
-      overdraftStepsUsed: cur.overdraftStepsUsed,
-      overdraftPenalty: settle.overdraftPenalty,
-      overdraftInterest: settle.overdraftInterest,
-      totalGoldEarned: earned,
-    },
-  };
 }
 
 export type EconomySlice = Pick<
@@ -135,9 +74,9 @@ export type EconomySlice = Pick<
 >;
 
 export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => ({
-  submitOrder: (orderId) => {
+  submitOrder: (orderId, preferredCell = null) => {
     const state = get();
-    if (state.phase !== 'IDLE') return;
+    if (state.phase !== 'IDLE' && state.phase !== 'DRAGGING') return;
 
     const res = fulfillOrder({
       board: state.board,
@@ -150,35 +89,36 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       starterId: state.starterId,
       stepsLeft: state.stepsLeft,
       isFeverActive: state.feverRemainingMs > 0,
+      preferredCell,
       prng: state.prngState,
     });
 
-    if (!res.success || !res.breakdown) return;
+    if (!res.success || !res.breakdown) {
+      if (state.phase === 'DRAGGING') {
+        set({ phase: 'IDLE', draggingFrom: null, dragHoveredOrderId: null });
+      }
+      return;
+    }
 
     const breakdown = res.breakdown;
-    const nextStageScore = state.stageScore + breakdown.finalScore;
-
-    set({
-      board: res.board,
-      orders: res.orders,
-      prngState: res.prng,
-      stageScore: nextStageScore,
-      feverCharge: Math.min(100, state.feverCharge + 20),
-      resolvingBreakdown: breakdown,
-      lastScoreBreakdown: breakdown,
-      highlightedSpawnerId: null,
-      activeJokerHighlightIndex: breakdown.jokerSteps.length > 0 ? 0 : null,
-      phase: breakdown.jokerSteps.length > 0 ? 'RESOLVING_MERGE' : 'IDLE',
-    });
-
-    scheduleClearLastScoreBreakdown(() => {
-      set({ lastScoreBreakdown: null });
-    });
 
     const finishResolution = () => {
       clearScoreAnimTimers();
+      const latest = get();
+      if (latest.pendingStageScoreDelta !== 0) {
+        set({
+          stageScore: latest.stageScore + latest.pendingStageScoreDelta,
+          pendingStageScoreDelta: 0,
+        });
+      }
       const cur = get();
-      const won = cur.stageScore >= cur.targetScore;
+      const settlePatch = checkImmediateSettlement(cur);
+      if (settlePatch) {
+        set(settlePatch);
+        writeAtomicSnapshot(get());
+        return;
+      }
+
       const overdraftCfg = getOverdraftConfig(cur.jokers);
       const report = detectSoftlock({
         board: cur.board,
@@ -188,15 +128,13 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         maxOverdraftSteps: overdraftCfg.maxOverdraftSteps,
       });
 
-      if (won || report.shouldSettleStage) {
-        set(buildSettlementPatch(cur, won));
-        return;
-      }
-
       set({
         phase: 'IDLE',
+        scoreAnimStage: 'IDLE',
         activeJokerHighlightIndex: null,
+        activeJokerStepIndex: null,
         resolvingBreakdown: null,
+        pendingStageScoreDelta: 0,
         softlockWarning: report.highlightRecycleBin,
       });
       writeAtomicSnapshot(get());
@@ -204,23 +142,107 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     };
 
     if (breakdown.jokerSteps.length === 0) {
+      set({
+        board: res.board,
+        orders: res.orders,
+        prngState: res.prng,
+        stageScore: state.stageScore + breakdown.finalScore,
+        feverCharge: Math.min(100, state.feverCharge + 20),
+        resolvingBreakdown: null,
+        lastScoreBreakdown: breakdown,
+        pendingStageScoreDelta: 0,
+        scoreAnimStage: 'IDLE',
+        activeJokerHighlightIndex: null,
+        activeJokerStepIndex: null,
+        highlightedSpawnerId: null,
+        draggingFrom: null,
+        dragHoveredOrderId: null,
+      });
+      scheduleClearLastScoreBreakdown(() => {
+        set({ lastScoreBreakdown: null });
+      });
       finishResolution();
       return;
     }
 
-    const { jokerHighlightStepMs, jokerSettleDelayMs } = getTuning();
-    clearScoreAnimTimers();
-    breakdown.jokerSteps.forEach((_, idx) => {
-      const t = window.setTimeout(() => {
-        audioManager.playSfx('sfx_joker_trigger', { comboStep: idx + 1 });
-        set({ activeJokerHighlightIndex: idx });
-      }, idx * jokerHighlightStepMs);
-      pushScoreAnimTimer(t);
+    set({
+      board: res.board,
+      orders: res.orders,
+      prngState: res.prng,
+      feverCharge: Math.min(100, state.feverCharge + 20),
+      resolvingBreakdown: breakdown,
+      lastScoreBreakdown: null,
+      pendingStageScoreDelta: breakdown.finalScore,
+      highlightedSpawnerId: null,
+      draggingFrom: null,
+      dragHoveredOrderId: null,
+      phase: 'RESOLVING_MERGE',
+      scoreAnimStage: 'BASE',
+      activeJokerHighlightIndex: null,
+      activeJokerStepIndex: null,
     });
-    const endTimer = window.setTimeout(
-      finishResolution,
-      breakdown.jokerSteps.length * jokerHighlightStepMs + jokerSettleDelayMs
-    );
+
+    const { jokerHighlightStepMs, jokerSettleDelayMs } = getTuning();
+    const baseDurationMs = 350;
+    const skipStepMs = Math.max(180, Math.round(jokerHighlightStepMs * 0.38));
+    clearScoreAnimTimers();
+
+    let t = baseDurationMs;
+    let triggeredCount = 0;
+
+    breakdown.jokerSteps.forEach((step, i) => {
+      const triggerAt = t;
+      if (step.triggered) {
+        triggeredCount += 1;
+      }
+      const comboStep = triggeredCount;
+      const timerId = window.setTimeout(() => {
+        if (step.triggered) {
+          audioManager.playSfx('sfx_joker_trigger', { comboStep });
+        }
+        set({
+          scoreAnimStage: 'JOKER',
+          activeJokerHighlightIndex: step.slotIndex,
+          activeJokerStepIndex: i,
+        });
+      }, triggerAt);
+      pushScoreAnimTimer(timerId);
+      t += step.triggered ? jokerHighlightStepMs : skipStepMs;
+    });
+
+    if ((breakdown.rushMult ?? 1) > 1 || breakdown.feverMult > 1) {
+      const postAt = t;
+      const postCombo = triggeredCount + 1;
+      const postTimer = window.setTimeout(() => {
+        audioManager.playSfx('sfx_joker_trigger', { comboStep: postCombo });
+        set({
+          scoreAnimStage: 'POST_MULT',
+          activeJokerHighlightIndex: null,
+          activeJokerStepIndex: null,
+        });
+      }, postAt);
+      pushScoreAnimTimer(postTimer);
+      t += 380;
+    }
+
+    const finalSlamTimer = window.setTimeout(() => {
+      const cur = get();
+      audioManager.playSfx('sfx_coin_cascade');
+      set({
+        stageScore: cur.stageScore + cur.pendingStageScoreDelta,
+        pendingStageScoreDelta: 0,
+        scoreAnimStage: 'FINAL',
+        activeJokerHighlightIndex: null,
+        activeJokerStepIndex: null,
+        lastScoreBreakdown: breakdown,
+      });
+      scheduleClearLastScoreBreakdown(() => {
+        set({ lastScoreBreakdown: null });
+      });
+    }, t);
+    pushScoreAnimTimer(finalSlamTimer);
+
+    const endTimer = window.setTimeout(finishResolution, t + jokerSettleDelayMs);
     pushScoreAnimTimer(endTimer);
   },
 
@@ -228,12 +250,29 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     const state = get();
     if (state.phase !== 'RESOLVING_MERGE') return;
     clearScoreAnimTimers();
-    const won = state.stageScore >= state.targetScore;
-    if (won) {
-      set(buildSettlementPatch(state, true));
+    const committedScore = state.stageScore + state.pendingStageScoreDelta;
+    const finalBreakdown = state.resolvingBreakdown ?? state.lastScoreBreakdown;
+    set({
+      stageScore: committedScore,
+      pendingStageScoreDelta: 0,
+      lastScoreBreakdown: finalBreakdown,
+      scoreAnimStage: 'IDLE',
+      activeJokerHighlightIndex: null,
+      activeJokerStepIndex: null,
+      resolvingBreakdown: null,
+    });
+    if (finalBreakdown) {
+      scheduleClearLastScoreBreakdown(() => {
+        set({ lastScoreBreakdown: null });
+      });
+    }
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
       return;
     }
-    set({ phase: 'IDLE', activeJokerHighlightIndex: null, resolvingBreakdown: null });
+    set({ phase: 'IDLE' });
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
   },

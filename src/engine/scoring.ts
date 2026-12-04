@@ -231,6 +231,166 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   };
 }
 
+export interface OrderScoreEstimate {
+  minScore: number;
+  maxScore: number;
+  hasRandomness: boolean;
+  minChips: number;
+  maxChips: number;
+  minMult: number;
+  maxMult: number;
+  rushMult: number;
+  terrainMult: number;
+  feverMult: number;
+}
+
+/**
+ * Pure deterministic score estimator (does not consume PRNG).
+ * Probability-based Jokers produce a min..max range while preserving exact rounding.
+ */
+export function estimateOrderScore(
+  params: Omit<CalculateScoreParams, 'prng'>
+): OrderScoreEstimate {
+  const {
+    order,
+    matchedCells,
+    board,
+    jokers,
+    recipeLevels,
+    starterId,
+    stepsLeft,
+    isFeverActive,
+    coopResonanceMult = 1.0,
+  } = params;
+
+  const orderItems: ItemDefinition[] = [];
+  let baseChips = order.bonusChips;
+  let baseMult = 0;
+
+  for (const req of order.requirements) {
+    const def = ITEMS_BY_ID[req.itemId];
+    if (!def) continue;
+    const stats = getItemRecipeStats(def, recipeLevels);
+    for (let i = 0; i < req.count; i++) {
+      orderItems.push(def);
+      baseChips += stats.score;
+      baseMult += stats.mult;
+    }
+  }
+  if (baseMult <= 0) baseMult = 1;
+
+  let terrainMult = 1.0;
+  for (const cell of matchedCells) {
+    if (cell.spiritInfused) {
+      terrainMult *= 1.5;
+    }
+    if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
+      const def = ITEMS_BY_ID[cell.itemId];
+      if (def?.line === 'dark_cuisine') {
+        terrainMult *= 3.0;
+      }
+    }
+  }
+
+  const starter = STARTERS_BY_ID[starterId];
+  const hasDarkCuisine = orderItems.some((it) => it.line === 'dark_cuisine');
+  if (hasDarkCuisine && starter.darkCuisineMult > 1) {
+    terrainMult *= starter.darkCuisineMult;
+  }
+
+  const emptyCells = countEmptyPlayableCells(board);
+  const maxLevel = orderItems.reduce((m, it) => Math.max(m, it.level), 0);
+
+  let minAddedChips = 0;
+  let minAddedMult = 0;
+  let minJokerMulMult = 1.0;
+
+  let maxAddedChips = 0;
+  let maxAddedMult = 0;
+  let maxJokerMulMult = 1.0;
+
+  let hasRandomness = false;
+  const dummyPrng: PrngState = { seed: 'estimate', state: 0, calls: 0 };
+
+  for (const jokerId of jokers) {
+    const joker = JOKERS_BY_ID[jokerId];
+    if (!joker) continue;
+
+    if (joker.condition.kind === 'probability_min_level') {
+      if (maxLevel >= joker.condition.minLevel) {
+        hasRandomness = true;
+        if (joker.effectType === 'add_chips') {
+          maxAddedChips += joker.value;
+        } else if (joker.effectType === 'add_mult') {
+          maxAddedMult += joker.value;
+        } else if (joker.effectType === 'mul_mult') {
+          maxJokerMulMult *= joker.value;
+        }
+      }
+      continue;
+    }
+
+    const evalRes = evaluateJokerCondition({
+      condition: joker.condition,
+      orderItems,
+      emptyCells,
+      stepsLeft,
+      isFeverActive,
+      prng: dummyPrng,
+    });
+
+    if (evalRes.triggered) {
+      if (joker.effectType === 'add_chips') {
+        const d = joker.value * evalRes.multiplierCount;
+        minAddedChips += d;
+        maxAddedChips += d;
+      } else if (joker.effectType === 'add_mult') {
+        const d = joker.value * evalRes.multiplierCount;
+        minAddedMult += d;
+        maxAddedMult += d;
+      } else if (joker.effectType === 'mul_mult') {
+        minJokerMulMult *= joker.value;
+        maxJokerMulMult *= joker.value;
+      }
+    }
+  }
+
+  const feverMult = isFeverActive ? 2.0 : 1.0;
+  const rushMult =
+    order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
+      ? order.rushMult
+      : 1.0;
+
+  const minProductMult =
+    terrainMult * minJokerMulMult * feverMult * rushMult * coopResonanceMult;
+  const maxProductMult =
+    terrainMult * maxJokerMulMult * feverMult * rushMult * coopResonanceMult;
+
+  const minChips = Math.round(baseChips + minAddedChips);
+  const maxChips = Math.round(baseChips + maxAddedChips);
+  const minMult = Number(((baseMult + minAddedMult) * minProductMult).toFixed(2));
+  const maxMult = Number(((baseMult + maxAddedMult) * maxProductMult).toFixed(2));
+
+  const rawMin = (baseChips + minAddedChips) * (baseMult + minAddedMult) * minProductMult;
+  const rawMax = (baseChips + maxAddedChips) * (baseMult + maxAddedMult) * maxProductMult;
+
+  const minScore = Number.isFinite(rawMin) ? Math.max(0, Math.round(rawMin)) : 0;
+  const maxScore = Number.isFinite(rawMax) ? Math.max(0, Math.round(rawMax)) : 0;
+
+  return {
+    minScore,
+    maxScore,
+    hasRandomness,
+    minChips,
+    maxChips,
+    minMult,
+    maxMult,
+    rushMult,
+    terrainMult: Number(terrainMult.toFixed(2)),
+    feverMult,
+  };
+}
+
 /**
  * Reorder Jokers left-to-right (drag-and-drop support).
  */

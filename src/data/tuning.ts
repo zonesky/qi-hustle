@@ -21,8 +21,8 @@ const TUNING_BOUNDS: Record<keyof TuningConfig, TuningBounds> = {
   dragThresholdPx: { min: 2, max: 32 },
   tapMaxDurationMs: { min: 60, max: 500 },
   idleHintDelayMs: { min: 1000, max: 20000 },
-  jokerHighlightStepMs: { min: 40, max: 600 },
-  jokerSettleDelayMs: { min: 40, max: 800 },
+  jokerHighlightStepMs: { min: 40, max: 1200 },
+  jokerSettleDelayMs: { min: 40, max: 1200 },
   hapticPulseMs: { min: 5, max: 60 },
   sfxMaxPlaybackRate: { min: 1.0, max: 2.0 },
 };

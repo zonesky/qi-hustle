@@ -292,7 +292,7 @@ async function main(): Promise<void> {
         return t;
       });
       const tuningVerified =
-        tuningAfter.dragThresholdPx === 6 && tuningAfter.jokerHighlightStepMs === 110;
+        tuningAfter.dragThresholdPx === 6 && tuningAfter.jokerHighlightStepMs === 320;
       await page.waitForTimeout(300);
       uiAudits.push(await runUiDesignAudit(page, 'mobile_day3_jokers'));
       await page.screenshot({ path: path.join(FRAMES_DIR, '06_day3_jokers_tuning.png') });

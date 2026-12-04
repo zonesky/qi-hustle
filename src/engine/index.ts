@@ -53,16 +53,19 @@ export {
 
 export {
   calculateOrderScore,
+  estimateOrderScore,
   reorderJokers,
   getOverdraftConfig,
   calculateStageSettleGold,
   formatCompactNumber,
   type CalculateScoreParams,
   type CalculateScoreResult,
+  type OrderScoreEstimate,
 } from './scoring';
 
 export {
   getAllowedItemLines,
+  getCellValueMultiplier,
   generateOrderForSlot,
   generateOrdersForStage,
   tickOrderRushTimers,

@@ -2,6 +2,7 @@ import { ITEMS, ITEMS_BY_ID, JOKERS, SPAWNERS_BY_ID } from '../data';
 import type {
   BoardCell,
   CustomerOrder,
+  GridCoord,
   ItemLine,
   JokerDefinition,
   OrderRequirement,
@@ -194,11 +195,32 @@ export function generateOrdersForStage(params: {
 }
 
 /**
+ * Compute the terrain/infusion multiplier of a single board cell for value-based auto-pick.
+ */
+export function getCellValueMultiplier(cell: BoardCell): number {
+  let mult = 1.0;
+  if (cell.spiritInfused) {
+    mult *= 1.5;
+  }
+  if (
+    cell.terrain === 'TOXIC_MIST' &&
+    cell.itemId &&
+    ITEMS_BY_ID[cell.itemId]?.line === 'dark_cuisine'
+  ) {
+    mult *= 3.0;
+  }
+  return mult;
+}
+
+/**
  * Check if an order can be fulfilled using unlocked items on playable cells.
+ * When preferredCell is provided, that cell must be a valid non-spawner item needed by the order
+ * and is consumed first; remaining requirements pick the highest-value cells deterministically.
  */
 export function canFulfillOrder(
   board: BoardCell[][],
-  order: CustomerOrder
+  order: CustomerOrder,
+  preferredCell?: GridCoord | null
 ): {
   canFulfill: boolean;
   matchedCells: BoardCell[];
@@ -217,21 +239,51 @@ export function canFulfillOrder(
 
   const usedCoords = new Set<string>();
   const matchedCells: BoardCell[] = [];
+  const remainingByReq = order.requirements.map((req) => ({
+    itemId: req.itemId,
+    needed: req.count,
+  }));
 
-  for (const req of order.requirements) {
-    let needed = req.count;
-    for (const cell of available) {
-      if (needed <= 0) break;
-      const key = `${cell.row},${cell.col}`;
-      if (usedCoords.has(key)) continue;
-      if (cell.itemId === req.itemId) {
-        usedCoords.add(key);
-        matchedCells.push(cell);
-        needed--;
-      }
-    }
-    if (needed > 0) {
+  if (preferredCell) {
+    const pref = available.find(
+      (c) => c.row === preferredCell.row && c.col === preferredCell.col
+    );
+    if (!pref || !pref.itemId) {
       return { canFulfill: false, matchedCells: [] };
+    }
+    const matchingReq = remainingByReq.find(
+      (r) => r.itemId === pref.itemId && r.needed > 0
+    );
+    if (!matchingReq) {
+      return { canFulfill: false, matchedCells: [] };
+    }
+    usedCoords.add(`${pref.row},${pref.col}`);
+    matchedCells.push(pref);
+    matchingReq.needed -= 1;
+  }
+
+  for (const req of remainingByReq) {
+    if (req.needed <= 0) continue;
+    const candidates = available
+      .filter((cell) => {
+        const key = `${cell.row},${cell.col}`;
+        return !usedCoords.has(key) && cell.itemId === req.itemId;
+      })
+      .sort((a, b) => {
+        const diff = getCellValueMultiplier(b) - getCellValueMultiplier(a);
+        if (diff !== 0) return diff;
+        if (a.row !== b.row) return a.row - b.row;
+        return a.col - b.col;
+      });
+
+    if (candidates.length < req.needed) {
+      return { canFulfill: false, matchedCells: [] };
+    }
+
+    for (let i = 0; i < req.needed; i++) {
+      const cell = candidates[i];
+      usedCoords.add(`${cell.row},${cell.col}`);
+      matchedCells.push(cell);
     }
   }
 
@@ -261,6 +313,7 @@ export function fulfillOrder(params: {
   stepsLeft: number;
   isFeverActive: boolean;
   coopResonanceMult?: number;
+  preferredCell?: GridCoord | null;
   prng: PrngState;
 }): FulfillOrderResult {
   const targetOrder = params.orders.find((o) => o.id === params.orderId);
@@ -274,7 +327,7 @@ export function fulfillOrder(params: {
     };
   }
 
-  const check = canFulfillOrder(params.board, targetOrder);
+  const check = canFulfillOrder(params.board, targetOrder, params.preferredCell);
   if (!check.canFulfill) {
     return {
       success: false,

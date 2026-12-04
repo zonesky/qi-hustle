@@ -3,8 +3,8 @@
     "dragThresholdPx": 8,
     "tapMaxDurationMs": 150,
     "idleHintDelayMs": 5000,
-    "jokerHighlightStepMs": 180,
-    "jokerSettleDelayMs": 220,
+    "jokerHighlightStepMs": 560,
+    "jokerSettleDelayMs": 550,
     "hapticPulseMs": 15,
     "sfxMaxPlaybackRate": 1.6
   },
@@ -22,8 +22,8 @@
       "dragThresholdPx": 6,
       "tapMaxDurationMs": 140,
       "idleHintDelayMs": 3500,
-      "jokerHighlightStepMs": 110,
-      "jokerSettleDelayMs": 140,
+      "jokerHighlightStepMs": 320,
+      "jokerSettleDelayMs": 320,
       "hapticPulseMs": 12,
       "sfxMaxPlaybackRate": 1.6
     }

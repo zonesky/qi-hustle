@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useGameStore } from '../../store/useGameStore';
 import { getStageForDay } from '../../data';
+import { canFulfillOrder, estimateOrderScore } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
 import type { CompactLevel } from '../../hooks/useViewportLayout';
@@ -64,6 +65,17 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const endFever = useGameStore((s) => s.endFever);
   const resolvingBreakdown = useGameStore((s) => s.resolvingBreakdown);
   const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
+  const scoreAnimStage = useGameStore((s) => s.scoreAnimStage);
+  const activeJokerStepIndex = useGameStore((s) => s.activeJokerStepIndex);
+  const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
+  const draggingFrom = useGameStore((s) => s.draggingFrom);
+  const dragHoveredOrderId = useGameStore((s) => s.dragHoveredOrderId);
+  const board = useGameStore((s) => s.board);
+  const orders = useGameStore((s) => s.orders);
+  const jokers = useGameStore((s) => s.jokers);
+  const recipeLevels = useGameStore((s) => s.recipeLevels);
+  const starterId = useGameStore((s) => s.starterId);
+  const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
   const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
   const setShowGachaDressing = useGameStore((s) => s.setShowGachaDressing);
   const gachaTickets = useGameStore((s) => s.gachaTickets);
@@ -73,18 +85,92 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const isEndless = day > 7 || Boolean(stage.isEndless);
   const progressPct = Math.min(100, Math.round((stageScore / Math.max(1, targetScore)) * 100));
   const showFever = unlockedUiFeatures.includes('fever_shaker_bar') || day >= 3;
-  const activeBreakdown = resolvingBreakdown ?? lastScoreBreakdown;
-  const displayChips = activeBreakdown
-    ? activeBreakdown.baseChips + activeBreakdown.addedChips
-    : 0;
-  const displayMult = activeBreakdown
-    ? Number(
-        (
-          (activeBreakdown.baseMult + activeBreakdown.addedMult) *
-          activeBreakdown.productMult
-        ).toFixed(2)
+
+  let chipsDisplay = '0';
+  let multDisplay = '1';
+  let rightStatus = '交單計分';
+  let showGoldResult = false;
+  let rushMultValue: number | undefined;
+  let animKey = 'idle';
+
+  if (phase === 'RESOLVING_MERGE' && resolvingBreakdown) {
+    rushMultValue = resolvingBreakdown.rushMult;
+    if (scoreAnimStage === 'BASE') {
+      chipsDisplay = String(resolvingBreakdown.baseChips);
+      multDisplay = String(
+        Number((resolvingBreakdown.baseMult * resolvingBreakdown.terrainMult).toFixed(2))
+      );
+      rightStatus = '基礎計分';
+      animKey = `base-${chipsDisplay}-${multDisplay}`;
+    } else if (scoreAnimStage === 'JOKER') {
+      const step = resolvingBreakdown.jokerSteps[activeJokerStepIndex ?? 0];
+      chipsDisplay = String(step?.chipsAfter ?? resolvingBreakdown.baseChips);
+      multDisplay = String(step?.multAfter ?? resolvingBreakdown.baseMult);
+      rightStatus = step ? (step.triggered ? step.jokerName : `${step.jokerName}·未觸發`) : '法寶加成';
+      animKey = `joker-${activeJokerStepIndex}-${chipsDisplay}-${multDisplay}`;
+    } else if (scoreAnimStage === 'POST_MULT') {
+      chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
+      multDisplay = String(
+        Number(
+          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+            resolvingBreakdown.productMult).toFixed(2)
+        )
+      );
+      rightStatus = '急單／狂熱加成!';
+      animKey = `post-${chipsDisplay}-${multDisplay}`;
+    } else {
+      chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
+      multDisplay = String(
+        Number(
+          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+            resolvingBreakdown.productMult).toFixed(2)
+        )
+      );
+      rightStatus = `+${resolvingBreakdown.finalScore}`;
+      showGoldResult = true;
+      animKey = `final-${resolvingBreakdown.finalScore}`;
+    }
+  } else if (phase === 'DRAGGING' && dragHoveredOrderId && draggingFrom) {
+    const hoveredOrder = orders.find((o) => o.id === dragHoveredOrderId);
+    if (hoveredOrder) {
+      const check = canFulfillOrder(board, hoveredOrder, draggingFrom);
+      if (check.canFulfill) {
+        const est = estimateOrderScore({
+          order: hoveredOrder,
+          matchedCells: check.matchedCells,
+          board,
+          jokers,
+          recipeLevels,
+          starterId,
+          stepsLeft,
+          isFeverActive: feverRemainingMs > 0,
+        });
+        rushMultValue = est.rushMult > 1 ? est.rushMult : undefined;
+        chipsDisplay =
+          est.minChips !== est.maxChips ? `${est.minChips}~${est.maxChips}` : String(est.minChips);
+        multDisplay =
+          est.minMult !== est.maxMult ? `${est.minMult}~${est.maxMult}` : String(est.minMult);
+        rightStatus =
+          est.hasRandomness && est.minScore !== est.maxScore
+            ? `預計 +${est.minScore}~${est.maxScore}`
+            : `預計 +${est.minScore}`;
+        showGoldResult = true;
+        animKey = `preview-${hoveredOrder.id}-${rightStatus}`;
+      }
+    }
+  } else if (lastScoreBreakdown) {
+    rushMultValue = lastScoreBreakdown.rushMult;
+    chipsDisplay = String(lastScoreBreakdown.baseChips + lastScoreBreakdown.addedChips);
+    multDisplay = String(
+      Number(
+        ((lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
+          lastScoreBreakdown.productMult).toFixed(2)
       )
-    : 1;
+    );
+    rightStatus = `+${lastScoreBreakdown.finalScore}`;
+    showGoldResult = true;
+    animKey = `last-${lastScoreBreakdown.finalScore}-${chipsDisplay}-${multDisplay}`;
+  }
 
   useEffect(() => {
     if (phase !== 'FEVER_ACTIVE') return;
@@ -258,39 +344,57 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         </div>
       )}
 
-      {/* 3. Balatro 街機計分木槽（交單時彈跳亮起） */}
+      {/* 3. Balatro 街機計分木槽（交單時逐階跳分 / 拖曳預覽，點擊可跳過） */}
       <motion.div
-        key={activeBreakdown ? `${activeBreakdown.finalScore}-${displayChips}-${displayMult}` : 'idle'}
-        initial={activeBreakdown ? { scale: 0.96, y: 2 } : false}
+        key={animKey}
+        initial={animKey !== 'idle' ? { scale: 0.97, y: 1 } : false}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+        onClick={() => {
+          if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
+        }}
+        title={phase === 'RESOLVING_MERGE' ? '點擊跳過計分動畫' : undefined}
         className={`qh-carved-well qh-type-hud-md flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
+          phase === 'RESOLVING_MERGE' ? 'cursor-pointer ring-2 ring-[#F4B942]' : ''
+        } ${
           isTight ? 'min-h-8 px-1.5 py-0.5' : 'min-h-9 px-2 py-0.5 lg:min-h-10 lg:px-3'
         }`}
       >
         <div className="flex items-center gap-1.5">
-          <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#A8D8EA] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
-            靈石 {displayChips}
-          </span>
+          <motion.span
+            key={`chips-${chipsDisplay}`}
+            initial={animKey !== 'idle' ? { scale: 1.14 } : false}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+            className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#A8D8EA] text-[#4A3525] shadow-[0_1px_0_#4A3525] tabular-nums"
+          >
+            靈石 {chipsDisplay}
+          </motion.span>
           <span className="qh-game-num qh-type-hud-md inline-flex items-center justify-center leading-none">×</span>
-          <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F7A072] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
-            倍率 {displayMult}
-          </span>
-          {activeBreakdown?.rushMult && activeBreakdown.rushMult > 1 && (
+          <motion.span
+            key={`mult-${multDisplay}`}
+            initial={animKey !== 'idle' ? { scale: 1.14 } : false}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+            className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F7A072] text-[#4A3525] shadow-[0_1px_0_#4A3525] tabular-nums"
+          >
+            倍率 {multDisplay}
+          </motion.span>
+          {rushMultValue && rushMultValue > 1 && (
             <span className="qh-tag qh-type-tag rounded-md border border-[#4A3525] bg-[#F4B942] text-[#4A3525] shadow-[0_1px_0_#4A3525]">
               <AssetIcon assetKey="ui_rush_bolt" className="h-4 w-4 shrink-0 object-contain" />
-              <span>×{activeBreakdown.rushMult}</span>
+              <span>×{rushMultValue}</span>
             </span>
           )}
         </div>
 
-        {activeBreakdown ? (
-          <span className="qh-game-num-gold qh-type-hud-lg animate-score-pop inline-flex items-center justify-center leading-none">
-            +{activeBreakdown.finalScore}
+        {showGoldResult ? (
+          <span className="qh-game-num-gold qh-type-hud-lg animate-score-pop inline-flex items-center justify-center leading-none tabular-nums">
+            {rightStatus}
           </span>
         ) : (
-          <span className="qh-type-hud-md inline-flex items-center justify-center leading-none text-[#FFF3C4]">
-            交單計分
+          <span className="qh-type-hud-md inline-flex items-center justify-center truncate leading-none text-[#FFF3C4]">
+            {rightStatus}
           </span>
         )}
       </motion.div>
