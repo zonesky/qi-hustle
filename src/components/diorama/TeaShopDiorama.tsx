@@ -24,6 +24,8 @@ export interface TeaShopDioramaProps {
   onStreetEventTap?: (type: StreetEventType) => void;
 }
 
+const CANVAS_FONT_FAMILY = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+
 const LOGICAL_WIDTH = 430;
 const LOGICAL_HEIGHT = 176;
 
@@ -201,6 +203,7 @@ export function TeaShopDiorama({
           const signText = new Text({
             text: `${streetMeta.fallbackEmoji} 巷口靈茶舖`,
             style: new TextStyle({
+              fontFamily: CANVAS_FONT_FAMILY,
               fontSize: 14,
               fontWeight: 'bold',
               fill: PAPER_BG,
@@ -230,6 +233,7 @@ export function TeaShopDiorama({
         const counterLabel = new Text({
           text: `${counterMeta.fallbackEmoji} 靈茶櫃檯`,
           style: new TextStyle({
+            fontFamily: CANVAS_FONT_FAMILY,
             fontSize: 11,
             fontWeight: 'bold',
             fill: OUTLINE,

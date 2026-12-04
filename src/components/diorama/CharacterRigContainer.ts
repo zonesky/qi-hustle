@@ -4,6 +4,8 @@ import { CHARACTER_RIGS, COSMETIC_ITEMS } from '../../data/gacha';
 import type { AnchorTransform, CharacterLoadout, CosmeticItem, CosmeticSlot } from '../../types/cosmetics';
 import type { ExpressionId } from '../../types/narrative';
 
+const CANVAS_FONT_FAMILY = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+
 const OUTLINE_COLOR = 0x4a3525;
 const PAPER_COLOR = 0xf7efe2;
 const WOOD_COLOR = 0xc89b6e;
@@ -176,6 +178,7 @@ export class CharacterRigContainer extends Container {
     const label = new Text({
       text: `${entry.fallbackEmoji} ${this.characterId}`,
       style: new TextStyle({
+        fontFamily: CANVAS_FONT_FAMILY,
         fontSize: 12,
         fontWeight: 'bold',
         fill: OUTLINE_COLOR,
@@ -199,6 +202,7 @@ export class CharacterRigContainer extends Container {
     const exprText = new Text({
       text: EXPRESSION_LABEL[this.currentExpression],
       style: new TextStyle({
+        fontFamily: CANVAS_FONT_FAMILY,
         fontSize: 14,
         fontWeight: 'bold',
         fill: this.currentExpression === 'rage_shake' ? VERMILION_COLOR : OUTLINE_COLOR,
@@ -244,6 +248,7 @@ export class CharacterRigContainer extends Container {
     const txt = new Text({
       text: item.name.slice(0, 3),
       style: new TextStyle({
+        fontFamily: CANVAS_FONT_FAMILY,
         fontSize: 10,
         fontWeight: 'bold',
         fill: OUTLINE_COLOR,

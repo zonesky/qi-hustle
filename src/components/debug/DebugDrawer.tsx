@@ -46,30 +46,30 @@ export function DebugDrawer() {
           🛠️ Debug
         </button>
       ) : (
-        <div className="w-72 rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3 text-xs text-[#4A3525] shadow-xl">
-          <div className="flex items-center justify-between border-b border-[#C89B6E] pb-1.5">
-            <span className="font-black">
+        <div className="max-h-[80dvh] w-[330px] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3.5 text-sm text-[#4A3525] shadow-xl sm:w-[380px] lg:w-[420px]">
+          <div className="flex items-center justify-between border-b border-[#C89B6E] pb-2">
+            <span className="text-sm font-black lg:text-base">
               開發者控制台 (Day {day} · {phase})
             </span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded border border-[#4A3525] bg-[#F5E6D3] px-1.5 py-0.5 text-[10px] font-bold"
+              className="rounded border border-[#4A3525] bg-[#F5E6D3] px-2.5 py-1 text-xs font-bold"
             >
               關閉
             </button>
           </div>
 
-          <div className="mt-2 space-y-2">
+          <div className="mt-2.5 space-y-2.5">
             <div>
-              <p className="text-[10px] font-bold text-[#8C5E35]">跳轉天數</p>
-              <div className="mt-1 grid grid-cols-7 gap-1">
+              <p className="text-xs font-black text-[#8C5E35] lg:text-sm">跳轉天數</p>
+              <div className="mt-1 grid grid-cols-7 gap-1.5">
                 {[1, 2, 3, 4, 5, 6, 7].map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => debugJumpDay(d)}
-                    className="rounded border border-[#4A3525] bg-[#F7EFE2] py-1 text-[10px] font-black"
+                    className="rounded border border-[#4A3525] bg-[#F7EFE2] py-1.5 text-xs font-black"
                   >
                     D{d}
                   </button>
@@ -78,15 +78,15 @@ export function DebugDrawer() {
             </div>
 
             <div>
-              <p className="text-[10px] font-bold text-[#8C5E35]">生成測試道具</p>
-              <div className="mt-1 flex flex-wrap gap-1">
+              <p className="text-xs font-black text-[#8C5E35] lg:text-sm">生成測試道具</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
                 {['tea_1', 'tea_3', 'tea_5', 'alchemy_1', 'alchemy_3', 'dark_scalp_tea'].map(
                   (id) => (
                     <button
                       key={id}
                       type="button"
                       onClick={() => debugSpawnItem(id)}
-                      className="rounded border border-[#4A3525] bg-[#D8E8C8] px-1.5 py-0.5 text-[10px] font-bold"
+                      className="rounded border border-[#4A3525] bg-[#D8E8C8] px-2 py-1 text-xs font-bold"
                     >
                       +{id}
                     </button>
@@ -96,14 +96,14 @@ export function DebugDrawer() {
             </div>
 
             <div>
-              <p className="text-[10px] font-bold text-[#8C5E35]">加入測試 Joker</p>
-              <div className="mt-1 flex flex-wrap gap-1">
+              <p className="text-xs font-black text-[#8C5E35] lg:text-sm">加入測試 Joker</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
                 {JOKERS.slice(0, 5).map((j) => (
                   <button
                     key={j.id}
                     type="button"
                     onClick={() => debugAddJoker(j.id)}
-                    className="rounded border border-[#4A3525] bg-[#F4B942]/40 px-1.5 py-0.5 text-[10px] font-bold"
+                    className="rounded border border-[#4A3525] bg-[#F4B942]/40 px-2 py-1 text-xs font-bold"
                   >
                     +{j.name.slice(0, 4)}
                   </button>
@@ -111,65 +111,65 @@ export function DebugDrawer() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 pt-1">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => debugAddResources(100, 1000, 100)}
-                className="rounded border border-[#4A3525] bg-[#F4B942] py-1 text-[10px] font-black"
+                className="rounded border border-[#4A3525] bg-[#F4B942] px-2 py-1.5 text-xs font-black"
               >
                 +100步 / +1000金 / 滿Fever
               </button>
               <button
                 type="button"
                 onClick={() => debugTriggerDialogue('ep_day_01_intro')}
-                className="rounded border border-[#4A3525] bg-[#F5E6D3] py-1 text-[10px] font-bold"
+                className="rounded border border-[#4A3525] bg-[#F5E6D3] px-2 py-1.5 text-xs font-bold"
               >
                 觸發 Day1 劇情
               </button>
               <button
                 type="button"
                 onClick={debugTriggerSoftlock}
-                className="rounded border border-[#4A3525] bg-[#E85D4A] py-1 text-[10px] font-black text-[#FFF8EE]"
+                className="rounded border border-[#4A3525] bg-[#E85D4A] px-2 py-1.5 text-xs font-black text-[#FFF8EE]"
               >
                 模擬死局
               </button>
               <button
                 type="button"
                 onClick={debugClearSave}
-                className="rounded border border-[#4A3525] bg-[#8C5E35] py-1 text-[10px] font-black text-[#FFF8EE]"
+                className="rounded border border-[#4A3525] bg-[#8C5E35] px-2 py-1.5 text-xs font-black text-[#FFF8EE]"
               >
                 清空存檔
               </button>
             </div>
 
             <div className="border-t border-[#C89B6E] pt-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setTuningOpen((v) => !v)}
-                  className="text-[10px] font-black text-[#4A3525]"
+                  className="text-xs font-black text-[#4A3525] lg:text-sm"
                 >
                   {tuningOpen ? '▾' : '▸'} 手感熱調 (Tuning)
                 </button>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => applyTuningPreset('default')}
-                    className="rounded border border-[#4A3525] bg-[#F7EFE2] px-1.5 py-0.5 text-[9px] font-bold"
+                    className="rounded border border-[#4A3525] bg-[#F7EFE2] px-2 py-1 text-xs font-bold"
                   >
                     預設
                   </button>
                   <button
                     type="button"
                     onClick={() => applyTuningPreset('snappy')}
-                    className="rounded border border-[#4A3525] bg-[#D8E8C8] px-1.5 py-0.5 text-[9px] font-bold"
+                    className="rounded border border-[#4A3525] bg-[#D8E8C8] px-2 py-1 text-xs font-bold"
                   >
                     爽快加速
                   </button>
                   <button
                     type="button"
                     onClick={() => resetTuning()}
-                    className="rounded border border-[#4A3525] bg-[#F5E6D3] px-1.5 py-0.5 text-[9px] font-bold"
+                    className="rounded border border-[#4A3525] bg-[#F5E6D3] px-2 py-1 text-xs font-bold"
                   >
                     重設
                   </button>
@@ -177,7 +177,7 @@ export function DebugDrawer() {
               </div>
 
               {tuningOpen && (
-                <div className="mt-1.5 space-y-1.5 rounded-lg border border-[#C89B6E] bg-[#F7EFE2] p-2 text-[10px]">
+                <div className="mt-2 space-y-2 rounded-lg border border-[#C89B6E] bg-[#F7EFE2] p-2.5 text-xs">
                   <label className="flex items-center justify-between gap-2">
                     <span>拖曳門檻 ({tuning.dragThresholdPx}px)</span>
                     <input

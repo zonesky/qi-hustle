@@ -740,7 +740,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
           </div>
         ) : day1CoachStep ? (
           <div className="flex w-full items-center justify-center">
-            <span className="qh-wood-plank inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
+            <span className="qh-wood-plank inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3.5 py-1 text-xs font-black text-[#4A3525] lg:px-4 lg:py-1.5 lg:text-sm">
               <span className="h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942]" />
               <span className="truncate">
                 {day1CoachStep === 'spawn'
@@ -972,7 +972,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
                   {/* Day 1 點擊工作台提示角標 */}
                   {day1CoachStep === 'spawn' && spawner && !isBeingDragged && (
-                    <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 text-[9px] leading-none font-black text-[#4A3525] shadow-sm">
+                    <span className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[10px] leading-none font-black text-[#4A3525] shadow-sm lg:text-xs">
                       點我出料
                     </span>
                   )}
