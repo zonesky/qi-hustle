@@ -50,7 +50,7 @@ export function DayGuideModal() {
                 Day {activeDayGuideDay} 巷口布告欄
               </h2>
             </div>
-            <span className="rounded-full border-2 border-[#4A3525] bg-[#F4B942] px-2.5 py-0.5 text-[11px] font-black text-[#4A3525] lg:text-xs">
+            <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
               今日重點
             </span>
           </div>

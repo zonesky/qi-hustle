@@ -1,10 +1,11 @@
 import { Assets, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { CHARACTER_RIGS, COSMETIC_ITEMS } from '../../data/gacha';
+import { PIXI_TEXT_DEFAULTS } from '../../data/uiTokens';
 import type { AnchorTransform, CharacterLoadout, CosmeticItem, CosmeticSlot } from '../../types/cosmetics';
 import type { ExpressionId } from '../../types/narrative';
 
-const CANVAS_FONT_FAMILY = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+const CANVAS_FONT_FAMILY = PIXI_TEXT_DEFAULTS.fontFamily;
 
 const OUTLINE_COLOR = 0x4a3525;
 const PAPER_COLOR = 0xf7efe2;
@@ -252,7 +253,7 @@ export class CharacterRigContainer extends Container {
       resolution: 3,
       style: new TextStyle({
         fontFamily: CANVAS_FONT_FAMILY,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 'bold',
         fill: OUTLINE_COLOR,
       }),

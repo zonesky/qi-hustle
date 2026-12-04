@@ -35,8 +35,8 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 各 Sub-Agent 僅須讀取 `MASTER_PLAN.md` 與自身對應之 `docs/` 詳細規格書，無須載入不相關文件：
 * **Agent A（Architect & Data）**：必讀 `docs/01_WORLDVIEW_NARRATIVE.md`、`docs/02_GAMEPLAY_ENGINE.md`、`docs/03_ART_PAPERDOLL.md`。
 * **Agent B（Headless Engine）**：必讀 `docs/02_GAMEPLAY_ENGINE.md`。
-* **Agent C（Store & Mobile UI）**：必讀 `docs/02_GAMEPLAY_ENGINE.md`。
-* **Agent D（Diorama, Audio & Sandbox）**：必讀 `docs/03_ART_PAPERDOLL.md`、`docs/04_AUDIO_AUTH_DB.md`（第 1～3 節）。
+* **Agent C（Store & Mobile UI）**：必讀 `docs/02_GAMEPLAY_ENGINE.md`、`docs/05_UI_HUD_DESIGN_SYSTEM.md`。
+* **Agent D（Diorama, Audio & Sandbox）**：必讀 `docs/03_ART_PAPERDOLL.md`、`docs/04_AUDIO_AUTH_DB.md`（第 1～3 節）、`docs/05_UI_HUD_DESIGN_SYSTEM.md`。
 * **Agent E（Cloud & Co-op）**：必讀 `docs/04_AUDIO_AUTH_DB.md`（第 4～5 節）。
 
 ---
@@ -55,6 +55,10 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 * **除錯抽屜與自動化橋接**：`DebugDrawer` 與 `window.__qiGame` 僅在 `import.meta.env.DEV` 或 `?debug=1` 載入，正式版須可 Tree-Shaking 移除。
 
 ### 2.1 自動化品質閘道與視覺審查紅線（借鑑 OpenGame Review Rubric）
+* **UI/HUD 設計系統與 12px 字級底線（詳見 `docs/05_UI_HUD_DESIGN_SYSTEM.md`）**：
+  * 全站 DOM 與 PixiJS 單一字體鎖定 `Noto Sans TC`，所有數字強制 `tabular-nums`，嚴禁混用 `Zen Maru Gothic` / `Sono` 或 `#000000`。
+  * 嚴格套用 6 階語意字級（`.qh-type-display` / `title` / `body` / `hud-lg` / `hud-md` / `tag`）與容器高度階梯（`.qh-tag` / `.qh-hud-pill` / `.qh-btn-3d`），**禁止任何 `< 12px`（如 `text-[9px]`、`text-[10px]`、`text-[11px]`）微字級**。
+  * 單行圖文元件必須採 `inline-flex items-center justify-center leading-none`（圖示 `1.25×` 比例 + `shrink-0`），垂直中心偏差 `<= 1.5px`。
 * **雙視口零橫向溢位（`390×844` 與 `1280×800`）**：於手機直式與桌機寬螢幕視口及最高 HUD 密度下，`scrollWidth <= innerWidth + 1`；主要可點擊觸控目標尺寸建議 `≥ 44px`。
 * **首幀非阻塞渲染**：禁止在資源或雲端讀檔完成前卡死首幀；待載入資產須提供安全佔位或漸進式進度顯示。
 * **減敏動態尊重（`prefers-reduced-motion`）**：嚴禁高於 `3 Hz` 之全螢幕閃爍；支援減少動態偏好時應收斂強烈晃動與過場動畫。
@@ -76,7 +80,8 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 ## 4. 驗收標準（Definition of Done）
 
 完成任何開發里程碑後，必須執行對應指令並回報結果：
-1. `npm run build` — 零 TypeScript 與打包錯誤。
-2. `npx tsx tools/balance_sim.ts --runs=1000 --starter=all` — 死局率必須為 `0.0%`，Day 1～3 通關率 `> 90%`。
-3. `.venv/bin/python -c "import PIL, numpy, rembg, pydub; print('ASSET_TOOLS_OK')"` 與 `.venv/bin/python tools/asset_pipeline.py --self-test` — 印出 `ASSET_TOOLS_OK` 與 `ASSET_PIPELINE_SELF_TEST_OK`。
-4. `npm run qa:playtest` — 無頭瀏覽器 `390×844` 試玩全數通過（零 `console.error` / `pageerror`、`window.__qiGame.runSelfTests()` 全過、重整原子快照還原驗證通過），並產出且檢視 `qa_output/playtest_contact_sheet.png`。
+1. `npm run qa:ui` — UI/HUD 設計系統靜態掃描通過（零 `< 12px` 字級、零 `#000000`、零禁用字體）。
+2. `npm run build` — 零 TypeScript 與打包錯誤。
+3. `npx tsx tools/balance_sim.ts --runs=1000 --starter=all` — 死局率必須為 `0.0%`，Day 1～3 通關率 `> 90%`。
+4. `.venv/bin/python -c "import PIL, numpy, rembg, pydub; print('ASSET_TOOLS_OK')"` 與 `.venv/bin/python tools/asset_pipeline.py --self-test` — 印出 `ASSET_TOOLS_OK` 與 `ASSET_PIPELINE_SELF_TEST_OK`。
+5. `npm run qa:playtest` — 無頭瀏覽器 `390×844`、`1280×800`、`800×600` 試玩全數通過（零 `console.error` / `pageerror`、`window.__qiGame.runSelfTests()` 全過、重整原子快照還原驗證通過、執行期 UI Design Audit 全過），並產出且檢視 `qa_output/playtest_contact_sheet.png`。

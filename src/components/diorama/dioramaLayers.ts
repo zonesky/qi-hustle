@@ -1,8 +1,9 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { PIXI_TEXT_DEFAULTS } from '../../data/uiTokens';
 
 export type StreetEventType = 'thief' | 'flyer';
 
-const CANVAS_FONT_FAMILY = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+const CANVAS_FONT_FAMILY = PIXI_TEXT_DEFAULTS.fontFamily;
 
 export const DIORAMA_COLORS = {
   outline: 0x4a3525,
@@ -207,7 +208,7 @@ function buildCatShrine(level: number): Container {
     resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 'bold',
       fill: DIORAMA_COLORS.outline,
     }),
@@ -299,7 +300,7 @@ export function createStreetEventNode(
     resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 'bold',
       fill: isThief ? DIORAMA_COLORS.paperBg : DIORAMA_COLORS.outline,
     }),
@@ -312,7 +313,7 @@ export function createStreetEventNode(
     resolution: 3,
     style: new TextStyle({
       fontFamily: CANVAS_FONT_FAMILY,
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 'bold',
       fill: DIORAMA_COLORS.outline,
     }),

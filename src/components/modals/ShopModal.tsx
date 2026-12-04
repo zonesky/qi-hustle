@@ -326,7 +326,7 @@ export function ShopModal() {
             <div className="flex items-center justify-between gap-2">
               <div className="qh-sticker-shadow-sm flex items-center gap-1.5 rounded-lg border-2 border-[#4A3525] bg-[#C89B6E] px-2 py-1 lg:-rotate-[0.4deg] lg:gap-2 lg:px-3">
                 <span aria-hidden="true" className="hidden h-2 w-2 rounded-full border border-[#4A3525] bg-[#FFF8EE] lg:block" />
-                <span className="rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[11px] font-black text-[#4A3525] lg:border-2 lg:text-xs">
+                <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#F4B942] text-[#4A3525] lg:border-2">
                   Day {day} 結算
                 </span>
                 <h1 id="night-market-title" className="text-sm font-black text-[#4A3525] lg:text-xl">
@@ -424,7 +424,7 @@ export function ShopModal() {
                       aria-hidden="true"
                       className="qh-washi-tape pointer-events-none absolute -top-2 left-6 hidden h-2 w-8 -rotate-3 rounded-sm lg:block"
                     />
-                    <p className="text-[11px] font-bold leading-snug text-[#4A3525] lg:text-center lg:text-xs">
+                    <p className="qh-type-tag font-bold leading-snug text-[#4A3525] lg:text-center">
                       {shopSpeech}
                     </p>
                   </div>
@@ -433,7 +433,7 @@ export function ShopModal() {
                 {/* Chibi Standee: 靈貓掌櫃 */}
                 <div className="absolute right-2 bottom-2 flex flex-col items-center drop-shadow-[0_3px_0_rgba(74,53,37,0.55)] lg:right-4 lg:bottom-3.5">
                   <ShopkeeperCatSvg />
-                  <span className="-mt-1.5 rounded-full border-2 border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[10px] font-black text-[#4A3525] lg:text-xs">
+                  <span className="qh-tag qh-type-tag -mt-1.5 rounded-full border-2 border-[#4A3525] bg-[#F4B942] text-[#4A3525]">
                     靈貓掌櫃
                   </span>
                 </div>
@@ -452,7 +452,7 @@ export function ShopModal() {
                   <h2 className="rounded-sm border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525] lg:text-sm">
                     目前裝備欄 ({jokers.length} / {maxJokerSlots})
                   </h2>
-                  <span className="text-[11px] font-bold text-[#4A3525]">
+                  <span className="qh-type-tag font-bold text-[#4A3525]">
                     點擊可查看或半價出售
                   </span>
                 </div>
@@ -484,7 +484,7 @@ export function ShopModal() {
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-[#4A3525] text-[10px] font-black ${getEffectBadgeColor(def)}`}
+                              className={`qh-type-tag flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-[#4A3525] ${getEffectBadgeColor(def)}`}
                             >
                               {formatJokerEffectBadge(def)}
                             </span>
@@ -492,7 +492,7 @@ export function ShopModal() {
                               {def.name}
                             </span>
                           </div>
-                          <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F7EFE2] px-2 py-0.5 font-mono text-[11px] font-bold text-[#8C5E35]">
+                          <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F7EFE2] font-bold text-[#8C5E35]">
                             賣+{Math.floor(def.costGold * 0.5)}金
                           </span>
                         </button>
@@ -519,10 +519,10 @@ export function ShopModal() {
                           isSel ? 'bg-[#FFF3C4] ring-2 ring-[#E85D4A]' : 'bg-[#FFF8EE]'
                         }`}
                       >
-                        <span className="block font-mono text-[11px] font-bold text-[#B83A2A]">
+                        <span className="qh-type-tag block font-bold tabular-nums text-[#B83A2A]">
                           {formatJokerEffectBadge(def)}
                         </span>
-                        <span className="block truncate text-[10px] font-black text-[#4A3525]">
+                        <span className="qh-type-tag block truncate text-[#4A3525]">
                           {def.name}
                         </span>
                       </button>
@@ -537,7 +537,7 @@ export function ShopModal() {
                     return (
                       <div
                         key={`open-${slotNum}`}
-                        className="flex items-center justify-center rounded-md border-2 border-dashed border-[#4A3525]/50 bg-[#F7EFE2] px-2 py-1.5 text-[11px] font-bold text-[#8C5E35]"
+                        className="qh-type-tag flex items-center justify-center rounded-md border-2 border-dashed border-[#4A3525]/50 bg-[#F7EFE2] px-2 py-1.5 font-bold text-[#8C5E35]"
                       >
                         空位 #{slotNum}（可裝備）
                       </div>
@@ -550,11 +550,9 @@ export function ShopModal() {
                         audioManager.playSfx('sfx_ui_click');
                         setSelected({ kind: 'slot_unlock' });
                       }}
-                      className="flex cursor-pointer items-center justify-center gap-1 rounded-md border-2 border-dashed border-[#4A3525]/55 bg-[#E8D5BE] px-2 py-1.5 text-[11px] font-bold text-[#4A3525] hover:bg-[#FFF3C4]"
+                      className="qh-type-tag flex cursor-pointer items-center justify-center gap-1 rounded-md border-2 border-dashed border-[#4A3525]/55 bg-[#E8D5BE] px-2 py-1.5 font-bold text-[#4A3525] hover:bg-[#FFF3C4]"
                     >
-                      <span>
-                        <AssetIcon assetKey="ui_lock" className="h-3.5 w-3.5 object-contain" />
-                      </span>
+                      <AssetIcon assetKey="ui_lock" className="h-4 w-4 shrink-0 object-contain" />
                       <span>空位 #5（未解鎖）</span>
                     </button>
                   )}
@@ -571,7 +569,7 @@ export function ShopModal() {
                     <span className="text-xs">✨</span>
                     <h2 className="text-xs font-black lg:text-sm">鎮店法寶架（每次交單自動觸發）</h2>
                   </div>
-                  <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
+                  <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] font-bold text-[#4A3525]">
                     點按鈕直接購買 · 永久被動
                   </span>
                 </div>
@@ -637,7 +635,7 @@ export function ShopModal() {
                               }`}
                             />
                             <span
-                              className={`rounded-full border border-[#4A3525] px-1.5 py-0.5 text-[10px] font-black lg:border-2 lg:px-2 lg:text-xs ${getCategoryTagColor(def.categoryTag)}`}
+                              className={`qh-tag qh-type-tag rounded-full border border-[#4A3525] lg:border-2 ${getCategoryTagColor(def.categoryTag)}`}
                             >
                               {def.categoryTag ?? '鎮店法寶'}
                             </span>
@@ -650,10 +648,10 @@ export function ShopModal() {
                               <h3 className="truncate text-xs font-black text-[#4A3525] lg:text-sm">
                                 {def.name}
                               </h3>
-                              <p className="text-[10px] font-bold text-[#8C5E35] lg:text-xs">
+                              <p className="qh-type-tag font-bold text-[#8C5E35]">
                                 {getJokerEffectShort(def)}
                               </p>
-                              <p className="hidden line-clamp-2 text-[10px] leading-tight text-[#4A3525]/80 lg:block lg:text-xs">
+                              <p className="qh-type-tag hidden line-clamp-2 font-bold leading-tight text-[#4A3525]/80 lg:block">
                                 {def.description}
                               </p>
                             </div>
@@ -665,7 +663,7 @@ export function ShopModal() {
                                 e.stopPropagation();
                                 buyJokerNow();
                               }}
-                              className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 font-mono text-[11px] font-black tabular-nums transition lg:border-2 lg:text-xs ${
+                              className={`qh-type-tag inline-flex min-h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-[#4A3525] px-2 py-1 leading-none tabular-nums transition lg:border-2 ${
                                 canBuyNow
                                   ? 'bg-[#F4B942] text-[#4A3525] hover:bg-[#E85D4A] hover:text-[#FFF8EE]'
                                   : 'cursor-not-allowed bg-[#E8D5BE] text-[#8C5E35] opacity-70'
@@ -694,7 +692,7 @@ export function ShopModal() {
                     </span>
                     <h2 className="text-xs font-black lg:text-sm">秘傳食譜與茶料補給</h2>
                   </div>
-                  <span className="rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#4A3525]">
+                  <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] font-bold text-[#4A3525]">
                     永久升級 / 明日戰術補給
                   </span>
                 </div>
@@ -725,11 +723,11 @@ export function ShopModal() {
                           <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
                           <span className="truncate">靈茶食譜 Lv.{teaLv}</span>
                         </span>
-                        <span className="block text-[10px] font-bold text-[#4A3525]/85">
+                        <span className="qh-type-tag mt-0.5 block font-bold text-[#4A3525]/85">
                           基礎+40% / 倍率+0.5
                         </span>
                       </div>
-                      <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
                         {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
                       </span>
                     </button>
@@ -758,11 +756,11 @@ export function ShopModal() {
                           <AssetIcon assetKey="ui_recipe_alchemy_icon" className="h-4 w-4 shrink-0 object-contain" />
                           <span className="truncate">煉丹食譜 Lv.{alchemyLv}</span>
                         </span>
-                        <span className="block text-[10px] font-bold text-[#4A3525]/85">
+                        <span className="qh-type-tag mt-0.5 block font-bold text-[#4A3525]/85">
                           基礎+40% / 倍率+0.5
                         </span>
                       </div>
-                      <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                      <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
                         {shopGold >= RECIPE_UPGRADE_COST ? `升 ${RECIPE_UPGRADE_COST}金` : `${RECIPE_UPGRADE_COST} 金`}
                       </span>
                     </button>
@@ -791,12 +789,12 @@ export function ShopModal() {
                           <AssetIcon assetKey="booster_web_broom" className="h-4 w-4 shrink-0 object-contain" />
                           <span className="truncate">除網掃帚</span>
                         </span>
-                        <span className="block text-[10px] font-bold text-[#8C5E35]">
+                        <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
                           {broomOwned ? '已備妥 ✓' : '明日開局清蛛網'}
                         </span>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full border border-[#4A3525] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums lg:border-2 ${
+                        className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] font-bold lg:border-2 ${
                           broomOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
                         }`}
                       >
@@ -828,11 +826,11 @@ export function ShopModal() {
                             <AssetIcon assetKey="shop_slot_unlock" className="h-4 w-4 shrink-0 object-contain" />
                             <span className="truncate">擴充卡槽券</span>
                           </span>
-                          <span className="block text-[10px] font-bold text-[#8C5E35]">
+                          <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
                             解鎖第 5 法寶槽
                           </span>
                         </div>
-                        <span className="shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#4A3525] lg:border-2">
+                        <span className="qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942] font-bold text-[#4A3525] lg:border-2">
                           {shopGold >= SLOT_UNLOCK_COST ? `買 ${SLOT_UNLOCK_COST}金` : `${SLOT_UNLOCK_COST} 金`}
                         </span>
                       </button>
@@ -860,12 +858,12 @@ export function ShopModal() {
                             <AssetIcon assetKey="booster_tea_pack" className="h-4 w-4 shrink-0 object-contain" />
                             <span className="truncate">特級茶葉包</span>
                           </span>
-                          <span className="block text-[10px] font-bold text-[#8C5E35]">
+                          <span className="qh-type-tag mt-0.5 block font-bold text-[#8C5E35]">
                             {teaPackOwned ? '已備妥 ✓' : '明日開局送2茶'}
                           </span>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full border border-[#4A3525] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums lg:border-2 ${
+                          className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] font-bold lg:border-2 ${
                             teaPackOwned ? 'bg-[#2F6B3D] text-[#FFF8EE]' : 'bg-[#F4B942] text-[#4A3525]'
                           }`}
                         >

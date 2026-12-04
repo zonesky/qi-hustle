@@ -195,7 +195,7 @@ export function ArtSandboxPage() {
     <main className="mx-auto min-h-[100dvh] w-full max-w-[430px] overflow-y-auto border-x-2 border-[#4A3525] bg-[#F7EFE2] p-4 text-[#4A3525]">
       <header className="flex items-center justify-between rounded-2xl border-2 border-[#4A3525] bg-[#C89B6E] px-4 py-3 text-[#F7EFE2]">
         <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase">Gate 1 · Art Sandbox</p>
+          <p className="qh-type-tag tracking-wider uppercase">Gate 1 · Art Sandbox</p>
           <h1 className="text-lg font-extrabold text-[#4A3525]">美術風格簽核樣板間</h1>
         </div>
         <a
@@ -256,13 +256,13 @@ export function ArtSandboxPage() {
                   e.currentTarget.style.display = 'none';
                 }}
               />
-              <span className="mt-1 text-[10px] font-bold text-[#8C5E35]">
+              <span className="qh-type-tag mt-1 font-bold text-[#8C5E35]">
                 AI 素體樣板（#FF00FF 去背）
               </span>
             </div>
             <div className="flex flex-col items-center">
               <BoboGate1Svg expression={expression} />
-              <span className="mt-1 text-[10px] font-bold text-[#8C5E35]">
+              <span className="qh-type-tag mt-1 font-bold text-[#8C5E35]">
                 SVG 表情對照（{expression}）
               </span>
             </div>
@@ -295,7 +295,7 @@ export function ArtSandboxPage() {
                 <span className="mt-1.5 text-xs font-bold">
                   Lv.{item.level} {item.name}
                 </span>
-                <span className="text-[10px] opacity-80">{manifest.fallbackEmoji} 48px</span>
+                <span className="qh-type-tag opacity-80">{manifest.fallbackEmoji} 48px</span>
               </div>
             );
           })}
