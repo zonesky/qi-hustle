@@ -109,6 +109,11 @@ export interface CharacterLoadout {
 
 ### 3.1 防吞色與標準流程
 * **嚴禁純白底與綠幕**：因 `bobo` 與靈茶杯帶有白色，且茶葉、煉丹草藥與阿宏圍裙皆含綠色，AI 生圖一律使用 **`#FF00FF` 純洋紅鍵值背景** 搭配 `rembg` 複合去背與 Union Bounding Box 對齊（統一使用 `src/data/art_tokens.json` 的 `buildAssetPrompt()` 鎖定畫風）。
+* **精靈表批次省額度規則（Sprite Sheet Batching）**：批次補生多張資產時，**禁止 1 張呼叫 1 次生圖**，一律改用無格線、充足留白的 **Sprite Sheet 精靈表**（例如 6 張角色素體／法寶用 `2×3` 網格一次生完，9 張圖示用 `3×3` 網格一次生完），再交給 `tools/asset_pipeline.py` 自動切圖、去背與對齊，可將 6 次以上呼叫壓縮成 1～2 次，省下超過 **70%** 生圖額度：
+  ```bash
+  .venv/bin/python tools/asset_pipeline.py --input raw_assets/sheets/<sheet>.png \
+    --rows 2 --cols 3 --key-color magenta --align bottom-center --size 256 --output-dir public/assets/characters
+  ```
 * **新角色 3 步驟上架 SOP**：`characters.json` 建檔 → 生出 `#FF00FF` 洋紅底素體跑 `asset_pipeline.py` → 填寫 7 組 `AnchorTransform` 並跑 `paperdoll_qa.py` 驗收，立即繼承全遊戲所有通用配件。
 
 ### 3.2 Master Prompt 模板（固定掛載 `raw_assets/golden_style_ref.png`）
