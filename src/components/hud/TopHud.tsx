@@ -112,20 +112,22 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
     } else if (scoreAnimStage === 'POST_MULT') {
       chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
       multDisplay = String(
-        Number(
-          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
-            resolvingBreakdown.productMult).toFixed(2)
-        )
+        resolvingBreakdown.finalMult ??
+          Number(
+            ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+              resolvingBreakdown.productMult).toFixed(2)
+          )
       );
       rightStatus = '急單／狂熱加成!';
       animKey = `post-${chipsDisplay}-${multDisplay}`;
     } else {
       chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
       multDisplay = String(
-        Number(
-          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
-            resolvingBreakdown.productMult).toFixed(2)
-        )
+        resolvingBreakdown.finalMult ??
+          Number(
+            ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+              resolvingBreakdown.productMult).toFixed(2)
+          )
       );
       rightStatus = `+${resolvingBreakdown.finalScore}`;
       showGoldResult = true;
@@ -189,10 +191,11 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
     rushMultValue = lastScoreBreakdown.rushMult;
     chipsDisplay = String(lastScoreBreakdown.baseChips + lastScoreBreakdown.addedChips);
     multDisplay = String(
-      Number(
-        ((lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
-          lastScoreBreakdown.productMult).toFixed(2)
-      )
+      lastScoreBreakdown.finalMult ??
+        Number(
+          ((lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
+            lastScoreBreakdown.productMult).toFixed(2)
+        )
     );
     rightStatus = `+${lastScoreBreakdown.finalScore}`;
     showGoldResult = true;

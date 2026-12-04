@@ -142,29 +142,43 @@ function OrderBreakdownStrip({ est, ready }: { est: OrderScoreEstimate; ready: b
   if (est.maxAddedChips > 0) {
     chipParts.push(`法寶 ${formatRange(est.minAddedChips, est.maxAddedChips)}`);
   }
+  const chipsExpr = chipParts.length > 1 ? `(${chipParts.join(' + ')})` : chipParts[0];
+
+  // Build left-to-right multiplier expression with explicit parentheses
+  let multExpr = '1';
+  let hasUnwrappedAdd = false;
+  if (est.recipeBonusMult > 0) {
+    multExpr = `1 + ${est.recipeBonusMult}`;
+    hasUnwrappedAdd = true;
+  }
+  for (const step of est.multSteps) {
+    const valStr = formatRange(step.minVal, step.maxVal);
+    if (step.kind === 'add') {
+      multExpr = `${multExpr} + ${valStr}`;
+      hasUnwrappedAdd = true;
+    } else {
+      multExpr = hasUnwrappedAdd ? `(${multExpr}) × ${valStr}` : `${multExpr} × ${valStr}`;
+      hasUnwrappedAdd = false;
+    }
+  }
 
   const multParts: string[] = [];
-  const basePlusRecipe = Number((1 + est.recipeBonusMult).toFixed(2));
-  if (basePlusRecipe > 1 || est.maxAddedMult > 0) {
-    const addMultText =
-      est.maxAddedMult > 0 ? `+${formatRange(est.minAddedMult, est.maxAddedMult)}` : '';
-    multParts.push(`×${basePlusRecipe}${addMultText}`);
-  }
-  if (est.maxJokerMulMult > 1) {
-    multParts.push(`×法寶${formatRange(est.minJokerMulMult, est.maxJokerMulMult)}`);
+  if (est.recipeBonusMult > 0 || est.multSteps.length > 0) {
+    const wrapped = hasUnwrappedAdd ? `(${multExpr})` : multExpr;
+    multParts.push(`× ${wrapped}`);
   }
   if (est.terrainMult > 1) {
-    multParts.push(`×${est.starterMult > 1 ? '流派/聚靈' : '聚靈'}${est.terrainMult}`);
+    multParts.push(`× ${est.starterMult > 1 ? '流派/聚靈' : '聚靈'} ${est.terrainMult}`);
   }
-  if (est.rushMult > 1) multParts.push(`×急單${est.rushMult}`);
-  if (est.feverMult > 1) multParts.push(`×狂熱${est.feverMult}`);
+  if (est.rushMult > 1) multParts.push(`× 急單 ${est.rushMult}`);
+  if (est.feverMult > 1) multParts.push(`× 狂熱 ${est.feverMult}`);
 
   const totalText = formatRange(est.minScore, est.maxScore);
 
   return (
     <div className="qh-type-tag mt-1 flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-[#4A3525]/35 bg-[#FFF8EE]/90 px-2 py-0.5 leading-snug text-[#4A3525] tabular-nums">
       <span className="font-bold text-[#8C5E35]">算式:</span>
-      <span>{chipParts.join(' + ')}</span>
+      <span>{chipsExpr}</span>
       {multParts.length > 0 && <span className="font-bold text-[#B83A2A]">{multParts.join(' ')}</span>}
       <span className="inline-flex items-center gap-0.5 font-black text-[#2F6B3D]">
         <span>= {ready ? '可領' : '預計'} +{totalText}</span>

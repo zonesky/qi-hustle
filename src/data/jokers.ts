@@ -40,7 +40,7 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'empty_cells_each' },
     preferredLine: 'any',
     categoryTag: '盤面輔助',
-    description: '盤面每有 1 個合法空格，+15 基礎靈石（不含 VOID）。',
+    description: '盤面每有 1 個空木格，+15 基礎靈石（不含破桌缺角與障礙）。',
     assetKey: 'joker_abacus_turtle',
   },
   {
@@ -53,7 +53,7 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'always' },
     preferredLine: 'any',
     categoryTag: '倍率加成',
-    description: '所有交單加法倍率 +0.6。',
+    description: '所有交單倍率 +0.6（放於 ×倍率法寶左側收益更高）。',
     assetKey: 'joker_red_plastic_stool',
   },
 
@@ -68,7 +68,7 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'min_level', minLevel: 4 },
     preferredLine: 'tea',
     categoryTag: '高階特化',
-    description: '訂單含 Lv.4 以上品項時，加法倍率 +1.2。',
+    description: '訂單含 Lv.4 以上品項時，倍率 +1.2。',
     assetKey: 'joker_neon_talisman',
   },
   {
@@ -82,7 +82,7 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'alchemy',
     characterId: 'danny',
     categoryTag: '煉丹特化',
-    description: '交付煉丹品項時加法倍率 +1.0（每 5 步另吸合低階物）。',
+    description: '交付煉丹品項時，倍率 +1.0。',
     assetKey: 'joker_danny_cats',
   },
   {
@@ -95,7 +95,7 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'fever_active' },
     preferredLine: 'tea',
     categoryTag: '狂熱爆發',
-    description: 'Fever 期間交單，總倍率 ×1.5。',
+    description: '狂熱搖搖期間交單，倍率 ×1.5。',
     assetKey: 'joker_shaker_soul',
   },
 

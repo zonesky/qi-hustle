@@ -60,8 +60,8 @@ export const DAY_GUIDES: GuideEntry[] = [
     day: 2,
     category: 'system',
     icon: '🏮',
-    title: '鎮店之寶 Joker',
-    description: '左至右觸發，可左右拖曳排序',
+    title: '鎮店法寶',
+    description: '左至右依序觸發，可左右拖曳排序（+倍放左、×倍放右）',
   },
 
   // Day 3
@@ -86,7 +86,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     day: 3,
     category: 'system',
     icon: '🥤',
-    title: '瘋狂雪克 Fever',
+    title: '瘋狂雪克狂熱',
     description: '集滿 100% 開搖，8 秒內全業績 ×2',
   },
 
@@ -135,7 +135,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'layout',
     icon: '⚡',
     title: '月終大劫檢定',
-    description: '複合地形齊發，善用 Joker 排序與急單衝刺高分',
+    description: '複合地形齊發，善用鎮店法寶排序與急單衝刺高分',
   },
 ];
 
