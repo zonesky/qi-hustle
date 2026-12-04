@@ -157,6 +157,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         highlightedSpawnerId: null,
         draggingFrom: null,
         dragHoveredOrderId: null,
+        selectedOrderId: null,
       });
       scheduleClearLastScoreBreakdown(() => {
         set({ lastScoreBreakdown: null });
@@ -176,6 +177,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       highlightedSpawnerId: null,
       draggingFrom: null,
       dragHoveredOrderId: null,
+      selectedOrderId: null,
       phase: 'RESOLVING_MERGE',
       scoreAnimStage: 'BASE',
       activeJokerHighlightIndex: null,

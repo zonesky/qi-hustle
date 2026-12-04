@@ -4,6 +4,7 @@ import {
   canFulfillOrder,
   canMergeItems,
   findCorridorPath,
+  getItemRecipeStats,
 } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import {
@@ -23,6 +24,8 @@ import {
 import type { BoardCell, GridCoord } from '../../types/board';
 import type { CompactLevel } from '../../hooks/useViewportLayout';
 import { BoardItemSvg, VoidDecorSvg } from './BoardItemSvg';
+import { AssetIcon } from '../common/AssetIcon';
+import { InfusedSparkSvg, LineIconSvg, SpiritStoneSvg } from '../common/QiIcons';
 
 const OBSTACLE_BADGE: Record<string, string> = {
   WEB: '🕸️',
@@ -151,6 +154,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const orders = useGameStore((s) => s.orders);
   const phase = useGameStore((s) => s.phase);
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
+  const recipeLevels = useGameStore((s) => s.recipeLevels);
   const highlightedSpawnerId = useGameStore((s) => s.highlightedSpawnerId);
   const discoveredItemIds = useGameStore((s) => s.discoveredItemIds);
   const hintPair = useGameStore((s) => s.hintPair);
@@ -659,6 +663,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const inspectedEmptyGuide = inspectedObstacleGuide ?? inspectedTerrainGuide;
   const inspectedNextDef =
     inspectedDef?.nextLevelId ? ITEMS_BY_ID[inspectedDef.nextLevelId] : null;
+  const inspectedStats = inspectedDef ? getItemRecipeStats(inspectedDef, recipeLevels) : null;
   const discoveredSet = new Set(discoveredItemIds);
   const ghostItem = dragGhost ? ITEMS_BY_ID[dragGhost.itemId] : null;
   const ghostAsset = ghostItem ? getAssetEntry(ghostItem.assetKey) : null;
@@ -762,29 +767,56 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1 overflow-hidden">
       {/* 狀態提示 / 單擊檢視資訊條 */}
       <div className="flex h-7 w-full shrink-0 items-center justify-between gap-2 lg:h-9">
-        {inspectedDef && inspectedTarget ? (
+        {inspectedDef && inspectedStats && inspectedTarget ? (
           <div className="qh-sticker-shadow-sm qh-type-hud-md flex w-full items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 lg:px-3">
             <div className="flex min-w-0 items-center gap-1.5 truncate">
-              <span className="shrink-0">{inspectedDef.emoji}</span>
+              <BoardItemSvg assetKey={inspectedDef.assetKey} className="h-5 w-5 shrink-0" />
               <span className="font-black text-[#4A3525]">
                 {inspectedDef.name} (Lv.{inspectedDef.level})
               </span>
-              <span className="truncate font-bold text-[#8C5E35]">
-                {inspectedDef.line === 'tea'
-                  ? '🫖靈茶線'
-                  : inspectedDef.line === 'alchemy'
-                    ? '🔥煉丹線'
-                    : '💀黑暗線'}{' '}
-                · 基礎 {inspectedDef.baseScore}
+              <span className="inline-flex min-w-0 items-center gap-1 truncate font-bold text-[#8C5E35]">
+                <LineIconSvg line={inspectedDef.line} className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {inspectedDef.line === 'tea'
+                    ? '靈茶線'
+                    : inspectedDef.line === 'alchemy'
+                      ? '煉丹線'
+                      : '黑暗線'}
+                </span>
+                <span>·</span>
+                <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[#2F6B3D] tabular-nums">
+                  {inspectedStats.score} 靈石
+                </span>
                 {inspectedDef.line !== 'dark_cuisine' &&
-                  (inspectedNextDef
-                    ? ` → 下階: ${
-                        discoveredSet.has(inspectedNextDef.id)
-                          ? `${inspectedNextDef.emoji}${inspectedNextDef.shortLabel}`
-                          : '❓???'
-                      }`
-                    : ' · 已滿階')}
-                {inspectedCell?.spiritInfused ? ' · ✨ 已聚靈充能（交單 ×1.5）' : ''}
+                  (inspectedNextDef ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>→ 下階:</span>
+                      {discoveredSet.has(inspectedNextDef.id) ? (
+                        <>
+                          <BoardItemSvg
+                            assetKey={inspectedNextDef.assetKey}
+                            className="h-4 w-4 shrink-0"
+                          />
+                          <span>{inspectedNextDef.shortLabel}</span>
+                        </>
+                      ) : (
+                        <>
+                          <AssetIcon assetKey="ui_mystery_q" className="h-3.5 w-3.5 shrink-0 object-contain" />
+                          <span>???</span>
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    <span>· 已滿階</span>
+                  ))}
+                {inspectedCell?.spiritInfused && (
+                  <span className="inline-flex items-center gap-0.5 text-[#B83A2A]">
+                    <span>·</span>
+                    <InfusedSparkSvg className="h-3.5 w-3.5 shrink-0" />
+                    <span>聚靈充能（交單 ×1.5）</span>
+                  </span>
+                )}
               </span>
             </div>
             <button

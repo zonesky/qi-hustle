@@ -4,6 +4,7 @@ import { useGameStore } from '../../store/useGameStore';
 import type { ItemLine } from '../../types/board';
 import { BoardItemSvg } from '../board/BoardItemSvg';
 import { AssetIcon } from '../common/AssetIcon';
+import { SpiritStoneSvg } from '../common/QiIcons';
 
 type BookTab = 'tea' | 'alchemy' | 'dark_cuisine' | 'guides';
 
@@ -202,9 +203,11 @@ export function RecipeBookModal() {
 
                     {discovered ? (
                       <>
-                        <div className="qh-type-tag mt-1 flex flex-wrap items-center gap-2 font-bold text-[#8C5E35]">
-                          <span>靈石 +{item.baseScore}</span>
-                          <span>倍率 ×{item.baseMult}</span>
+                        <div className="qh-type-tag mt-1 flex flex-wrap items-center gap-2 font-bold text-[#2F6B3D] tabular-nums">
+                          <span className="inline-flex items-center gap-1 leading-none">
+                            <SpiritStoneSvg className="h-3.5 w-3.5 shrink-0" />
+                            <span>基礎靈石 {item.baseScore}</span>
+                          </span>
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-[#4A3525]/90">
                           {item.description}

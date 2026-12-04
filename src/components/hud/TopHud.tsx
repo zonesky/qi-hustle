@@ -70,6 +70,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
   const draggingFrom = useGameStore((s) => s.draggingFrom);
   const dragHoveredOrderId = useGameStore((s) => s.dragHoveredOrderId);
+  const selectedOrderId = useGameStore((s) => s.selectedOrderId);
   const board = useGameStore((s) => s.board);
   const orders = useGameStore((s) => s.orders);
   const jokers = useGameStore((s) => s.jokers);
@@ -111,20 +112,22 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
     } else if (scoreAnimStage === 'POST_MULT') {
       chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
       multDisplay = String(
-        Number(
-          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
-            resolvingBreakdown.productMult).toFixed(2)
-        )
+        resolvingBreakdown.finalMult ??
+          Number(
+            ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+              resolvingBreakdown.productMult).toFixed(2)
+          )
       );
       rightStatus = '急單／狂熱加成!';
       animKey = `post-${chipsDisplay}-${multDisplay}`;
     } else {
       chipsDisplay = String(resolvingBreakdown.baseChips + resolvingBreakdown.addedChips);
       multDisplay = String(
-        Number(
-          ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
-            resolvingBreakdown.productMult).toFixed(2)
-        )
+        resolvingBreakdown.finalMult ??
+          Number(
+            ((resolvingBreakdown.baseMult + resolvingBreakdown.addedMult) *
+              resolvingBreakdown.productMult).toFixed(2)
+          )
       );
       rightStatus = `+${resolvingBreakdown.finalScore}`;
       showGoldResult = true;
@@ -158,14 +161,41 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         animKey = `preview-${hoveredOrder.id}-${rightStatus}`;
       }
     }
+  } else if (selectedOrderId && phase === 'IDLE') {
+    const selectedOrder = orders.find((o) => o.id === selectedOrderId);
+    if (selectedOrder) {
+      const check = canFulfillOrder(board, selectedOrder, null);
+      const est = estimateOrderScore({
+        order: selectedOrder,
+        matchedCells: check.canFulfill ? check.matchedCells : [],
+        board,
+        jokers,
+        recipeLevels,
+        starterId,
+        stepsLeft,
+        isFeverActive: feverRemainingMs > 0,
+      });
+      rushMultValue = est.rushMult > 1 ? est.rushMult : undefined;
+      chipsDisplay =
+        est.minChips !== est.maxChips ? `${est.minChips}~${est.maxChips}` : String(est.minChips);
+      multDisplay =
+        est.minMult !== est.maxMult ? `${est.minMult}~${est.maxMult}` : String(est.minMult);
+      rightStatus =
+        est.hasRandomness && est.minScore !== est.maxScore
+          ? `${check.canFulfill ? '可領' : '預計'} +${est.minScore}~${est.maxScore}`
+          : `${check.canFulfill ? '可領' : '預計'} +${est.minScore}`;
+      showGoldResult = true;
+      animKey = `selected-${selectedOrder.id}-${rightStatus}`;
+    }
   } else if (lastScoreBreakdown) {
     rushMultValue = lastScoreBreakdown.rushMult;
     chipsDisplay = String(lastScoreBreakdown.baseChips + lastScoreBreakdown.addedChips);
     multDisplay = String(
-      Number(
-        ((lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
-          lastScoreBreakdown.productMult).toFixed(2)
-      )
+      lastScoreBreakdown.finalMult ??
+        Number(
+          ((lastScoreBreakdown.baseMult + lastScoreBreakdown.addedMult) *
+            lastScoreBreakdown.productMult).toFixed(2)
+        )
     );
     rightStatus = `+${lastScoreBreakdown.finalScore}`;
     showGoldResult = true;

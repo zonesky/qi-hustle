@@ -219,6 +219,7 @@ export interface ScoreBreakdown {
   feverMult: number;
   rushMult?: number;
   productMult: number;
+  finalMult?: number;
   finalScore: number;
   jokerSteps: JokerTriggerStep[];
 }

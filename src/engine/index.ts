@@ -52,6 +52,7 @@ export {
 } from './softlock';
 
 export {
+  getItemRecipeStats,
   calculateOrderScore,
   estimateOrderScore,
   reorderJokers,

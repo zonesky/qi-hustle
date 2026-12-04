@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/useGameStore';
 import { JOKERS_BY_ID, LAYOUTS_BY_ID, getAssetEntry, getStageForDay, shouldRenderRealAsset } from '../../data';
@@ -26,9 +26,29 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
 
   const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const [selectedTip, setSelectedTip] = useState<string | null>(null);
+  const [selectedTip, setSelectedTip] = useState<{
+    id: string;
+    name: string;
+    effectLabel: string;
+    description: string;
+  } | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
   const startXRef = useRef(0);
+
+  useEffect(() => {
+    if (!selectedTip) return;
+    const handleOutsidePointerDown = (ev: PointerEvent) => {
+      const target = ev.target as Node | null;
+      if (!target) return;
+      if (tipRef.current?.contains(target) || barRef.current?.contains(target)) {
+        return;
+      }
+      setSelectedTip(null);
+    };
+    window.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () => window.removeEventListener('pointerdown', handleOutsidePointerDown);
+  }, [selectedTip]);
 
   const jokersUnlocked =
     unlockedUiFeatures.includes('joker_bar_5slot') || day >= 2 || jokers.length > 0;
@@ -53,7 +73,17 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
       const def = JOKERS_BY_ID[jokers[idx]];
       if (def) {
         audioManager.playSfx('sfx_ui_click');
-        setSelectedTip((prev) => (prev === def.description ? null : def.description));
+        const effectLabel =
+          def.effectType === 'add_chips'
+            ? `+${def.value} 靈石`
+            : def.effectType === 'add_mult'
+              ? `+${def.value} 倍`
+              : `×${def.value} 倍`;
+        setSelectedTip((prev) =>
+          prev?.id === def.id
+            ? null
+            : { id: def.id, name: def.name, effectLabel, description: def.description }
+        );
       }
       setDragIdx(null);
       return;
@@ -76,10 +106,10 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
 
   const isTight = compactLevel >= 1;
   const slotHeightClass = isTight
-    ? 'h-9'
+    ? 'h-10'
     : isLandscape
-      ? 'h-12 lg:h-[4rem]'
-      : 'h-11';
+      ? 'h-14 lg:h-[4.5rem]'
+      : 'h-12';
 
   return (
     <section className={`relative flex shrink-0 items-stretch ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2.5'}`}>
@@ -200,10 +230,14 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
                     src={jokerArt.path}
                     alt={def.name}
                     draggable={false}
-                    className="pointer-events-none h-5 w-5 object-contain lg:h-6 lg:w-6"
+                    className="pointer-events-none h-9 w-9 object-contain sm:h-10 sm:w-10 lg:h-14 lg:w-14"
                   />
                 )}
-                <span className="qh-type-tag rounded border border-[#4A3525]/40 bg-[#FFF8EE] px-1 py-0.5 tabular-nums text-[#B83A2A]">
+                <span
+                  className={`qh-type-tag rounded border border-[#4A3525]/70 bg-[#FFF8EE]/95 px-1 leading-none font-black tabular-nums text-[#B83A2A] ${
+                    hasRealArt ? 'absolute right-0.5 bottom-0.5 py-0.5 shadow-[0_1px_0_#4A3525]' : 'py-0.5'
+                  }`}
+                >
                   {def.effectType === 'add_chips'
                     ? `+${def.value}`
                     : def.effectType === 'add_mult'
@@ -259,11 +293,43 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
         </span>
       </div>
 
-      {/* 點擊法寶顯示的浮動木牌說明條 */}
+      {/* 點擊法寶顯示的浮動說明氣泡卡（點擊任意處關閉） */}
       {selectedTip && (
-        <p className="qh-sticker-shadow-sm qh-type-hud-md absolute top-full right-0 left-0 z-20 mt-1 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-2 leading-snug text-[#4A3525] lg:px-3">
-          {selectedTip}（左右拖曳可調整觸發順序）
-        </p>
+        <div
+          ref={tipRef}
+          onClick={() => setSelectedTip(null)}
+          className={`qh-sticker-shadow-sm absolute right-0 left-0 z-50 cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-3 py-2 text-[#4A3525] shadow-[0_4px_0_#4A3525] ${
+            isLandscape ? 'top-full mt-2' : 'bottom-full mb-2'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-black text-[#4A3525] lg:text-sm">
+                {selectedTip.name}
+              </span>
+              <span className="qh-tag qh-type-tag rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 text-[#B83A2A] tabular-nums">
+                {selectedTip.effectLabel}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label="關閉法寶說明"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedTip(null);
+              }}
+              className="qh-type-tag inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525]/50 bg-[#F7EFE2] leading-none font-black text-[#4A3525]"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="qh-type-hud-md mt-1 leading-snug text-[#4A3525]">
+            {selectedTip.description}
+          </p>
+          <p className="qh-type-tag mt-0.5 leading-snug text-[#8C5E35]">
+            左右拖曳可調整順序：+倍 放左側、×倍 放右側收益最高（點擊任意處關閉）
+          </p>
+        </div>
       )}
     </section>
   );

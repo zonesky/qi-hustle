@@ -94,6 +94,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   hintPair: null,
   draggingFrom: null,
   dragHoveredOrderId: null,
+  selectedOrderId: null,
   resolvingBreakdown: null,
   lastScoreBreakdown: null,
   activeJokerHighlightIndex: null,

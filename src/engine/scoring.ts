@@ -30,7 +30,7 @@ export interface CalculateScoreResult {
   nextPrng: PrngState;
 }
 
-function getItemRecipeStats(
+export function getItemRecipeStats(
   item: ItemDefinition,
   recipeLevels: Record<string, number>
 ): { score: number; mult: number } {
@@ -118,8 +118,8 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   } = params;
 
   const orderItems: ItemDefinition[] = [];
-  let baseChips = order.bonusChips;
-  let baseMult = 0;
+  let itemsBaseChips = 0;
+  let recipeBonusMult = 0;
 
   for (const req of order.requirements) {
     const def = ITEMS_BY_ID[req.itemId];
@@ -127,11 +127,12 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     const stats = getItemRecipeStats(def, recipeLevels);
     for (let i = 0; i < req.count; i++) {
       orderItems.push(def);
-      baseChips += stats.score;
-      baseMult += stats.mult;
+      itemsBaseChips += stats.score;
+      recipeBonusMult += stats.mult - 1;
     }
   }
-  if (baseMult <= 0) baseMult = 1;
+  const baseChips = itemsBaseChips + order.bonusChips;
+  const baseMult = Math.max(1, 1 + recipeBonusMult);
 
   // Terrain & Starter multipliers
   let terrainMult = 1.0;
@@ -158,6 +159,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   let addedChips = 0;
   let addedMult = 0;
   let jokerMulMult = 1.0;
+  let currentMult = baseMult;
   let currentPrng = prng;
   const jokerSteps: JokerTriggerStep[] = [];
 
@@ -184,9 +186,11 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       } else if (joker.effectType === 'add_mult') {
         deltaValue = joker.value * evalRes.multiplierCount;
         addedMult += deltaValue;
+        currentMult += deltaValue;
       } else if (joker.effectType === 'mul_mult') {
         deltaValue = joker.value;
         jokerMulMult *= deltaValue;
+        currentMult *= deltaValue;
       }
     }
 
@@ -198,9 +202,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       effectType: joker.effectType,
       deltaValue,
       chipsAfter: Math.round(baseChips + addedChips),
-      multAfter: Number(
-        ((baseMult + addedMult) * terrainMult * jokerMulMult).toFixed(2)
-      ),
+      multAfter: Number((currentMult * terrainMult).toFixed(2)),
     });
   }
 
@@ -209,9 +211,10 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
       ? order.rushMult
       : 1.0;
-  const productMult =
-    terrainMult * jokerMulMult * feverMult * rushMult * coopResonanceMult;
-  const rawFinal = (baseChips + addedChips) * (baseMult + addedMult) * productMult;
+  const postMult = terrainMult * feverMult * rushMult * coopResonanceMult;
+  const productMult = postMult * jokerMulMult;
+  const finalMult = Number((currentMult * postMult).toFixed(2));
+  const rawFinal = (baseChips + addedChips) * currentMult * postMult;
   const finalScore = Number.isFinite(rawFinal) ? Math.max(0, Math.round(rawFinal)) : 0;
 
   return {
@@ -224,6 +227,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       feverMult,
       ...(rushMult > 1 ? { rushMult } : {}),
       productMult: Number(productMult.toFixed(2)),
+      finalMult,
       finalScore,
       jokerSteps,
     },
@@ -231,10 +235,27 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   };
 }
 
+export interface EstimateMultStep {
+  kind: 'add' | 'mul';
+  minVal: number;
+  maxVal: number;
+}
+
 export interface OrderScoreEstimate {
   minScore: number;
   maxScore: number;
   hasRandomness: boolean;
+  itemsBaseChips: number;
+  orderBonusChips: number;
+  recipeBonusMult: number;
+  minAddedChips: number;
+  maxAddedChips: number;
+  minAddedMult: number;
+  maxAddedMult: number;
+  minJokerMulMult: number;
+  maxJokerMulMult: number;
+  multSteps: EstimateMultStep[];
+  starterMult: number;
   minChips: number;
   maxChips: number;
   minMult: number;
@@ -264,8 +285,8 @@ export function estimateOrderScore(
   } = params;
 
   const orderItems: ItemDefinition[] = [];
-  let baseChips = order.bonusChips;
-  let baseMult = 0;
+  let itemsBaseChips = 0;
+  let recipeBonusMult = 0;
 
   for (const req of order.requirements) {
     const def = ITEMS_BY_ID[req.itemId];
@@ -273,30 +294,30 @@ export function estimateOrderScore(
     const stats = getItemRecipeStats(def, recipeLevels);
     for (let i = 0; i < req.count; i++) {
       orderItems.push(def);
-      baseChips += stats.score;
-      baseMult += stats.mult;
+      itemsBaseChips += stats.score;
+      recipeBonusMult += stats.mult - 1;
     }
   }
-  if (baseMult <= 0) baseMult = 1;
+  const baseChips = itemsBaseChips + order.bonusChips;
+  const baseMult = Math.max(1, 1 + recipeBonusMult);
 
-  let terrainMult = 1.0;
+  let cellTerrainMult = 1.0;
   for (const cell of matchedCells) {
     if (cell.spiritInfused) {
-      terrainMult *= 1.5;
+      cellTerrainMult *= 1.5;
     }
     if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
       const def = ITEMS_BY_ID[cell.itemId];
       if (def?.line === 'dark_cuisine') {
-        terrainMult *= 3.0;
+        cellTerrainMult *= 3.0;
       }
     }
   }
 
   const starter = STARTERS_BY_ID[starterId];
   const hasDarkCuisine = orderItems.some((it) => it.line === 'dark_cuisine');
-  if (hasDarkCuisine && starter.darkCuisineMult > 1) {
-    terrainMult *= starter.darkCuisineMult;
-  }
+  const starterMult = hasDarkCuisine && starter.darkCuisineMult > 1 ? starter.darkCuisineMult : 1.0;
+  const terrainMult = cellTerrainMult * starterMult;
 
   const emptyCells = countEmptyPlayableCells(board);
   const maxLevel = orderItems.reduce((m, it) => Math.max(m, it.level), 0);
@@ -304,11 +325,14 @@ export function estimateOrderScore(
   let minAddedChips = 0;
   let minAddedMult = 0;
   let minJokerMulMult = 1.0;
+  let minCurrentMult = baseMult;
 
   let maxAddedChips = 0;
   let maxAddedMult = 0;
   let maxJokerMulMult = 1.0;
+  let maxCurrentMult = baseMult;
 
+  const multSteps: EstimateMultStep[] = [];
   let hasRandomness = false;
   const dummyPrng: PrngState = { seed: 'estimate', state: 0, calls: 0 };
 
@@ -323,8 +347,12 @@ export function estimateOrderScore(
           maxAddedChips += joker.value;
         } else if (joker.effectType === 'add_mult') {
           maxAddedMult += joker.value;
+          maxCurrentMult += joker.value;
+          multSteps.push({ kind: 'add', minVal: 0, maxVal: joker.value });
         } else if (joker.effectType === 'mul_mult') {
           maxJokerMulMult *= joker.value;
+          maxCurrentMult *= joker.value;
+          multSteps.push({ kind: 'mul', minVal: 1, maxVal: joker.value });
         }
       }
       continue;
@@ -345,12 +373,18 @@ export function estimateOrderScore(
         minAddedChips += d;
         maxAddedChips += d;
       } else if (joker.effectType === 'add_mult') {
-        const d = joker.value * evalRes.multiplierCount;
+        const d = Number((joker.value * evalRes.multiplierCount).toFixed(2));
         minAddedMult += d;
         maxAddedMult += d;
+        minCurrentMult += d;
+        maxCurrentMult += d;
+        multSteps.push({ kind: 'add', minVal: d, maxVal: d });
       } else if (joker.effectType === 'mul_mult') {
         minJokerMulMult *= joker.value;
         maxJokerMulMult *= joker.value;
+        minCurrentMult *= joker.value;
+        maxCurrentMult *= joker.value;
+        multSteps.push({ kind: 'mul', minVal: joker.value, maxVal: joker.value });
       }
     }
   }
@@ -361,18 +395,15 @@ export function estimateOrderScore(
       ? order.rushMult
       : 1.0;
 
-  const minProductMult =
-    terrainMult * minJokerMulMult * feverMult * rushMult * coopResonanceMult;
-  const maxProductMult =
-    terrainMult * maxJokerMulMult * feverMult * rushMult * coopResonanceMult;
+  const postMult = terrainMult * feverMult * rushMult * coopResonanceMult;
 
   const minChips = Math.round(baseChips + minAddedChips);
   const maxChips = Math.round(baseChips + maxAddedChips);
-  const minMult = Number(((baseMult + minAddedMult) * minProductMult).toFixed(2));
-  const maxMult = Number(((baseMult + maxAddedMult) * maxProductMult).toFixed(2));
+  const minMult = Number((minCurrentMult * postMult).toFixed(2));
+  const maxMult = Number((maxCurrentMult * postMult).toFixed(2));
 
-  const rawMin = (baseChips + minAddedChips) * (baseMult + minAddedMult) * minProductMult;
-  const rawMax = (baseChips + maxAddedChips) * (baseMult + maxAddedMult) * maxProductMult;
+  const rawMin = (baseChips + minAddedChips) * minCurrentMult * postMult;
+  const rawMax = (baseChips + maxAddedChips) * maxCurrentMult * postMult;
 
   const minScore = Number.isFinite(rawMin) ? Math.max(0, Math.round(rawMin)) : 0;
   const maxScore = Number.isFinite(rawMax) ? Math.max(0, Math.round(rawMax)) : 0;
@@ -381,6 +412,17 @@ export function estimateOrderScore(
     minScore,
     maxScore,
     hasRandomness,
+    itemsBaseChips,
+    orderBonusChips: order.bonusChips,
+    recipeBonusMult: Number(recipeBonusMult.toFixed(2)),
+    minAddedChips,
+    maxAddedChips,
+    minAddedMult: Number(minAddedMult.toFixed(2)),
+    maxAddedMult: Number(maxAddedMult.toFixed(2)),
+    minJokerMulMult: Number(minJokerMulMult.toFixed(2)),
+    maxJokerMulMult: Number(maxJokerMulMult.toFixed(2)),
+    multSteps,
+    starterMult: Number(starterMult.toFixed(2)),
     minChips,
     maxChips,
     minMult,
