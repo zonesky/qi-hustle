@@ -88,11 +88,11 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   joker_red_plastic_stool: { key: 'joker_red_plastic_stool', path: '/assets/jokers/joker_red_plastic_stool.webp', fallbackEmoji: '🪑', fallbackColor: '#F7A072', status: 'approved', category: 'joker' },
   joker_neon_talisman: { key: 'joker_neon_talisman', path: '/assets/jokers/joker_neon_talisman.webp', fallbackEmoji: '🏮', fallbackColor: '#F7A072', status: 'approved', category: 'joker' },
   joker_danny_cats: { key: 'joker_danny_cats', path: '/assets/jokers/joker_danny_cats.webp', fallbackEmoji: '🐱', fallbackColor: '#F7A072', status: 'approved', category: 'joker' },
-  joker_shaker_soul: { key: 'joker_shaker_soul', path: '/assets/jokers/joker_shaker_soul.webp', fallbackEmoji: '⚡', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
-  joker_dandan_blackcard: { key: 'joker_dandan_blackcard', path: '/assets/jokers/joker_dandan_blackcard.webp', fallbackEmoji: '💳', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
-  joker_mimi_thermos: { key: 'joker_mimi_thermos', path: '/assets/jokers/joker_mimi_thermos.webp', fallbackEmoji: '🍶', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
-  joker_thunder_insurance: { key: 'joker_thunder_insurance', path: '/assets/jokers/joker_thunder_insurance.webp', fallbackEmoji: '📜', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
-  joker_overdraft_tab: { key: 'joker_overdraft_tab', path: '/assets/jokers/joker_overdraft_tab.webp', fallbackEmoji: '📒', fallbackColor: '#F7A072', status: 'placeholder', category: 'joker' },
+  joker_shaker_soul: { key: 'joker_shaker_soul', path: '/assets/jokers/joker_shaker_soul.webp', fallbackEmoji: '⚡', fallbackColor: '#F4B942', status: 'approved', category: 'joker' },
+  joker_dandan_blackcard: { key: 'joker_dandan_blackcard', path: '/assets/jokers/joker_dandan_blackcard.webp', fallbackEmoji: '💳', fallbackColor: '#F4B942', status: 'approved', category: 'joker' },
+  joker_mimi_thermos: { key: 'joker_mimi_thermos', path: '/assets/jokers/joker_mimi_thermos.webp', fallbackEmoji: '🍶', fallbackColor: '#F4B942', status: 'approved', category: 'joker' },
+  joker_thunder_insurance: { key: 'joker_thunder_insurance', path: '/assets/jokers/joker_thunder_insurance.webp', fallbackEmoji: '📜', fallbackColor: '#F4B942', status: 'approved', category: 'joker' },
+  joker_overdraft_tab: { key: 'joker_overdraft_tab', path: '/assets/jokers/joker_overdraft_tab.webp', fallbackEmoji: '📒', fallbackColor: '#F7A072', status: 'approved', category: 'joker' },
   joker_loan_shark_abacus: { key: 'joker_loan_shark_abacus', path: '/assets/jokers/joker_loan_shark_abacus.webp', fallbackEmoji: '💰', fallbackColor: '#F4B942', status: 'placeholder', category: 'joker' },
 
   // 紙娃娃扭蛋配件 & 專屬套裝（8 件）

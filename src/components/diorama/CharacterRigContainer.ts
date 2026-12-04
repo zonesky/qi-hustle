@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { CHARACTER_RIGS, COSMETIC_ITEMS } from '../../data/gacha';
 import type { AnchorTransform, CharacterLoadout, CosmeticItem, CosmeticSlot } from '../../types/cosmetics';
@@ -137,10 +137,22 @@ export class CharacterRigContainer extends Container {
     const rig = CHARACTER_RIGS[this.characterId] ?? CHARACTER_RIGS.bobo;
 
     if (shouldRenderRealAsset(entry) && rig.baseBodyAsset) {
-      const sprite = Sprite.from(Texture.EMPTY);
+      const assetPath = entry.path;
+      const sprite = new Sprite(Texture.EMPTY);
       sprite.anchor.set(0.5, 0.5);
-      sprite.position.set(128, 148);
+      sprite.position.set(128, 128);
       container.addChild(sprite);
+
+      void Assets.load<Texture>(assetPath)
+        .then((texture) => {
+          if (container.destroyed || sprite.destroyed) return;
+          sprite.texture = texture;
+          sprite.width = 256;
+          sprite.height = 256;
+        })
+        .catch(() => {
+          // Keep non-blocking fallback if texture fails to load
+        });
       return;
     }
 
