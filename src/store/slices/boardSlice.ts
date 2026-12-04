@@ -24,6 +24,7 @@ import {
   type GameSliceCreator,
   type GameStoreState,
   applySoftlockCheck,
+  checkImmediateSettlement,
   extractBoardItemIds,
   mergeDiscoveredItems,
   writeAtomicSnapshot,
@@ -149,7 +150,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
   endDragging: () => {
     const state = get();
     if (state.phase !== 'DRAGGING') return;
-    set({ draggingFrom: null, phase: 'IDLE' });
+    set({ draggingFrom: null, dragHoveredOrderId: null, phase: 'IDLE' });
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
   },
@@ -264,6 +265,11 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       });
 
       writeAtomicSnapshot(get());
+      const settlePatch = checkImmediateSettlement(get());
+      if (settlePatch) {
+        set(settlePatch);
+        writeAtomicSnapshot(get());
+      }
       return;
     }
 
@@ -293,6 +299,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (!res.success) {
       set({
         draggingFrom: null,
+        dragHoveredOrderId: null,
         phase: 'IDLE',
         lastActionToast:
           res.reason === 'PATH_BLOCKED'
@@ -348,11 +355,19 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       flipTableUsed: sl.flipTableUsed,
       softlockWarning: sl.softlockWarning,
       draggingFrom: null,
+      dragHoveredOrderId: null,
       highlightedSpawnerId: null,
       hintPair: null,
       lastActionToast: toast,
       phase: 'IDLE',
     });
+
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
+      return;
+    }
 
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
@@ -364,6 +379,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (!res.success) {
       set({
         draggingFrom: null,
+        dragHoveredOrderId: null,
         phase: 'IDLE',
         lastActionToast:
           res.reason === 'CANNOT_RECYCLE_SPAWNER' ? '工作台不可回收！' : null,
@@ -387,11 +403,19 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       flipTableUsed: sl.flipTableUsed,
       softlockWarning: sl.softlockWarning,
       draggingFrom: null,
+      dragHoveredOrderId: null,
       inspectedTarget: null,
       highlightedSpawnerId: null,
       lastActionToast: sl.toast ?? '回收換取 +1 零用錢',
       phase: 'IDLE',
     });
+
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
+      return;
+    }
 
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
@@ -433,6 +457,12 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (state.phase !== 'FEVER_ACTIVE') return;
     audioManager.playBgm('bgm_shop_day', 400);
     set({ phase: 'IDLE', feverRemainingMs: 0 });
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
+      return;
+    }
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
   },

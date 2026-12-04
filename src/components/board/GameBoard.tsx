@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import {
+  canFulfillOrder,
   canMergeItems,
   findCorridorPath,
 } from '../../engine';
+import { audioManager } from '../../audio/audioManager';
 import {
   ITEMS_BY_ID,
   LAYOUTS_BY_ID,
@@ -89,6 +91,24 @@ function setRecycleDragOver(active: boolean): void {
   }
 }
 
+function findOrderDropTarget(clientX: number, clientY: number): string | null {
+  const els = document.querySelectorAll<HTMLElement>('[data-order-drop-id]');
+  const pad = 8;
+  for (const el of els) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    if (
+      clientX >= rect.left - pad &&
+      clientX <= rect.right + pad &&
+      clientY >= rect.top - pad &&
+      clientY <= rect.bottom + pad
+    ) {
+      return el.dataset.orderDropId ?? null;
+    }
+  }
+  return null;
+}
+
 function resolveGridCellFromPoint(
   clientX: number,
   clientY: number,
@@ -138,10 +158,15 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
 
   const startDragging = useGameStore((s) => s.startDragging);
+  const endDragging = useGameStore((s) => s.endDragging);
   const tapCell = useGameStore((s) => s.tapCell);
   const clearInspection = useGameStore((s) => s.clearInspection);
   const dropItem = useGameStore((s) => s.dropItem);
   const recycleItem = useGameStore((s) => s.recycleItem);
+  const submitOrder = useGameStore((s) => s.submitOrder);
+  const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
+  const setDragHoveredOrderId = useGameStore((s) => s.setDragHoveredOrderId);
+  const setActionToast = useGameStore((s) => s.setActionToast);
   const feverTapCell = useGameStore((s) => s.feverTapCell);
   const setHintPair = useGameStore((s) => s.setHintPair);
 
@@ -382,6 +407,12 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       return;
     }
 
+    if (phase === 'RESOLVING_MERGE') {
+      e.preventDefault();
+      skipScoreAnimation();
+      return;
+    }
+
     if (phase !== 'IDLE') {
       clearInspection();
       return;
@@ -457,20 +488,27 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       setRecycleDragOver(overRecycle);
 
       if (overRecycle) {
+        setDragHoveredOrderId(null);
         setHoverCell(null);
-      } else if (gridRef.current) {
-        const gRect = gridRef.current.getBoundingClientRect();
-        setHoverCell(
-          resolveGridCellFromPoint(
-            e.clientX,
-            e.clientY,
-            gRect,
-            cellSize,
-            gridGap,
-            rows,
-            cols
-          )
-        );
+      } else {
+        const hoveredOrderId = findOrderDropTarget(e.clientX, e.clientY);
+        setDragHoveredOrderId(hoveredOrderId);
+        if (hoveredOrderId) {
+          setHoverCell(null);
+        } else if (gridRef.current) {
+          const gRect = gridRef.current.getBoundingClientRect();
+          setHoverCell(
+            resolveGridCellFromPoint(
+              e.clientX,
+              e.clientY,
+              gRect,
+              cellSize,
+              gridGap,
+              rows,
+              cols
+            )
+          );
+        }
       }
     }
   };
@@ -482,6 +520,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     setHoverCell(null);
     setIsOverRecycle(false);
     setRecycleDragOver(false);
+    setDragHoveredOrderId(null);
     if (start?.isDragging) {
       dropItem(start.row, start.col, start.row, start.col);
     }
@@ -531,10 +570,51 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     setHoverCell(null);
     setIsOverRecycle(false);
     setRecycleDragOver(false);
+    setDragHoveredOrderId(null);
 
     // Check drop on integrated Recycle Drop-Zone (#qh-recycle-zone) first
     if (isPointInRecycleZone(e.clientX, e.clientY)) {
       recycleItem(start.row, start.col);
+      return;
+    }
+
+    // Check drop on Order Cards ([data-order-drop-id])
+    const targetOrderId = findOrderDropTarget(e.clientX, e.clientY);
+    if (targetOrderId) {
+      const targetOrder = orders.find((o) => o.id === targetOrderId);
+      if (!targetOrder || !start.itemId || !targetOrder.requirements.some((r) => r.itemId === start.itemId)) {
+        endDragging();
+        setActionToast('這張訂單不需要這項餐點！');
+        return;
+      }
+      const check = canFulfillOrder(board, targetOrder, { row: start.row, col: start.col });
+      if (check.canFulfill) {
+        audioManager.playSfx('sfx_coin_cascade');
+        submitOrder(targetOrder.id, { row: start.row, col: start.col });
+        return;
+      }
+      const boardCounts: Record<string, number> = {};
+      for (const row of board) {
+        for (const cell of row) {
+          if (cell.terrain !== 'VOID' && cell.obstacle === 'NONE' && !cell.isLocked && cell.itemId) {
+            boardCounts[cell.itemId] = (boardCounts[cell.itemId] ?? 0) + 1;
+          }
+        }
+      }
+      const missingParts = targetOrder.requirements
+        .map((req) => {
+          const lack = req.count - (boardCounts[req.itemId] ?? 0);
+          if (lack <= 0) return null;
+          const label = ITEMS_BY_ID[req.itemId]?.shortLabel ?? req.itemId;
+          return `${label}×${lack}`;
+        })
+        .filter((x): x is string => x !== null);
+      endDragging();
+      setActionToast(
+        missingParts.length > 0
+          ? `還缺 ${missingParts.join('、')} 才能交單！`
+          : '訂單需求尚未湊齊！'
+      );
       return;
     }
 

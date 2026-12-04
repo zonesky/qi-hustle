@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/useGameStore';
 import { JOKERS_BY_ID, LAYOUTS_BY_ID, getAssetEntry, getStageForDay, shouldRenderRealAsset } from '../../data';
 import { audioManager } from '../../audio/audioManager';
@@ -16,6 +17,9 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
   const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
   const day = useGameStore((s) => s.day);
   const activeIndex = useGameStore((s) => s.activeJokerHighlightIndex);
+  const resolvingBreakdown = useGameStore((s) => s.resolvingBreakdown);
+  const scoreAnimStage = useGameStore((s) => s.scoreAnimStage);
+  const activeJokerStepIndex = useGameStore((s) => s.activeJokerStepIndex);
   const phase = useGameStore((s) => s.phase);
   const softlockWarning = useGameStore((s) => s.softlockWarning);
   const reorderJokers = useGameStore((s) => s.reorderJokers);
@@ -123,20 +127,70 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
             const jokerArt = getAssetEntry(def.assetKey);
             const hasRealArt = shouldRenderRealAsset(jokerArt);
             const tiltClass = idx % 2 === 0 ? '-rotate-1' : 'rotate-1';
+            const activeStep =
+              scoreAnimStage === 'JOKER' && isHighlighted
+                ? resolvingBreakdown?.jokerSteps[activeJokerStepIndex ?? -1] ?? null
+                : null;
+            const isTriggeredHighlight = Boolean(activeStep?.triggered);
+            const isUntriggeredDim = Boolean(activeStep && !activeStep.triggered);
+
+            let badgeLabel = '';
+            let badgeColor = 'bg-[#A8D8EA] text-[#4A3525]';
+            if (activeStep?.triggered) {
+              if (activeStep.effectType === 'add_chips') {
+                badgeLabel = `+${activeStep.deltaValue} 靈石`;
+                badgeColor = 'bg-[#A8D8EA] text-[#4A3525]';
+              } else if (activeStep.effectType === 'add_mult') {
+                badgeLabel = `+${activeStep.deltaValue} 倍`;
+                badgeColor = 'bg-[#F7A072] text-[#4A3525]';
+              } else {
+                badgeLabel = `×${activeStep.deltaValue} 倍`;
+                badgeColor = 'bg-[#E85D4A] text-[#FFF8EE]';
+              }
+            }
 
             return (
               <div
                 key={`${jId}-${idx}`}
                 onPointerDown={(e) => handlePointerDown(idx, e)}
                 onPointerUp={(e) => handlePointerUp(idx, e)}
-                className={`qh-sticker-shadow-sm relative flex ${slotHeightClass} cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-transform lg:px-1.5 ${
-                  isHighlighted
-                    ? 'animate-score-pop z-10 scale-105 bg-[#F4B942] ring-2 ring-[#E85D4A]'
-                    : isDraggingThis
-                      ? 'z-10 scale-105 bg-[#FFF8EE] opacity-85'
-                      : `${tiltClass} bg-gradient-to-b from-[#FFFDF7] to-[#FFF3C4] hover:rotate-0`
+                className={`qh-sticker-shadow-sm relative flex ${slotHeightClass} cursor-grab flex-col items-center justify-center rounded-lg border-2 border-[#4A3525] px-1 text-center transition-all lg:px-1.5 ${
+                  isTriggeredHighlight
+                    ? 'animate-score-pop z-20 scale-110 bg-[#F4B942] ring-2 ring-[#E85D4A]'
+                    : isUntriggeredDim
+                      ? 'z-10 scale-95 bg-[#E8D5BE] opacity-55 grayscale-[40%]'
+                      : isHighlighted
+                        ? 'animate-score-pop z-10 scale-105 bg-[#F4B942] ring-2 ring-[#E85D4A]'
+                        : isDraggingThis
+                          ? 'z-10 scale-105 bg-[#FFF8EE] opacity-85'
+                          : `${tiltClass} bg-gradient-to-b from-[#FFFDF7] to-[#FFF3C4] hover:rotate-0`
                 }`}
               >
+                <AnimatePresence>
+                  {isTriggeredHighlight && badgeLabel && (
+                    <motion.div
+                      key={`delta-${activeJokerStepIndex}-${badgeLabel}`}
+                      initial={{ opacity: 0, y: 8, scale: 0.75 }}
+                      animate={{ opacity: 1, y: -6, scale: 1 }}
+                      exit={{ opacity: 0, y: -14, scale: 0.85 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 20 }}
+                      className={`qh-tag qh-type-tag pointer-events-none absolute -top-5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] shadow-[0_2px_0_#4A3525] tabular-nums ${badgeColor}`}
+                    >
+                      {badgeLabel}
+                    </motion.div>
+                  )}
+                  {isUntriggeredDim && (
+                    <motion.div
+                      key={`miss-${activeJokerStepIndex}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: -4 }}
+                      exit={{ opacity: 0 }}
+                      className="qh-tag qh-type-tag pointer-events-none absolute -top-5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#F7EFE2] text-[#8C5E35]"
+                    >
+                      未觸發
+                    </motion.div>
+                  )}
+                </AnimatePresence>
                 <span
                   aria-hidden="true"
                   className="qh-washi-tape pointer-events-none absolute -top-1.5 left-1/2 h-2 w-6 -translate-x-1/2 -rotate-2 rounded-sm"

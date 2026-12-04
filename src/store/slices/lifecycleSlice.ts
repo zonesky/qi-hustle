@@ -23,6 +23,7 @@ import {
   STORAGE_KEY,
   type GameSliceCreator,
   type GameStoreState,
+  checkImmediateSettlement,
   extractBoardItemIds,
   getEffectiveSpawners,
   loadMetaRetention,
@@ -46,6 +47,8 @@ export type LifecycleSlice = Pick<
   | 'setHintPair'
   | 'setHapticsEnabled'
   | 'setHighlightedSpawnerId'
+  | 'setDragHoveredOrderId'
+  | 'setActionToast'
   | 'setShowRecipeBook'
   | 'setShowGachaDressing'
   | 'selectDifficultyTier'
@@ -115,6 +118,11 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
           ? state.day
           : null;
       set({ phase: 'IDLE', audioUnlocked: true, activeDayGuideDay: openGuide });
+      const settlePatch = checkImmediateSettlement(get());
+      if (settlePatch) {
+        set(settlePatch);
+        writeAtomicSnapshot(get());
+      }
       return;
     }
     const stage = getStageForDay(state.day);
@@ -384,6 +392,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   setHintPair: (pair) => set({ hintPair: pair }),
   setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
   setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
+  setDragHoveredOrderId: (orderId) => set({ dragHoveredOrderId: orderId }),
+  setActionToast: (msg) => set({ lastActionToast: msg }),
   setShowRecipeBook: (open) => set({ showRecipeBook: open }),
   setShowGachaDressing: (open) =>
     set((state) => ({

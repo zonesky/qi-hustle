@@ -6,6 +6,7 @@ import type {
   CellTerrain,
   CustomerOrder,
   GamePhase,
+  GridCoord,
   PrngState,
   QueuedEvent,
   ScoreBreakdown,
@@ -17,11 +18,19 @@ import type { StoryEpisode } from '../types/narrative';
 import type { CharacterLoadout, CosmeticItem, CosmeticSlot } from '../types/cosmetics';
 import {
   DEFAULT_LOADOUTS,
+  EPISODES_BY_ID,
   SPAWNERS_BY_ID,
   STARTERS_BY_ID,
+  getDifficultyTier,
   getStageForDay,
 } from '../data';
-import { detectSoftlock, findValidMerges, triggerAhongFlipTable } from '../engine';
+import {
+  calculateStageSettleGold,
+  detectSoftlock,
+  findValidMerges,
+  getOverdraftConfig,
+  triggerAhongFlipTable,
+} from '../engine';
 
 export const STORAGE_KEY = 'qi_hustle_active_run_v1';
 export const META_UNLOCKED_KEY = 'qi_hustle_meta_unlocked_v1';
@@ -173,6 +182,8 @@ export interface SettlementSummary {
   totalGoldEarned: number;
 }
 
+export type ScoreAnimStage = 'IDLE' | 'BASE' | 'JOKER' | 'POST_MULT' | 'FINAL';
+
 export interface GameStoreState {
   // Core Snapshot Fields
   phase: GamePhase;
@@ -219,9 +230,13 @@ export interface GameStoreState {
   softlockWarning: boolean;
   hintPair: Array<{ row: number; col: number }> | null;
   draggingFrom: { row: number; col: number } | null;
+  dragHoveredOrderId: string | null;
   resolvingBreakdown: ScoreBreakdown | null;
   lastScoreBreakdown: ScoreBreakdown | null;
   activeJokerHighlightIndex: number | null;
+  scoreAnimStage: ScoreAnimStage;
+  activeJokerStepIndex: number | null;
+  pendingStageScoreDelta: number;
   shopOfferings: string[];
   shopRerollCount: number;
   settlement: SettlementSummary | null;
@@ -252,7 +267,7 @@ export interface GameStoreState {
   recycleItem: (row: number, col: number) => void;
 
   // Order & Joker Actions
-  submitOrder: (orderId: string) => void;
+  submitOrder: (orderId: string, preferredCell?: GridCoord | null) => void;
   skipScoreAnimation: () => void;
   reorderJokers: (fromIndex: number, toIndex: number) => void;
 
@@ -278,6 +293,8 @@ export interface GameStoreState {
   setHintPair: (pair: Array<{ row: number; col: number }> | null) => void;
   setHapticsEnabled: (enabled: boolean) => void;
   setHighlightedSpawnerId: (id: 'spawner_tea' | 'spawner_alchemy' | null) => void;
+  setDragHoveredOrderId: (orderId: string | null) => void;
+  setActionToast: (msg: string | null) => void;
   setShowRecipeBook: (open: boolean) => void;
   setShowGachaDressing: (open: boolean) => void;
   dismissDayGuide: () => void;
@@ -418,4 +435,91 @@ export function computeBoardHint(
   const pairs = findValidMerges(board);
   if (pairs.length === 0) return null;
   return [pairs[0].from, pairs[0].to];
+}
+
+export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial<GameStoreState> {
+  const overdraftCfg = getOverdraftConfig(cur.jokers);
+  const settle = calculateStageSettleGold({
+    currentGold: cur.shopGold,
+    stepsLeft: cur.stepsLeft,
+    overdraftStepsUsed: cur.overdraftStepsUsed,
+    overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
+    overdraftInterestFlat: overdraftCfg.interestFlat,
+  });
+  const earned = won ? settle.totalEarned : 0;
+
+  let nextUnlockedTier = cur.unlockedDifficultyTier;
+  let nextGachaTickets = cur.gachaTickets;
+
+  if (won && cur.day >= 7) {
+    saveMetaUnlocked();
+    if (cur.day === 7) {
+      const tierCfg = getDifficultyTier(cur.selectedDifficultyTier);
+      nextUnlockedTier = Math.min(8, Math.max(cur.unlockedDifficultyTier, cur.selectedDifficultyTier + 1));
+      nextGachaTickets = cur.gachaTickets + tierCfg.ticketReward;
+    } else {
+      nextGachaTickets = cur.gachaTickets + 1;
+    }
+    saveMetaRetention({
+      unlockedDifficultyTier: nextUnlockedTier,
+      selectedDifficultyTier: cur.selectedDifficultyTier,
+      gachaTickets: nextGachaTickets,
+      ownedCosmeticIds: cur.ownedCosmeticIds,
+      characterLoadouts: cur.characterLoadouts,
+      shopRenovations: cur.shopRenovations,
+    });
+  }
+
+  const curStage = getStageForDay(cur.day);
+  const clearEp = won && curStage.clearEpisodeId ? EPISODES_BY_ID[curStage.clearEpisodeId] : null;
+
+  return {
+    phase: clearEp ? 'DIALOGUE_LOCK' : 'STAGE_SETTLE',
+    activeEpisode: clearEp ?? null,
+    dialogueLineIndex: 0,
+    activeJokerHighlightIndex: null,
+    activeJokerStepIndex: null,
+    scoreAnimStage: 'IDLE',
+    pendingStageScoreDelta: 0,
+    resolvingBreakdown: null,
+    draggingFrom: null,
+    dragHoveredOrderId: null,
+    shopGold: won ? settle.nextShopGold : cur.shopGold,
+    unlockedDifficultyTier: nextUnlockedTier,
+    gachaTickets: nextGachaTickets,
+    settlement: {
+      won,
+      day: cur.day,
+      stageScore: cur.stageScore,
+      targetScore: cur.targetScore,
+      baseSalary: won ? settle.basePay : 0,
+      stepBonus: won ? settle.stepsBonus : 0,
+      interestBonus: won ? settle.interest : 0,
+      overdraftStepsUsed: cur.overdraftStepsUsed,
+      overdraftPenalty: settle.overdraftPenalty,
+      overdraftInterest: settle.overdraftInterest,
+      totalGoldEarned: earned,
+    },
+  };
+}
+
+/**
+ * Strict mode settlement check:
+ * Settles immediately if target score is reached (won) or if effective steps <= 0
+ * with no valid merges and no fulfillable orders (ignoring feverCharge).
+ */
+export function checkImmediateSettlement(cur: GameStoreState): Partial<GameStoreState> | null {
+  const won = cur.stageScore >= cur.targetScore;
+  const overdraftCfg = getOverdraftConfig(cur.jokers);
+  const report = detectSoftlock({
+    board: cur.board,
+    orders: cur.orders,
+    stepsLeft: cur.stepsLeft,
+    flipTableUsed: cur.flipTableUsed,
+    maxOverdraftSteps: overdraftCfg.maxOverdraftSteps,
+  });
+  if (won || report.shouldSettleStage) {
+    return buildSettlementPatch(cur, won);
+  }
+  return null;
 }
