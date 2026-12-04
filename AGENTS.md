@@ -67,7 +67,7 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 
 * **角色性別與代名詞鎖定**：女性（`她`）=`bobo`（波波）、`dandan`（旦旦）、`mimi`（米米）；男性（`他`）=`ahong`（阿宏）、`danny`（丹尼）。
 * **獨立素體紙娃娃**：每位角色皆為獨立 `baseBodyAsset`（禁止共用公版人形）；`outfit` 採角色專屬並啟用 `replacesBaseBody: true`；其餘 6 槽透過 `AnchorTransform` 全角色通用。
-* **美術與敘事紅線**：全局描邊 `#4A3525`（嚴禁純黑 `#000000`）；AI 生圖一律鎖死 `src/data/art_tokens.json` 並採 **`#FF00FF` 純洋紅鍵值 ＋ `rembg` 複合去背 ＋ Union Bounding Box 對齊**（保護茶飲草藥與阿宏綠圍裙）；對話每句 **≤ 35 中文字**、嚴禁文言文。
+* **美術與敘事紅線**：全局描邊 `#4A3525`（嚴禁純黑 `#000000`）；AI 生圖一律鎖死 `src/data/art_tokens.json` 並採 **`#FF00FF` 純洋紅鍵值 ＋ `rembg` 複合去背 ＋ Union Bounding Box 對齊**（保護茶飲草藥與阿宏綠圍裙）；**批次補圖優先使用 `2×3` / `3×3` Sprite Sheet 精靈表搭配 `tools/asset_pipeline.py` 自動切圖去背，禁止逐張單獨呼叫生圖（可省下超過 70% 生圖額度）**；對話每句 **≤ 35 中文字**、嚴禁文言文。
 * **單資產漸進熱替換**：`src/data/assetsManifest.ts` 採單筆 `status: 'placeholder' | 'approved'` 控管，僅渲染已簽核資產且載入失敗自動退回灰盒佔位。
 * **音訊紅線**：首次 `pointerdown` 解鎖 `AudioContext`；監聽 `visibilitychange` 切頁靜音；連擊與 Joker 觸發動態調高 `playbackRate`（`1.0 → 1.6`）。
 
