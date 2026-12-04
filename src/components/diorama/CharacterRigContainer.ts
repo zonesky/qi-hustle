@@ -177,9 +177,10 @@ export class CharacterRigContainer extends Container {
 
     const label = new Text({
       text: `${entry.fallbackEmoji} ${this.characterId}`,
+      resolution: 3,
       style: new TextStyle({
         fontFamily: CANVAS_FONT_FAMILY,
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: 'bold',
         fill: OUTLINE_COLOR,
       }),
@@ -201,9 +202,10 @@ export class CharacterRigContainer extends Container {
 
     const exprText = new Text({
       text: EXPRESSION_LABEL[this.currentExpression],
+      resolution: 3,
       style: new TextStyle({
         fontFamily: CANVAS_FONT_FAMILY,
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: 'bold',
         fill: this.currentExpression === 'rage_shake' ? VERMILION_COLOR : OUTLINE_COLOR,
       }),
@@ -247,9 +249,10 @@ export class CharacterRigContainer extends Container {
 
     const txt = new Text({
       text: item.name.slice(0, 3),
+      resolution: 3,
       style: new TextStyle({
         fontFamily: CANVAS_FONT_FAMILY,
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 'bold',
         fill: OUTLINE_COLOR,
       }),

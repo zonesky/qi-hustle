@@ -143,14 +143,22 @@ export function TeaShopDiorama({
 
     const initPixi = async () => {
       try {
+        const containerW = host.clientWidth || LOGICAL_WIDTH;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const renderResolution = Math.max(
+          3,
+          Math.min(4, (containerW / LOGICAL_WIDTH) * dpr * 1.5),
+        );
+
         const instance = new Application();
         await instance.init({
           width: LOGICAL_WIDTH,
           height: LOGICAL_HEIGHT,
           ...(useRealBg ? { backgroundAlpha: 0 } : { backgroundColor: PAPER_BG }),
           antialias: true,
-          resolution: Math.min(window.devicePixelRatio || 1, 2),
-          autoDensity: true,
+          roundPixels: true,
+          resolution: renderResolution,
+          autoDensity: false,
         });
 
         if (destroyed) {
@@ -202,6 +210,7 @@ export function TeaShopDiorama({
 
           const signText = new Text({
             text: `${streetMeta.fallbackEmoji} 巷口靈茶舖`,
+            resolution: 3,
             style: new TextStyle({
               fontFamily: CANVAS_FONT_FAMILY,
               fontSize: 14,
@@ -232,9 +241,10 @@ export function TeaShopDiorama({
 
         const counterLabel = new Text({
           text: `${counterMeta.fallbackEmoji} 靈茶櫃檯`,
+          resolution: 3,
           style: new TextStyle({
             fontFamily: CANVAS_FONT_FAMILY,
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: 'bold',
             fill: OUTLINE,
           }),
