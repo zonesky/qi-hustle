@@ -2,7 +2,7 @@
 
 * **適用對象**：Agent A（Types/Data）、Agent D（Diorama, Sandbox & Python Asset Tools）
 * **對應專案**：《煉氣打工仔：巷口靈茶舖》（Qi Hustle / `qi-hustle`）
-* **版本基準**：`v1.8.1`
+* **版本基準**：`v1.9.0-papercraft (Gate 1 Explore 定案中)`
 
 ---
 
@@ -154,5 +154,28 @@ export interface CharacterLoadout {
 | **3. 48px 辨識度** | `Lv.1~Lv.5 改用不同杯型剪影與裝飾，減少內部細線` |
 | **4. 顏藝誇張度** | `crying 淚珠放大 2 倍、嘴巴改波浪狀，加額頭陰影線` |
 | **5. 材質統一感** | `木質盤面疊加 5% 水彩紙紋理，移除 CSS 硬陰影改深咖柔邊` |
+
+---
+
+## 6. v1.9 Papercraft 立體紙雕轉向定案（2026-12-06 共識）
+
+* **單一統一工藝（Mobile ＋ Desktop 共用）**：全遊戲統一採用 `raw_assets/explore/papercraft/A-teashop-afternoon.jpg` 與 `E-mobile-hud-fusion.jpg` 所確立的「微俯視立體紙雕木盒＋厚卡紙立牌」工藝：
+  * 霧面硬卡紙纖維（Cardstock Fibre），立體感僅來自摺盒（Folded Box）與十字插片（Slotted Crossed Cards），嚴禁毛氈、黏土、塑膠圓潤玩具感或平滑貼紙白邊。
+  * 邊緣採 **細可可棕切邊 `#4A3525` ＋ 受光面（左上角）微亮邊**，嚴禁純黑 `#000000`。
+  * 全域底桌維持暖宣紙 `#EFE2CF`，陰影採暖咖啡柔邊。
+* **參考圖先行工作流（借鑑 `xikhar/papercraft` MIT）**：
+  * 先探索、後收斂，再進動畫與量產；每張附圖僅擔任單一角色（風格／設計／調色盤）。
+  * 所有新產圖片一律將 `raw_assets/explore/papercraft/A-teashop-afternoon.jpg` 列為**第一順位主風格輸入**；產出角色拆件或頭像時搭配 `figure-sheet.jpg`，**嚴禁混入舊水粉圖或平面 `paper-ui.jpg`**。
+  * 所有 Prompt 與審核 Verdict 統一記錄於 `raw_assets/explore/papercraft/PROMPTS.md`。
+* **模組化盤面能力 Skin（對應 Wave 2 Frame G）**：
+  * 每個 `StarterId`／未來盤面能力對應一組 `BoardSkinId`（由「外框材質＋單格卡紙紋理＋四角落獨立紙雕掛件」組成），100% 相容不規則 `VOID` 挖空與 `6×6～8×8` 可變尺寸：
+    * `starter_boba_king`：原木竹角框 ＋ 暖卡紙格 ＋ 紅燈籠與茶葉掛件
+    * `starter_dark_alchemy`：玄石古銅框 ＋ 暗石紋格 ＋ 紫毒霧紙片雲與八卦角飾
+    * `starter_thunder_gambler`：焦木夜市摺桌框 ＋ 焦糖格 ＋ 朱紅符咒角貼與金閃電紙雕
+    * `starter_chill_mart`：奶白薄荷瓷磚框 ＋ 淺格 ＋ 角落趴睡軟爛靈貓紙雕
+* **顧客紙雕立牌精靈表（對應 Wave 2 Frame H）**：
+  * 採用 `2×3` 純平掃 `#FF00FF` 底卡紙半身立牌，搭配 `rembg`＋Despill 切圖，於**兩個位置共用**：
+    1. **盒庭巷弄光顧演出**：目前有訂單的客人立牌會站立於 `TeaShopDiorama` 巷弄前景（純視覺演出，**不疊文字氣泡**）。
+    2. **整齊紙雕訂單卡**：`OrderCards` 獨立訂單卡左側頭像，搭配完整品項晶片、Lv、靈石數值與交單按鈕。
 
 * **Gate 3（Golden Lock）**：寫死 `art_tokens.json`、存 `raw_assets/golden_style_ref.png`，將 `batchUnlocked` 改為 `true` 後放行 Swarm 量產。

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { useGameStore } from '../../store/useGameStore';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { DEFAULT_LOADOUTS } from '../../data/gacha';
 import { PIXI_TEXT_DEFAULTS } from '../../data/uiTokens';
@@ -37,6 +38,21 @@ const WOOD_LIGHT = 0xc89b6e;
 const WOOD_DARK = 0x8c5e35;
 const VERMILION = 0xe85d4a;
 const GOLD = 0xf4b942;
+
+function getStandeeKeyForCustomer(customerName: string): string {
+  if (customerName.includes('小師妹') || customerName.includes('米米')) return 'standee_mimi';
+  if (customerName.includes('劍')) return 'standee_sword';
+  if (customerName.includes('龜') || customerName.includes('包租婆')) return 'standee_landlady';
+  if (customerName.includes('旦旦')) return 'standee_dandan';
+  if (customerName.includes('丹尼')) return 'standee_danny';
+  return 'standee_mimi';
+}
+
+const ALLEY_STANDEE_SLOTS = [
+  { left: '60%', bottom: '20%', zIndex: 14 },
+  { left: '73%', bottom: '26%', zIndex: 12 },
+  { left: '85%', bottom: '18%', zIndex: 16 },
+] as const;
 
 export function TeaShopDiorama({
   activeCharacterId = 'bobo',
@@ -87,6 +103,17 @@ export function TeaShopDiorama({
 
   const streetMeta = getAssetEntry('diorama_street_bg');
   const useRealBg = shouldRenderRealAsset(streetMeta) && !bgImgError;
+  const boboStandee = getAssetEntry('standee_bobo');
+  const orders = useGameStore((s) => s.orders);
+  const visitingStandees = orders
+    .filter((o) => !o.fulfilled)
+    .slice(0, 3)
+    .map((order, idx) => ({
+      orderId: order.id,
+      customerName: order.customerName,
+      asset: getAssetEntry(getStandeeKeyForCustomer(order.customerName)),
+      slot: ALLEY_STANDEE_SLOTS[idx],
+    }));
 
   const despawnStreetEvent = useCallback(() => {
     if (despawnTimerRef.current) {
@@ -489,6 +516,30 @@ export function TeaShopDiorama({
 
       {/* PixiJS v8 角色紙娃娃畫布 */}
       <div ref={hostRef} className="relative z-10 h-full w-full" />
+
+      {/* v1.9 Papercraft 來客紙雕立牌演出層（Pure Ambiance，無文字氣泡，依 Y 軸深度排序） */}
+      {useRealBg && shouldRenderRealAsset(boboStandee) && (
+        <img
+          src={boboStandee.path}
+          alt="波波立牌"
+          draggable={false}
+          style={{ left: '22%', bottom: '28%', zIndex: 12 }}
+          className="pointer-events-none absolute h-[48%] w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+        />
+      )}
+      {useRealBg &&
+        visitingStandees.map(({ orderId, customerName, asset, slot }) =>
+          shouldRenderRealAsset(asset) ? (
+            <img
+              key={orderId}
+              src={asset.path}
+              alt={customerName}
+              draggable={false}
+              style={{ left: slot.left, bottom: slot.bottom, zIndex: slot.zIndex }}
+              className="pointer-events-none absolute h-[52%] w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+            />
+          ) : null
+        )}
 
       {/* 底部木櫃台沿 ＋ 波波／阿宏立體紙牌名牌 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex items-center justify-between px-4 lg:bottom-4 lg:px-6">

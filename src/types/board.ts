@@ -143,11 +143,18 @@ export type StarterId =
   | 'starter_thunder_gambler'
   | 'starter_chill_mart';
 
+export type BoardSkinId =
+  | 'skin_boba_king'
+  | 'skin_dark_alchemy'
+  | 'skin_thunder_gambler'
+  | 'skin_chill_mart';
+
 export interface StarterLicense {
   id: StarterId;
   name: string;
   subtitle: string;
   description: string;
+  boardSkinId: BoardSkinId;
   activeSpawners: Array<'spawner_tea' | 'spawner_alchemy'>;
   teaSkipLevelChance: number;
   darkCuisineMult: number;

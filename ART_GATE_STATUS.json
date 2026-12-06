@@ -1,9 +1,14 @@
 {
   "project": "qi-hustle",
-  "version": "1.8.1",
+  "version": "1.9.0-papercraft",
   "currentGate": "GATE_3_GOLDEN_LOCK",
   "batchUnlocked": true,
   "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
   "approvedByHuman": true,
-  "notes": "Gate 1-3 已由人工簽核通過，鎖定 raw_assets/golden_style_ref.png 與 src/data/art_tokens.json，開放批次資產產出與單資產漸進熱替換。"
+  "previousGolden": {
+    "gate": "GATE_3_GOLDEN_LOCK",
+    "style": "2D hand-drawn gouache sticker",
+    "archivedRefPath": "raw_assets/archive/golden_style_ref_gouache_v1.8.1.png"
+  },
+  "notes": "2026-12-06 人工簽核通過：以 A-teashop-afternoon.jpg 鎖定為 raw_assets/golden_style_ref.png（主工藝／光影／色盤錨點），搭配 D-tea-icons-material.jpg 作為平面物件切邊與紙纖維輔助參考；L / K2 僅作版面配置 Wireframe，B2 批次生圖嚴禁附掛 L / K2 / paper-ui.jpg / 舊版水粉圖。"
 }

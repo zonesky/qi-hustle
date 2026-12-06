@@ -90,6 +90,7 @@ def extract_foreground_cell(
     cell: Image.Image,
     key_color: KeyColor,
     use_rembg: bool,
+    add_outline: bool = True,
 ) -> Image.Image:
     rgba = cell.convert("RGBA")
     if key_color == "magenta":
@@ -107,6 +108,8 @@ def extract_foreground_cell(
             rgba = Image.fromarray(despill_chroma_green(np.array(rgba)), mode="RGBA")
 
     warmed = apply_warm_lut(rgba)
+    if not add_outline:
+        return warmed
     return add_sticker_outline(warmed, radius_px=2)
 
 
@@ -188,6 +191,20 @@ def run_self_test() -> int:
     assert white_center[3] == 255, "White mochi center must stay opaque"
     assert white_center[0] > 220 and white_center[1] > 220, "White mochi must remain bright"
 
+    outlined_bbox = processed[0].getbbox()
+    no_outline_cell = extract_foreground_cell(
+        cells[0], key_color="magenta", use_rembg=False, add_outline=False
+    )
+    no_outline_bbox = no_outline_cell.getbbox()
+    assert outlined_bbox is not None and no_outline_bbox is not None
+    assert (no_outline_bbox[2] - no_outline_bbox[0]) < (outlined_bbox[2] - outlined_bbox[0]), (
+        "--no-outline must produce a smaller bounding box than outlined"
+    )
+    assert (no_outline_bbox[3] - no_outline_bbox[1]) < (outlined_bbox[3] - outlined_bbox[1]), (
+        "--no-outline must produce a smaller height than outlined"
+    )
+    assert no_outline_cell.getpixel((0, 0))[3] == 0, "Corner must remain transparent without outline"
+
     print("ASSET_PIPELINE_SELF_TEST_OK")
     return 0
 
@@ -206,6 +223,11 @@ def main() -> int:
     parser.add_argument("--align", choices=["center", "bottom-center"], default="center")
     parser.add_argument("--no-union-bbox", action="store_true", help="Crop each cell independently")
     parser.add_argument("--no-rembg", action="store_true", help="Use chroma-key only without rembg")
+    parser.add_argument(
+        "--no-outline",
+        action="store_true",
+        help="Skip adding 2px #4A3525 sticker outline (for papercraft assets)",
+    )
     parser.add_argument("--gate-file", type=Path, default=Path("ART_GATE_STATUS.json"))
     parser.add_argument("--force", action="store_true", help="Bypass ART_GATE_STATUS batchUnlocked check")
     parser.add_argument("--self-test", action="store_true", help="Run synthetic magenta/green/white self-test")
@@ -226,7 +248,12 @@ def main() -> int:
     src = Image.open(args.input).convert("RGBA")
     raw_cells = slice_grid(src, args.rows, args.cols)
     processed = [
-        extract_foreground_cell(c, key_color=args.key_color, use_rembg=not args.no_rembg)
+        extract_foreground_cell(
+            c,
+            key_color=args.key_color,
+            use_rembg=not args.no_rembg,
+            add_outline=not args.no_outline,
+        )
         for c in raw_cells
     ]
     packed = align_and_pack_cells(
