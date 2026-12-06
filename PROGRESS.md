@@ -30,12 +30,12 @@
 ## 2. 分類待辦清單（Backlog by Task Type）
 
 ### 類型 A｜概念定案與 Gate 3 簽核（專屬：`ART_GATE_STATUS.json`, `raw_assets/`）
-- [ ] **A1**：檢視今晚 21:30 產出的 Wave 4 定案概念圖（`K` 手機版、`L` 桌機版）。
-- [ ] **A2**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg`（或選定版本）鎖為 `raw_assets/golden_style_ref.png`。
+- [ ] **A1 `[Asset]`**：檢視今晚 21:30 產出的 Wave 4 定案概念圖（`K` 手機版、`L` 桌機版）。
+- [ ] **A2 `[Asset]`**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg`（或選定版本）鎖為 `raw_assets/golden_style_ref.png`。
 
 ### 類型 B｜99% 真實紙雕貼圖包產出與切圖管線（專屬：`tools/asset_pipeline.py`, `raw_assets/`, `public/assets/`）
-- [ ] **B1**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）。
-- [ ] **B2**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill）：
+- [ ] **B1 `[Feature]`**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）。
+- [ ] **B2 `[Asset]`**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill）：
   1. 全域無縫暖宣紙桌面平鋪貼圖（`paper_desk_tile.webp`）
   2. UI 零件精靈表（木牌匾、紙膠囊、按鈕底板、`⋯` 折角鈕、5 格法寶木架、朱紅垃圾桶回收箱、空白訂單紙卡底板）
   3. 4 款盤面 Skin 貼圖包（`starter_boba_king` / `dark_alchemy` / `thunder_gambler` / `chill_mart` 之外框 9-slice、單格內凹卡紙、角落掛件）
@@ -43,28 +43,43 @@
   5. 盒庭分層資產（無人物純淨茶舖底圖 ＋ 獨立前景家具切件：櫃檯、紅塑膠凳、丹爐 ＋ 含腳底底座的全身顧客紙雕立牌）
 
 ### 類型 C｜前端 HUD 與雙端版面重構（專屬：`src/components/hud/*`, `src/App.tsx`, `src/data/assetsManifest.ts`）
-- [ ] **C1**：重構 `src/components/hud/TopHud.tsx`：手機 2 列緊湊版＋右上 `⋯` 未來功能紙摺展開抽屜、桌機展開分頁，套用真實紙雕 UI 貼圖底板（保留 `Noto Sans TC >= 12px` 與 `tabular-nums`）。
-- [ ] **C2**：重構 `src/components/hud/OrderCards.tsx` 與 `CustomerAvatarSvg.tsx`：接入 `H` 切出的 6 位顧客紙雕頭像（經 `assetsManifest.ts`），套用整齊紙雕訂單卡排版與手機 `~105px` 高度控制。
-- [ ] **C3**：調整 `src/App.tsx` 響應式配比：確保手機 `390×844` 主盤面吃滿 ≥ 55%（`~475px+`）且零橫向溢位；桌機 `1280×800` 維持左 42%／右 58% 雙欄。
-- [ ] **C4**：更新 `src/components/hud/JokerBar.tsx` 套用木架與朱紅回收箱紙雕貼圖。
+- [ ] **C1 `[Feature]`**：重構 `src/components/hud/TopHud.tsx`：手機 2 列緊湊版＋右上 `⋯` 未來功能紙摺展開抽屜、桌機展開分頁，套用真實紙雕 UI 貼圖底板（保留 `Noto Sans TC >= 12px` 與 `tabular-nums`）。
+- [ ] **C2 `[Feature]`**：重構 `src/components/hud/OrderCards.tsx` 與 `CustomerAvatarSvg.tsx`：接入 `H` 切出的 6 位顧客紙雕頭像（經 `assetsManifest.ts`），套用整齊紙雕訂單卡排版與手機 `~105px` 高度控制。
+- [ ] **C3 `[Refactor]`**：調整 `src/App.tsx` 響應式配比：確保手機 `390×844` 主盤面吃滿 ≥ 55%（`~475px+`）且零橫向溢位；桌機 `1280×800` 維持左 42%／右 58% 雙欄。
+- [ ] **C4 `[Polish]`**：更新 `src/components/hud/JokerBar.tsx` 套用木架與朱紅回收箱紙雕貼圖。
 
 ### 類型 D｜模組化主盤面 Skin 系統（專屬：`src/types/board.ts`, `src/data/starters.ts`, `src/components/board/GameBoard.tsx`）
-- [ ] **D1**：於 `src/types/board.ts` 與 `src/data/starters.ts`（遵守 Agent A/C 分工）擴充 `boardSkinId` 欄位，映射 4 大開局流派與未來能力。
-- [ ] **D2**：於 `src/components/board/GameBoard.tsx` 實作 9-slice 木盒外框＋真實凹格貼圖＋角落紙雕掛件＋`VOID` 挖空透出宣紙底，並將格內圖示接入真實透明 WebP。
+- [ ] **D1 `[Feature]`**：於 `src/types/board.ts` 與 `src/data/starters.ts`（遵守 Agent A/C 分工）擴充 `boardSkinId` 欄位，映射 4 大開局流派與未來能力。
+- [ ] **D2 `[Feature]`**：於 `src/components/board/GameBoard.tsx` 實作 9-slice 木盒外框＋真實凹格貼圖＋角落紙雕掛件＋`VOID` 挖空透出宣紙底，並將格內圖示接入真實透明 WebP。
 
 ### 類型 E｜盒庭來客演出與 PixiJS Y-Sorting（專屬：`src/components/diorama/*`）
-- [ ] **E1**：於 `src/components/diorama/TeaShopDiorama.tsx` 與 `dioramaLayers.ts` 接入純淨背景＋前景家具切件。
-- [ ] **E2**：讀取目前 `OrderCards` 活躍訂單，在盒庭巷弄對應空位動態擺放全身顧客紙雕立牌（Pure Ambiance，無文字氣泡），並依 Y 軸深度排序確保零椅子／丹爐穿模。
+- [ ] **E1 `[Feature]`**：於 `src/components/diorama/TeaShopDiorama.tsx` 與 `dioramaLayers.ts` 接入純淨背景＋前景家具切件。
+- [ ] **E2 `[Feature]`**：讀取目前 `OrderCards` 活躍訂單，在盒庭巷弄對應空位動態擺放全身顧客紙雕立牌（Pure Ambiance，無文字氣泡），並依 Y 軸深度排序確保零椅子／丹爐穿模。
 
 ### 類型 F｜自動化驗收與 Git 流程（專屬：`src/data/assetsManifest.ts`, QA 指令）
-- [ ] **F1**：更新 `src/data/assetsManifest.ts` 將簽核資產改為 `approved`。
-- [ ] **F2**：執行全套 `AGENTS.md` DoD 驗收：`npm run qa:ui`、`npm run build`、`npx tsx tools/balance_sim.ts --runs=1000 --starter=all`、`npm run qa:playtest`。
-- [ ] **F3**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`。
+- [ ] **F1 `[Asset]`**：更新 `src/data/assetsManifest.ts` 將簽核資產改為 `approved`。
+- [ ] **F2 `[Feature]`**：執行全套 `AGENTS.md` DoD 驗收：`npm run qa:ui`、`npm run build`、`npx tsx tools/balance_sim.ts --runs=1000 --starter=all`、`npm run qa:playtest`。
+- [ ] **F3 `[Refactor]`**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`。
+
+---
+
+## 2.5 岔題記單收件匣（Parked / Backlog Inbox）
+
+> 依 `AGENTS.md` 防偏移鐵律，實作中途發現的舊債、非阻斷 Bug 或延伸打磨點子一律記於此表，禁止直接岔題修改。
+
+| 編號 | 任務類型 | 發現來源 | 簡述與影響範圍 | 狀態 |
+|---|---|---|---|---|
+| _待新增_ | — | — | — | — |
 
 ---
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-06（規則與技能重構）**：
+  - 將根目錄 `AGENTS.md` 精簡為核心紅線＋`Game Dev Task & Anti-Drift Protocol`（7 大單一任務類型、智慧 3 行 Triage、階段鎖定、岔題只記單、三振重開）。
+  - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。
+  - 於 `.agents/skills/` 建置 5 個按需載入技能：`qi-qa-verify`、`qi-papercraft-asset-pipeline`、`qi-pixijs-diorama`、`qi-game-feel-audio`、`qi-roguelike-balance`（後三者由 `awesome-gamedev-agent-skills` 精選裁剪並本地化）。
+  - 升級 `PROGRESS.md` 單一 SSOT，補齊任務類型標籤與 `2.5 岔題記單收件匣（Parked）`。
 - **2026-12-06（`a8ca460`）**：
   - 評估 `xikhar/papercraft`（MIT）並定案全面轉向立體紙雕畫風；重開 Art Gate（`GATE_1_PAPERCRAFT_EXPLORE`），封存舊版水粉 `golden_style_ref_gouache_v1.8.1.png`。
   - 更新 `src/data/art_tokens.json`（`2.0.0-papercraft`）、`docs/03_ART_PAPERDOLL.md`（第 6 節）、`docs/05_UI_HUD_DESIGN_SYSTEM.md`（第 7 節）。
