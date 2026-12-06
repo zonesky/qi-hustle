@@ -24,6 +24,7 @@
 | Session / 負責人 | 任務類型 | 分支 / Worktree | 鎖定檔案路徑 | 狀態 | 最後更新 |
 |---|---|---|---|---|---|
 | 排程 Timer (`task-215`) | 類型 A（A1：Wave 4 `K`/`L`） | `feat/papercraft-art-direction` | `raw_assets/explore/papercraft/` | `SCHEDULED (21:30)` | 2026-12-06 |
+| Developer (`feat/merge-engine-catalysts-and-jokers`) | `[Feature]` Stage 1 核心融合引擎 | `feat/merge-engine-catalysts-and-jokers` | `src/types/board.ts`, `src/data/jokers.ts`, `src/engine/*`, `src/store/*`, `tools/balance_sim.ts` | `DONE` | 2026-12-06 |
 
 ---
 
@@ -61,6 +62,11 @@
 - [ ] **F2 `[Feature]`**：執行全套 `AGENTS.md` DoD 驗收：`npm run qa:ui`、`npm run build`、`npx tsx tools/balance_sim.ts --runs=1000 --starter=all`、`npm run qa:playtest`。
 - [ ] **F3 `[Refactor]`**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`。
 
+### 類型 G｜核心融合引擎 Stage 2 前端視覺回饋（Backlog）
+- [ ] **G1 `[Feature]`**：盤面催化劑光環角標（Lv.3+／黑暗料理顯示可催化徽章與觸發脈衝動畫）。
+- [ ] **G2 `[Feature]`**：盤面直接共振漂浮跳分 Popup（`mergeScoreDelta > 0` 與 `+1 步` 退還提示）。
+- [ ] **G3 `[Feature]`**：檢視列新增「逆向拆解（`splitCellAt`）」按鈕（持有 `unlock_split` 法寶且選中 Lv.3+ 時啟用）。
+
 ---
 
 ## 2.5 岔題記單收件匣（Parked / Backlog Inbox）
@@ -74,6 +80,12 @@
 ---
 
 ## 3. 已完成紀錄（Completed）
+
+- **2026-12-06（Stage 1 核心玩法融合引擎：`feat/merge-engine-catalysts-and-jokers`）**：
+  - 於 `src/types/board.ts` 新增 `JokerBoardRule`、`CatalystTriggerEvent`、`SplitCellResult`，並擴充 `MergeOrSwapResult` 與 `ActiveRunSnapshot`（向後相容）。
+  - 重構 `src/data/jokers.ts` 10/12 張法寶（83%）掛載規則改寫型 `boardRule`（副產物生成、雙重催化、自動連鎖吸合、催化退步、跳階、空位靈氣、共振加分、逆向拆解），保留全部既有 `id` 與 `assetKey`。
+  - 於 `src/engine/board.ts`、`src/engine/scoring.ts`、`src/engine/index.ts` 實作無頭鄰格催化、上限 `MAX_CHAIN_DEPTH = 4` 連鎖吸合、`calculateMergeResonanceScore`（孤立純合成嚴格 0 分）與 `splitCell`。
+  - 串接 `src/store/slices/boardSlice.ts`（`mergeScoreDelta`、`stepRefunded`、`splitCellAt`）與 `qiGameBridge.ts` 自動化自測斷言，並於 `tools/balance_sim.ts` 納入催化留場策略與共振佔比統計。
 
 - **2026-12-06（規則與技能重構）**：
   - 將根目錄 `AGENTS.md` 精簡為核心紅線＋`Game Dev Task & Anti-Drift Protocol`（7 大單一任務類型、智慧 3 行 Triage、階段鎖定、岔題只記單、三振重開）。

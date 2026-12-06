@@ -443,6 +443,8 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       teaBrickCharges: hasTeaBrick ? 3 : 0,
       streetEventsTriggeredToday: 0,
       overdraftStepsUsed: 0,
+      stepRefundsThisStage: 0,
+      splitsUsedThisStage: 0,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,
       discoveredItemIds: mergeDiscoveredItems(

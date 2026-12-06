@@ -9,6 +9,7 @@ export {
 
 export {
   MAX_BOARD_DIM,
+  MAX_CHAIN_DEPTH,
   cloneBoard,
   createBoardFromLayout,
   isValidCoord,
@@ -22,6 +23,7 @@ export {
   tapSpawner,
   canMergeItems,
   mergeOrSwapCells,
+  splitCell,
   recycleCell,
   applyGravityDrop,
   remapItemsToNewLayout,
@@ -54,6 +56,7 @@ export {
 export {
   getItemRecipeStats,
   calculateOrderScore,
+  calculateMergeResonanceScore,
   estimateOrderScore,
   reorderJokers,
   getOverdraftConfig,
@@ -61,6 +64,7 @@ export {
   formatCompactNumber,
   type CalculateScoreParams,
   type CalculateScoreResult,
+  type CalculateMergeResonanceParams,
   type OrderScoreEstimate,
 } from './scoring';
 

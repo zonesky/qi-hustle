@@ -214,6 +214,8 @@ export interface GameStoreState {
   teaBrickCharges: number;
   streetEventsTriggeredToday: number;
   overdraftStepsUsed: number;
+  stepRefundsThisStage: number;
+  splitsUsedThisStage: number;
 
   // Phase 2 Long-Term Retention Meta State
   unlockedDifficultyTier: number;
@@ -270,6 +272,7 @@ export interface GameStoreState {
   clearInspection: () => void;
   dropItem: (fromRow: number, fromCol: number, toRow: number, toCol: number) => void;
   recycleItem: (row: number, col: number) => void;
+  splitCellAt: (row: number, col: number) => void;
 
   // Order & Joker Actions
   submitOrder: (orderId: string, preferredCell?: GridCoord | null) => void;
@@ -356,6 +359,8 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       teaBrickCharges: state.teaBrickCharges,
       streetEventsTriggeredToday: state.streetEventsTriggeredToday,
       overdraftStepsUsed: state.overdraftStepsUsed,
+      stepRefundsThisStage: state.stepRefundsThisStage,
+      splitsUsedThisStage: state.splitsUsedThisStage,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };

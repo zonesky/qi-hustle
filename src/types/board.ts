@@ -160,6 +160,71 @@ export interface StarterLicense {
 export type JokerRarity = 'common' | 'rare';
 export type JokerEffectType = 'add_chips' | 'add_mult' | 'mul_mult';
 
+export type JokerBoardRule =
+  | {
+      kind: 'merge_spawn_byproduct';
+      line: ItemLine | 'any';
+      chance: number;
+      spawnItemId: string;
+    }
+  | {
+      kind: 'catalyst_double_trigger';
+      extraTriggers: number;
+    }
+  | {
+      kind: 'merge_chain_absorb';
+      maxSourceLevel: number;
+      maxChainDepth: number;
+    }
+  | {
+      kind: 'catalyst_step_refund';
+      minCatalysts: number;
+      chance: number;
+      maxRefundPerStage: number;
+    }
+  | {
+      kind: 'merge_skip_level';
+      line: ItemLine | 'any';
+      chance: number;
+      maxResultLevel: number;
+    }
+  | {
+      kind: 'merge_infuse_aura';
+      minEmptyCells: number;
+    }
+  | {
+      kind: 'catalyst_score_boost';
+      addChips?: number;
+      multFactor?: number;
+    }
+  | {
+      kind: 'unlock_split';
+      maxSplitsPerStage: number;
+    };
+
+export interface CatalystTriggerEvent {
+  row: number;
+  col: number;
+  itemId: string;
+  line: ItemLine;
+  level: number;
+  effect: 'infuse' | 'byproduct' | 'chaos';
+}
+
+export interface SplitCellResult {
+  success: boolean;
+  reason?:
+    | 'NO_UNLOCK_JOKER'
+    | 'SPLIT_LIMIT_REACHED'
+    | 'INVALID_CELL'
+    | 'CANNOT_SPLIT'
+    | 'NO_ADJACENT_EMPTY';
+  board: BoardCell[][];
+  splitIntoItemId: string | null;
+  spawnedAt: GridCoord | null;
+  splitsUsedThisStage: number;
+}
+
 export type JokerCondition =
   | { kind: 'always' }
   | { kind: 'item_line'; line: ItemLine }
@@ -195,6 +260,7 @@ export interface JokerDefinition {
   overdraftLimit?: number;
   overdraftPenaltyPerStep?: number;
   overdraftInterestFlat?: number;
+  boardRule?: JokerBoardRule;
   description: string;
   assetKey: string;
 }
@@ -282,6 +348,8 @@ export interface ActiveRunSnapshot {
   teaBrickCharges?: number;
   streetEventsTriggeredToday?: number;
   overdraftStepsUsed?: number;
+  stepRefundsThisStage?: number;
+  splitsUsedThisStage?: number;
   phase: GamePhase;
   updatedAt: number;
 }

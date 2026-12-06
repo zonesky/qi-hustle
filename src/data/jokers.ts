@@ -13,7 +13,13 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'tea',
     characterId: 'bobo',
     categoryTag: '靈茶特化',
-    description: '交付靈茶類訂單時，額外 +35 基礎靈石。',
+    boardRule: {
+      kind: 'merge_spawn_byproduct',
+      line: 'tea',
+      chance: 0.3,
+      spawnItemId: 'tea_1',
+    },
+    description: '靈茶單 +35 靈石；合茶 30% 鄰格生靈芽。',
     assetKey: 'joker_bobo_smile',
   },
   {
@@ -27,7 +33,13 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'any',
     characterId: 'ahong',
     categoryTag: '店長推薦',
-    description: '每次交單穩定 +45 基礎靈石（便當不能涼）。',
+    boardRule: {
+      kind: 'catalyst_step_refund',
+      minCatalysts: 2,
+      chance: 0.35,
+      maxRefundPerStage: 5,
+    },
+    description: '交單 +45 靈石；雙催化或連鎖 35% 退 1 步。',
     assetKey: 'joker_ahong_bento',
   },
   {
@@ -40,7 +52,11 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'empty_cells_each' },
     preferredLine: 'any',
     categoryTag: '盤面輔助',
-    description: '盤面每有 1 個空木格，+4 基礎靈石（不含破桌缺角與障礙）。',
+    boardRule: {
+      kind: 'merge_infuse_aura',
+      minEmptyCells: 6,
+    },
+    description: '每空木格 +4 靈石；空位 ≥6 合成必附靈氣。',
     assetKey: 'joker_abacus_turtle',
   },
   {
@@ -53,7 +69,11 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'always' },
     preferredLine: 'any',
     categoryTag: '倍率加成',
-    description: '所有交單倍率 +0.6（放於 ×倍率法寶左側收益更高）。',
+    boardRule: {
+      kind: 'catalyst_double_trigger',
+      extraTriggers: 1,
+    },
+    description: '交單倍率 +0.6；鄰格催化劑額外共振 1 次。',
     assetKey: 'joker_red_plastic_stool',
   },
 
@@ -68,7 +88,13 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'min_level', minLevel: 4 },
     preferredLine: 'tea',
     categoryTag: '高階特化',
-    description: '訂單含 Lv.4 以上品項時，倍率 +1.2。',
+    boardRule: {
+      kind: 'merge_skip_level',
+      line: 'any',
+      chance: 0.18,
+      maxResultLevel: 5,
+    },
+    description: 'Lv.4+ 單倍率 +1.2；合成 18% 跳升（上限 Lv.5）。',
     assetKey: 'joker_neon_talisman',
   },
   {
@@ -82,7 +108,13 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'alchemy',
     characterId: 'danny',
     categoryTag: '煉丹特化',
-    description: '交付煉丹品項時，倍率 +1.0。',
+    boardRule: {
+      kind: 'merge_spawn_byproduct',
+      line: 'alchemy',
+      chance: 0.35,
+      spawnItemId: 'alchemy_1',
+    },
+    description: '煉丹單倍率 +1.0；合丹 35% 鄰格生靈草。',
     assetKey: 'joker_danny_cats',
   },
   {
@@ -95,7 +127,12 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'fever_active' },
     preferredLine: 'tea',
     categoryTag: '狂熱爆發',
-    description: '狂熱搖搖期間交單，倍率 ×1.5。',
+    boardRule: {
+      kind: 'merge_chain_absorb',
+      maxSourceLevel: 4,
+      maxChainDepth: 4,
+    },
+    description: '狂熱交單 ×1.5；合成自動吸合鄰格同階（上限 4 連）。',
     assetKey: 'joker_shaker_soul',
   },
 
@@ -111,7 +148,11 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'tea',
     characterId: 'dandan',
     categoryTag: '賭神特化',
-    description: '交 Lv.5+ 單有 30% 機率總收益 ×2.5。',
+    boardRule: {
+      kind: 'catalyst_score_boost',
+      multFactor: 1.6,
+    },
+    description: 'Lv.5+ 單 30% ×2.5；盤面催化共振收益 ×1.6。',
     assetKey: 'joker_dandan_blackcard',
   },
   {
@@ -125,7 +166,11 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'dark_cuisine',
     characterId: 'mimi',
     categoryTag: '暗黑料理',
-    description: '交付黑暗料理時，總倍率 ×2.0。',
+    boardRule: {
+      kind: 'unlock_split',
+      maxSplitsPerStage: 3,
+    },
+    description: '暗黑單 ×2.0；解鎖逆向拆解 Lv.3+（每關 3 次）。',
     assetKey: 'joker_mimi_thermos',
   },
   {
@@ -138,7 +183,12 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'min_level', minLevel: 3 },
     preferredLine: 'any',
     categoryTag: '穩健爆發',
-    description: '交付 Lv.3 以上訂單時，總倍率 ×1.75。',
+    boardRule: {
+      kind: 'catalyst_score_boost',
+      addChips: 25,
+      multFactor: 1.25,
+    },
+    description: 'Lv.3+ 單 ×1.75；盤面催化 +25 靈石且 ×1.25。',
     assetKey: 'joker_thunder_insurance',
   },
 

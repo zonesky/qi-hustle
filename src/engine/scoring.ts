@@ -1,6 +1,7 @@
 import { ITEMS_BY_ID, JOKERS_BY_ID, RECIPE_CURVES, STARTERS_BY_ID } from '../data';
 import type {
   BoardCell,
+  CatalystTriggerEvent,
   CustomerOrder,
   ItemDefinition,
   JokerCondition,
@@ -525,6 +526,94 @@ export function calculateStageSettleGold(params: {
     totalEarned,
     nextShopGold: Math.max(0, params.currentGold + totalEarned),
   };
+}
+
+export interface CalculateMergeResonanceParams {
+  resultItemId: string;
+  catalystsTriggered: readonly CatalystTriggerEvent[];
+  chainDepth: number;
+  jokers?: readonly string[];
+  feverActive?: boolean;
+  spiritInfused?: boolean;
+}
+
+export const RESONANCE_SCORING_CONFIG = {
+  fallbackItemBase: 40,
+  itemBaseWeight: 1.2,
+  catalystBaseChips: 18,
+  catalystLevelScale: 3.6,
+  catalystBaseLevel: 3,
+  chainBaseChips: 120,
+  perCatalystMult: 0.45,
+  perChainMult: 1.0,
+  chainExpBase: 1.55,
+  spiritInfusedMult: 1.5,
+  feverActiveMult: 2.0,
+  // Smooth per-Joker resonance amplification (scales naturally with Joker build without step cliffs)
+  mulMultJokerFactor: 2.2,
+  addMultJokerFactor: 1.55,
+  addChipsJokerFactor: 1.25,
+} as const;
+
+/**
+ * Direct board resonance score awarded on merges that trigger Lv.3+/dark catalysts or chain reactions.
+ * Isolated plain merges (0 catalysts and 0 chainDepth) strictly return 0.
+ */
+export function calculateMergeResonanceScore(params: CalculateMergeResonanceParams): number {
+  const {
+    resultItemId,
+    catalystsTriggered,
+    chainDepth,
+    jokers = [],
+    feverActive = false,
+    spiritInfused = false,
+  } = params;
+
+  if (catalystsTriggered.length === 0 && chainDepth === 0) {
+    return 0;
+  }
+
+  const cfg = RESONANCE_SCORING_CONFIG;
+  const item = ITEMS_BY_ID[resultItemId];
+  const itemBase = item ? item.baseScore : cfg.fallbackItemBase;
+
+  let catalystLevelSum = 0;
+  for (const cat of catalystsTriggered) {
+    catalystLevelSum +=
+      Math.pow(cfg.catalystLevelScale, Math.max(0, cat.level - cfg.catalystBaseLevel)) *
+      cfg.catalystBaseChips;
+  }
+
+  let jokerAddChips = 0;
+  let jokerMult = 1.0;
+  for (const jokerId of jokers) {
+    const def = JOKERS_BY_ID[jokerId];
+    if (!def) continue;
+    if (def.boardRule?.kind === 'catalyst_score_boost') {
+      jokerAddChips += def.boardRule.addChips ?? 0;
+      jokerMult *= def.boardRule.multFactor ?? 1.0;
+    } else if (def.effectType === 'mul_mult') {
+      jokerMult *= cfg.mulMultJokerFactor;
+    } else if (def.effectType === 'add_mult') {
+      jokerMult *= cfg.addMultJokerFactor;
+    } else {
+      jokerMult *= cfg.addChipsJokerFactor;
+    }
+  }
+
+  const baseChips =
+    itemBase * cfg.itemBaseWeight +
+    catalystLevelSum +
+    chainDepth * cfg.chainBaseChips +
+    jokerAddChips;
+  const resonanceMult =
+    (1 + catalystsTriggered.length * cfg.perCatalystMult + chainDepth * cfg.perChainMult) *
+    (chainDepth > 0 ? Math.pow(cfg.chainExpBase, chainDepth) : 1);
+  const infuseMult = spiritInfused ? cfg.spiritInfusedMult : 1.0;
+  const feverMult = feverActive ? cfg.feverActiveMult : 1.0;
+
+  const raw = baseChips * resonanceMult * infuseMult * feverMult * jokerMult;
+  return Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 0;
 }
 
 /**

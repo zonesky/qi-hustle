@@ -1,4 +1,5 @@
 import {
+  LAYOUT_STANDARD_WOOD,
   SPAWNERS_BY_ID,
   applyTuningPreset,
   getTuning,
@@ -7,6 +8,13 @@ import {
   type TuningConfig,
   type TuningPresetName,
 } from '../../data';
+import {
+  MAX_CHAIN_DEPTH,
+  createBoardFromLayout,
+  createPrng,
+  mergeOrSwapCells,
+  splitCell,
+} from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import type { PrngState, StarterId } from '../../types/board';
 
@@ -291,6 +299,88 @@ export function installQiGameBridge(): () => void {
         name: 'tuning_valid',
         passed: tuningValid,
         detail: JSON.stringify(t),
+      });
+
+      // Stage 1 Engine Assertions: Catalyst resonance, Chain depth cap, SplitCell guardrail
+      const catBoard = createBoardFromLayout(LAYOUT_STANDARD_WOOD).board;
+      catBoard[2][2].itemId = 'tea_1';
+      catBoard[2][3].itemId = 'tea_1';
+      catBoard[2][4].itemId = 'tea_3'; // orthogonal Lv.3 catalyst next to (2,3)
+      const catRes = mergeOrSwapCells({
+        board: catBoard,
+        fromRow: 2,
+        fromCol: 2,
+        toRow: 2,
+        toCol: 3,
+        prng: createPrng('selftest-cat'),
+        starterId: 'starter_boba_king',
+      });
+      checks.push({
+        name: 'catalyst_merge_resonance',
+        passed:
+          catRes.success &&
+          catRes.catalystsTriggered.length >= 1 &&
+          catRes.mergeScoreDelta > 0 &&
+          Boolean(catRes.spiritInfused),
+        detail: `catalysts=${catRes.catalystsTriggered.length}, scoreDelta=${catRes.mergeScoreDelta}`,
+      });
+
+      const chainBoard = createBoardFromLayout(LAYOUT_STANDARD_WOOD).board;
+      chainBoard[2][1].itemId = 'tea_1';
+      chainBoard[2][2].itemId = 'tea_1';
+      chainBoard[2][3].itemId = 'tea_2';
+      chainBoard[1][2].itemId = 'tea_3';
+      chainBoard[3][2].itemId = 'tea_4';
+      chainBoard[2][0].itemId = 'tea_5';
+      const chainRes = mergeOrSwapCells({
+        board: chainBoard,
+        fromRow: 2,
+        fromCol: 1,
+        toRow: 2,
+        toCol: 2,
+        prng: createPrng('selftest-chain'),
+        starterId: 'starter_chill_mart',
+        jokers: ['joker_shaker_soul'],
+      });
+      checks.push({
+        name: 'chain_absorb_depth_cap',
+        passed: chainRes.success && chainRes.chainDepth >= 1 && chainRes.chainDepth <= MAX_CHAIN_DEPTH,
+        detail: `chainDepth=${chainRes.chainDepth}, max=${MAX_CHAIN_DEPTH}`,
+      });
+
+      const splitBoard = createBoardFromLayout(LAYOUT_STANDARD_WOOD).board;
+      splitBoard[2][2].itemId = 'tea_3';
+      const splitNoJoker = splitCell({
+        board: splitBoard,
+        row: 2,
+        col: 2,
+        jokers: [],
+        splitsUsedThisStage: 0,
+      });
+      const splitOk = splitCell({
+        board: splitBoard,
+        row: 2,
+        col: 2,
+        jokers: ['joker_mimi_thermos'],
+        splitsUsedThisStage: 0,
+      });
+      const splitLimit = splitCell({
+        board: splitBoard,
+        row: 2,
+        col: 2,
+        jokers: ['joker_mimi_thermos'],
+        splitsUsedThisStage: 3,
+      });
+      checks.push({
+        name: 'split_cell_guardrail',
+        passed:
+          !splitNoJoker.success &&
+          splitNoJoker.reason === 'NO_UNLOCK_JOKER' &&
+          splitOk.success &&
+          splitOk.splitIntoItemId === 'tea_2' &&
+          !splitLimit.success &&
+          splitLimit.reason === 'SPLIT_LIMIT_REACHED',
+        detail: `noJoker=${splitNoJoker.reason}, ok=${splitOk.splitIntoItemId}, limit=${splitLimit.reason}`,
       });
 
       return {

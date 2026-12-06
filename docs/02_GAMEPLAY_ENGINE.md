@@ -217,3 +217,28 @@ export type QueuedEvent =
   * Day 5 通關率：**`50% ～ 65%`**
   * Day 7 通關率：**`25% ～ 40%`**
   * 數值安全：無盡模式支援大數縮寫格式化（`K / M / B / T`），無 `NaN` 或溢出。
+
+---
+
+## 9. Stage 1 核心融合引擎：鄰格催化、規則改寫法寶與盤面直接共振計分
+
+1. **活體盤面鄰格催化劑（Adjacency Catalysts）**
+   * Lv.1～2 為基礎素材；盤面上所有 **Lv.3+ 品項**與**黑暗料理（`dark_cuisine`）**在相鄰（正交 4 鄰格，排除 `VOID` 與鎖定障礙）發生 `MERGE` / `DARK_MERGE` 時，皆會作為催化劑觸發：
+     * **靈茶 Lv.3+（`infuse`）**：為合成成品附加 `spiritInfused = true`（`×1.5` 靈氣）。
+     * **煉丹 Lv.3+（`byproduct`）**：每次催化脈衝有 `25%` 確定性機率（`prng.ts`）於鄰近空位產出 `alchemy_1` 副產物。
+     * **黑暗料理（`chaos`）**：同時賦予 `spiritInfused = true` 並計入混沌催化脈衝。
+2. **規則改寫型法寶（Rule-Bending Jokers，`src/data/jokers.ts`）**
+   * 12 張法寶中 10 張（83%）掛載 `boardRule`（`JokerBoardRule`），於合成結算管線中依序生效：
+     * `merge_spawn_byproduct`（波波立牌／丹尼招財貓）：指定產線合成後機率於鄰格生成 Lv.1 副產物。
+     * `catalyst_double_trigger`（紅塑膠凳）：每個鄰格催化劑額外共振 1 次脈衝。
+     * `merge_chain_absorb`（瘋狂雪克之魂）：合成後自動吸合鄰格同階品項（上限 `MAX_CHAIN_DEPTH = 4`）。
+     * `catalyst_step_refund`（阿宏便當）：雙催化或連鎖吸合時 `35%` 退還 1 步（每關上限 5 步）。
+     * `merge_skip_level`（霓虹招財符）：合成 `18%` 跳升一階（上限 Lv.5）。
+     * `merge_infuse_aura`（龜殼算盤）：空木格 `>= 6` 時合成自動附靈氣。
+     * `catalyst_score_boost`（黑卡飛劍／渡劫保單）：直接強化盤面共振靈石與倍率。
+     * `unlock_split`（米米酒壺）：解鎖 `splitCell` 逆向拆解（每關最多 3 次）。
+3. **盤面直接共振計分（`calculateMergeResonanceScore`）**
+   * 孤立純合成（`catalystsTriggered.length === 0 && chainDepth === 0`）嚴格回傳 `0` 分，杜絕無限刷分。
+   * 觸發催化劑或連鎖吸合時，依 `RESONANCE_SCORING_CONFIG`（`src/engine/scoring.ts`）之具名常數平滑結算：結合合成品項基礎分（`itemBaseWeight`）、催化劑階數指數成長（`catalystBaseChips × catalystLevelScale^(level - 3)`）、連鎖深度加成（`chainBaseChips` 與 `chainExpBase^chainDepth`）、靈氣／狂熱倍率，以及所持法寶類型之平滑共振放大倍率（`mulMultJokerFactor` / `addMultJokerFactor` / `addChipsJokerFactor` 與 `catalyst_score_boost`），即時寫入 `stageScore`；顧客訂單維持高倍率懸賞與清盤面核心地位。
+4. **逆向拆解（`splitCell`）**
+   * 需持有 `unlock_split` 法寶且 `splitsUsedThisStage < maxSplitsPerStage`，將盤面 Lv.3+ 線性品項拆為兩個 `level - 1` 品項（佔用 1 個鄰近合法空位）。

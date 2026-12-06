@@ -1,5 +1,7 @@
 import {
+  ITEMS,
   ITEMS_BY_ID,
+  JOKERS_BY_ID,
   LAYOUTS,
   SPAWNERS_BY_ID,
   STAGES_BY_DAY,
@@ -11,18 +13,22 @@ import {
 import type {
   BoardCell,
   BoardLayoutConfig,
+  CatalystTriggerEvent,
   CellObstacle,
   CellTerrain,
   DarkRecipeDefinition,
   GridCoord,
   PrngState,
   ShopBoosterId,
+  SplitCellResult,
   StageConfig,
   StarterId,
 } from '../types/board';
 import { nextFloat, pickOne } from './prng';
+import { calculateMergeResonanceScore } from './scoring';
 
 export const MAX_BOARD_DIM = 8;
+export const MAX_CHAIN_DEPTH = 4;
 
 export interface TapSpawnerResult {
   success: boolean;
@@ -50,6 +56,11 @@ export interface MergeOrSwapResult {
   darkRecipe: DarkRecipeDefinition | null;
   path?: GridCoord[];
   spiritInfused?: boolean;
+  catalystsTriggered: CatalystTriggerEvent[];
+  chainDepth: number;
+  mergeScoreDelta: number;
+  spawnedByproducts: Array<{ row: number; col: number; itemId: string }>;
+  stepRefunded: number;
   prng: PrngState;
 }
 
@@ -548,6 +559,31 @@ export function canMergeItems(
   return { canMerge: false, resultItemId: null, isDarkCuisine: false, darkRecipe: null };
 }
 
+function makeNoOpMergeResult(
+  board: BoardCell[][],
+  prng: PrngState,
+  reason: NonNullable<MergeOrSwapResult['reason']>
+): MergeOrSwapResult {
+  return {
+    success: false,
+    action: 'NONE',
+    reason,
+    board,
+    resultItemId: null,
+    clearedObstacles: [],
+    quenchedScorched: false,
+    feverDelta: 0,
+    skippedLevel: false,
+    darkRecipe: null,
+    catalystsTriggered: [],
+    chainDepth: 0,
+    mergeScoreDelta: 0,
+    spawnedByproducts: [],
+    stepRefunded: 0,
+    prng,
+  };
+}
+
 /**
  * Move, merge, dark-merge, or swap two cells. Costs 0 steps.
  */
@@ -559,58 +595,36 @@ export function mergeOrSwapCells(params: {
   toCol: number;
   prng: PrngState;
   starterId: StarterId;
+  jokers?: readonly string[];
+  stepRefundsThisStage?: number;
+  feverActive?: boolean;
 }): MergeOrSwapResult {
-  const { board, fromRow, fromCol, toRow, toCol, prng, starterId } = params;
+  const {
+    board,
+    fromRow,
+    fromCol,
+    toRow,
+    toCol,
+    prng,
+    starterId,
+    jokers = [],
+    stepRefundsThisStage = 0,
+    feverActive = false,
+  } = params;
 
   if (!isValidCoord(board, fromRow, fromCol) || !isValidCoord(board, toRow, toCol)) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'INVALID_CELL',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'INVALID_CELL');
   }
 
   if (fromRow === toRow && fromCol === toCol) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'SAME_CELL',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'SAME_CELL');
   }
 
   const fromCell = board[fromRow][fromCol];
   const toCell = board[toRow][toCol];
 
   if (fromCell.terrain === 'VOID' || toCell.terrain === 'VOID') {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'INVALID_CELL',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'INVALID_CELL');
   }
 
   if (
@@ -619,35 +633,11 @@ export function mergeOrSwapCells(params: {
     toCell.isLocked ||
     toCell.obstacle !== 'NONE'
   ) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'LOCKED_CELL',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'LOCKED_CELL');
   }
 
   if (!fromCell.itemId) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'EMPTY_SOURCE',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'EMPTY_SOURCE');
   }
 
   const path = findCorridorPath(
@@ -656,19 +646,7 @@ export function mergeOrSwapCells(params: {
     { row: toRow, col: toCol }
   );
   if (!path) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'PATH_BLOCKED',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'PATH_BLOCKED');
   }
 
   const nextBoard = cloneBoard(board);
@@ -692,6 +670,11 @@ export function mergeOrSwapCells(params: {
       darkRecipe: null,
       path,
       spiritInfused: carriedInfused,
+      catalystsTriggered: [],
+      chainDepth: 0,
+      mergeScoreDelta: 0,
+      spawnedByproducts: [],
+      stepRefunded: 0,
       prng,
     };
   }
@@ -719,9 +702,33 @@ export function mergeOrSwapCells(params: {
           skippedLevel = true;
         }
       }
+
+      // Joker: merge_skip_level (e.g. Neon Talisman)
+      if (!skippedLevel) {
+        for (const jokerId of jokers) {
+          const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+          if (!rule || rule.kind !== 'merge_skip_level') continue;
+          const curItem = ITEMS_BY_ID[finalResultId];
+          const nextItem = curItem?.nextLevelId ? ITEMS_BY_ID[curItem.nextLevelId] : undefined;
+          if (
+            curItem &&
+            nextItem &&
+            (rule.line === 'any' || curItem.line === rule.line) &&
+            nextItem.level <= rule.maxResultLevel
+          ) {
+            const { value: roll, nextPrng } = nextFloat(currentPrng);
+            currentPrng = nextPrng;
+            if (roll < rule.chance) {
+              finalResultId = nextItem.id;
+              skippedLevel = true;
+              break;
+            }
+          }
+        }
+      }
     }
 
-    const infused = Boolean(
+    let infused = Boolean(
       fromCell.spiritInfused ||
         toCell.spiritInfused ||
         toCell.terrain === 'SPIRIT_VEIN'
@@ -756,6 +763,167 @@ export function mergeOrSwapCells(params: {
       feverDelta += 15;
     }
 
+    // Joker: merge_infuse_aura (e.g. Abacus Turtle)
+    for (const jokerId of jokers) {
+      const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+      if (!rule || rule.kind !== 'merge_infuse_aura') continue;
+      if (countEmptyPlayableCells(nextBoard) >= rule.minEmptyCells) {
+        infused = true;
+        nextBoard[toRow][toCol].spiritInfused = true;
+        break;
+      }
+    }
+
+    // Detect orthogonal Lv.3+ / dark_cuisine catalysts around the merge target BEFORE
+    // `merge_chain_absorb` consumes adjacent same-level items and upgrades the target.
+    let pulseCount = 1;
+    for (const jokerId of jokers) {
+      const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+      if (rule?.kind === 'catalyst_double_trigger') {
+        pulseCount += rule.extraTriggers;
+      }
+    }
+
+    const catalystsTriggered: CatalystTriggerEvent[] = [];
+    const spawnedByproducts: Array<{ row: number; col: number; itemId: string }> = [];
+
+    for (const neighbor of getNeighbors(nextBoard, toRow, toCol)) {
+      if (!neighbor.itemId || neighbor.obstacle !== 'NONE' || neighbor.isLocked) continue;
+      if (SPAWNERS_BY_ID[neighbor.itemId]) continue;
+      const catDef = ITEMS_BY_ID[neighbor.itemId];
+      if (!catDef) continue;
+      const isCatalyst = catDef.line === 'dark_cuisine' || catDef.level >= 3;
+      if (!isCatalyst) continue;
+
+      let effect: CatalystTriggerEvent['effect'] | null = null;
+      if (catDef.line === 'dark_cuisine') {
+        effect = 'chaos';
+      } else if (catDef.line === 'tea') {
+        effect = 'infuse';
+      } else if (catDef.line === 'alchemy') {
+        effect = 'byproduct';
+      }
+      if (!effect) continue;
+
+      if (effect === 'infuse' || effect === 'chaos') {
+        infused = true;
+        nextBoard[toRow][toCol].spiritInfused = true;
+      }
+
+      for (let p = 0; p < pulseCount; p++) {
+        catalystsTriggered.push({
+          row: neighbor.row,
+          col: neighbor.col,
+          itemId: catDef.id,
+          line: catDef.line,
+          level: catDef.level,
+          effect,
+        });
+
+        if (effect === 'byproduct') {
+          const adjEmpty = getNeighbors(nextBoard, toRow, toCol).filter(
+            (n) => n.obstacle === 'NONE' && !n.isLocked && n.itemId === null
+          );
+          if (adjEmpty.length > 0) {
+            const { value: roll, nextPrng } = nextFloat(currentPrng);
+            currentPrng = nextPrng;
+            if (roll < 0.25) {
+              const { item: picked, nextPrng: prng2 } = pickOne(currentPrng, adjEmpty);
+              currentPrng = prng2;
+              nextBoard[picked.row][picked.col].itemId = 'alchemy_1';
+              spawnedByproducts.push({
+                row: picked.row,
+                col: picked.col,
+                itemId: 'alchemy_1',
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Joker: merge_spawn_byproduct (e.g. Bobo Smile / Danny Cats)
+    for (const jokerId of jokers) {
+      const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+      if (!rule || rule.kind !== 'merge_spawn_byproduct') continue;
+      const mergedLine = ITEMS_BY_ID[finalResultId]?.line;
+      if (rule.line !== 'any' && mergedLine !== rule.line) continue;
+
+      const adjEmpty = getNeighbors(nextBoard, toRow, toCol).filter(
+        (n) => n.obstacle === 'NONE' && !n.isLocked && n.itemId === null
+      );
+      if (adjEmpty.length === 0) continue;
+
+      const { value: roll, nextPrng } = nextFloat(currentPrng);
+      currentPrng = nextPrng;
+      if (roll < rule.chance) {
+        const { item: picked, nextPrng: prng2 } = pickOne(currentPrng, adjEmpty);
+        currentPrng = prng2;
+        nextBoard[picked.row][picked.col].itemId = rule.spawnItemId;
+        spawnedByproducts.push({
+          row: picked.row,
+          col: picked.col,
+          itemId: rule.spawnItemId,
+        });
+      }
+    }
+
+    // Joker: merge_chain_absorb (e.g. Shaker Soul, capped at MAX_CHAIN_DEPTH = 4)
+    let chainDepth = 0;
+    for (const jokerId of jokers) {
+      const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+      if (!rule || rule.kind !== 'merge_chain_absorb') continue;
+      const hardCap = Math.min(rule.maxChainDepth, MAX_CHAIN_DEPTH);
+      while (chainDepth < hardCap) {
+        const curId = nextBoard[toRow][toCol].itemId;
+        const curDef = curId ? ITEMS_BY_ID[curId] : undefined;
+        if (!curDef || curDef.level > rule.maxSourceLevel || !curDef.nextLevelId) {
+          break;
+        }
+        const matchNeighbor = getNeighbors(nextBoard, toRow, toCol).find(
+          (n) => n.itemId === curId && n.obstacle === 'NONE' && !n.isLocked
+        );
+        if (!matchNeighbor) break;
+
+        if (matchNeighbor.spiritInfused) {
+          infused = true;
+          nextBoard[toRow][toCol].spiritInfused = true;
+        }
+        nextBoard[matchNeighbor.row][matchNeighbor.col].itemId = null;
+        nextBoard[matchNeighbor.row][matchNeighbor.col].spiritInfused = false;
+        finalResultId = curDef.nextLevelId;
+        nextBoard[toRow][toCol].itemId = finalResultId;
+        chainDepth++;
+        feverDelta += 5;
+      }
+      break;
+    }
+
+    // Joker: catalyst_step_refund (e.g. Ahong Bento)
+    let stepRefunded = 0;
+    for (const jokerId of jokers) {
+      const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+      if (!rule || rule.kind !== 'catalyst_step_refund') continue;
+      if (stepRefundsThisStage >= rule.maxRefundPerStage) continue;
+      if (catalystsTriggered.length >= rule.minCatalysts || chainDepth >= 1) {
+        const { value: roll, nextPrng } = nextFloat(currentPrng);
+        currentPrng = nextPrng;
+        if (roll < rule.chance) {
+          stepRefunded = 1;
+          break;
+        }
+      }
+    }
+
+    const mergeScoreDelta = calculateMergeResonanceScore({
+      resultItemId: finalResultId,
+      catalystsTriggered,
+      chainDepth,
+      jokers,
+      feverActive,
+      spiritInfused: infused,
+    });
+
     return {
       success: true,
       action: mergeCheck.isDarkCuisine ? 'DARK_MERGE' : 'MERGE',
@@ -768,6 +936,11 @@ export function mergeOrSwapCells(params: {
       darkRecipe: mergeCheck.darkRecipe,
       path,
       spiritInfused: infused,
+      catalystsTriggered,
+      chainDepth,
+      mergeScoreDelta,
+      spawnedByproducts,
+      stepRefunded,
       prng: currentPrng,
     };
   }
@@ -775,19 +948,7 @@ export function mergeOrSwapCells(params: {
   // Otherwise swap — ONLY allowed when 4-directionally adjacent
   const isAdjacent = Math.abs(fromRow - toRow) + Math.abs(fromCol - toCol) === 1;
   if (!isAdjacent) {
-    return {
-      success: false,
-      action: 'NONE',
-      reason: 'PATH_BLOCKED',
-      board,
-      resultItemId: null,
-      clearedObstacles: [],
-      quenchedScorched: false,
-      feverDelta: 0,
-      skippedLevel: false,
-      darkRecipe: null,
-      prng,
-    };
+    return makeNoOpMergeResult(board, prng, 'PATH_BLOCKED');
   }
 
   nextBoard[toRow][toCol].itemId = fromCell.itemId;
@@ -806,7 +967,135 @@ export function mergeOrSwapCells(params: {
     skippedLevel: false,
     darkRecipe: null,
     path,
+    catalystsTriggered: [],
+    chainDepth: 0,
+    mergeScoreDelta: 0,
+    spawnedByproducts: [],
+    stepRefunded: 0,
     prng,
+  };
+}
+
+/**
+ * Pure reverse-split action unlocked by `unlock_split` Joker (e.g. Mimi's Thermos).
+ * Splits a Lv.3+ linear item into two `level - 1` items using an adjacent empty playable cell.
+ */
+export function splitCell(params: {
+  board: BoardCell[][];
+  row: number;
+  col: number;
+  jokers: readonly string[];
+  splitsUsedThisStage: number;
+}): SplitCellResult {
+  const { board, row, col, jokers, splitsUsedThisStage } = params;
+
+  let maxSplits = 0;
+  let hasUnlock = false;
+  for (const jokerId of jokers) {
+    const rule = JOKERS_BY_ID[jokerId]?.boardRule;
+    if (rule?.kind === 'unlock_split') {
+      hasUnlock = true;
+      maxSplits = Math.max(maxSplits, rule.maxSplitsPerStage);
+    }
+  }
+
+  if (!hasUnlock) {
+    return {
+      success: false,
+      reason: 'NO_UNLOCK_JOKER',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  if (splitsUsedThisStage >= maxSplits) {
+    return {
+      success: false,
+      reason: 'SPLIT_LIMIT_REACHED',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  if (!isValidCoord(board, row, col) || board[row][col].terrain === 'VOID') {
+    return {
+      success: false,
+      reason: 'INVALID_CELL',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  const cell = board[row][col];
+  if (cell.isLocked || cell.obstacle !== 'NONE' || !cell.itemId || SPAWNERS_BY_ID[cell.itemId]) {
+    return {
+      success: false,
+      reason: 'CANNOT_SPLIT',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  const item = ITEMS_BY_ID[cell.itemId];
+  if (!item || item.level < 3) {
+    return {
+      success: false,
+      reason: 'CANNOT_SPLIT',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  const prevItem = ITEMS.find(
+    (it) => it.line === item.line && it.level === item.level - 1 && it.nextLevelId === item.id
+  );
+  if (!prevItem) {
+    return {
+      success: false,
+      reason: 'CANNOT_SPLIT',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  const adjEmpty = getNeighbors(board, row, col).filter(
+    (n) => n.obstacle === 'NONE' && !n.isLocked && n.itemId === null
+  );
+  if (adjEmpty.length === 0) {
+    return {
+      success: false,
+      reason: 'NO_ADJACENT_EMPTY',
+      board,
+      splitIntoItemId: null,
+      spawnedAt: null,
+      splitsUsedThisStage,
+    };
+  }
+
+  const dest = adjEmpty[0];
+  const nextBoard = cloneBoard(board);
+  nextBoard[row][col].itemId = prevItem.id;
+  nextBoard[dest.row][dest.col].itemId = prevItem.id;
+  nextBoard[dest.row][dest.col].spiritInfused = false;
+
+  return {
+    success: true,
+    board: nextBoard,
+    splitIntoItemId: prevItem.id,
+    spawnedAt: { row: dest.row, col: dest.col },
+    splitsUsedThisStage: splitsUsedThisStage + 1,
   };
 }
 

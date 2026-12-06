@@ -14,6 +14,7 @@ import {
   mergeOrSwapCells,
   moveGoblin,
   recycleCell,
+  splitCell,
   spreadToxicMist,
   tapSpawner,
   tickOrderRushTimers,
@@ -129,6 +130,7 @@ export type BoardSlice = Pick<
   | 'clearInspection'
   | 'dropItem'
   | 'recycleItem'
+  | 'splitCellAt'
   | 'activateFever'
   | 'feverTapCell'
   | 'endFever'
@@ -312,6 +314,9 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       toCol,
       prng: state.prngState,
       starterId: state.starterId,
+      jokers: state.jokers,
+      stepRefundsThisStage: state.stepRefundsThisStage,
+      feverActive: state.feverRemainingMs > 0 || state.feverCharge >= 100,
     });
 
     if (!res.success) {
@@ -354,21 +359,33 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       sl.toast ??
       (res.darkRecipe
         ? `黑暗料理誕生：${res.darkRecipe.name}！`
-        : res.spiritInfused && (res.action === 'MERGE' || res.action === 'DARK_MERGE')
-          ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
-          : res.skippedLevel
-            ? '手搖霸主發威！跳升兩階！'
-            : res.clearedObstacles.length > 0
-              ? '碰撞破除障礙！'
-              : null);
+        : res.stepRefunded > 0
+          ? `🍱 便當回氣！退還 +${res.stepRefunded} 步`
+          : res.chainDepth > 0
+            ? `⚡ ${res.chainDepth} 連吸合共振！+${res.mergeScoreDelta} 靈石`
+            : res.mergeScoreDelta > 0
+              ? `✨ 催化共振！+${res.mergeScoreDelta} 靈石`
+              : res.spiritInfused && (res.action === 'MERGE' || res.action === 'DARK_MERGE')
+                ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
+                : res.skippedLevel
+                  ? '手搖霸主發威！跳升兩階！'
+                  : res.clearedObstacles.length > 0
+                    ? '碰撞破除障礙！'
+                    : null);
 
     set({
       board: sl.board,
       prngState: res.prng,
+      stageScore: state.stageScore + res.mergeScoreDelta,
+      stepsLeft: state.stepsLeft + res.stepRefunded,
+      stepRefundsThisStage: state.stepRefundsThisStage + res.stepRefunded,
       feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
       discoveredItemIds:
         res.action === 'MERGE' || res.action === 'DARK_MERGE'
-          ? mergeDiscoveredItems(state.discoveredItemIds, [res.resultItemId])
+          ? mergeDiscoveredItems(state.discoveredItemIds, [
+              res.resultItemId,
+              ...res.spawnedByproducts.map((b) => b.itemId),
+            ])
           : state.discoveredItemIds,
       flipTableUsed: sl.flipTableUsed,
       softlockWarning: sl.softlockWarning,
@@ -434,6 +451,55 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       writeAtomicSnapshot(get());
       return;
     }
+
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  splitCellAt: (row, col) => {
+    const state = get();
+    if (state.phase !== 'IDLE') return;
+    const res = splitCell({
+      board: state.board,
+      row,
+      col,
+      jokers: state.jokers,
+      splitsUsedThisStage: state.splitsUsedThisStage,
+    });
+    if (!res.success) {
+      const msg =
+        res.reason === 'NO_UNLOCK_JOKER'
+          ? '需持有「米米的無限酒壺」才可逆向拆解'
+          : res.reason === 'SPLIT_LIMIT_REACHED'
+            ? '本關逆向拆解次數已達上限'
+            : res.reason === 'NO_ADJACENT_EMPTY'
+              ? '鄰格無空位，無法拆解'
+              : '無法拆解此道具（需 Lv.3+ 一般品項）';
+      set({ lastActionToast: msg });
+      return;
+    }
+
+    audioManager.playSfx('sfx_item_pickup');
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+    const sl = applySoftlockCheck(
+      res.board,
+      state.orders,
+      state.stepsLeft,
+      state.flipTableUsed,
+      maxOverdraftSteps
+    );
+
+    set({
+      board: sl.board,
+      splitsUsedThisStage: res.splitsUsedThisStage,
+      inspectedTarget: null,
+      hintPair: null,
+      flipTableUsed: sl.flipTableUsed,
+      softlockWarning: sl.softlockWarning,
+      lastActionToast:
+        sl.toast ??
+        `⚗️ 逆向拆解成兩個 ${ITEMS_BY_ID[res.splitIntoItemId ?? '']?.name ?? '低階品項'}`,
+    });
 
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
