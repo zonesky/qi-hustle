@@ -74,25 +74,12 @@ body,
  * ===================================================================== */
 
 .qh-wood-tabletop {
-  background-color: #C39366;
+  background-color: #EFE2CF;
   background-image:
-    radial-gradient(ellipse at 50% 35%, rgba(255, 248, 238, 0.22) 0%, transparent 65%),
-    repeating-linear-gradient(
-      90deg,
-      rgba(140, 94, 53, 0.08) 0px,
-      rgba(140, 94, 53, 0.08) 2px,
-      transparent 2px,
-      transparent 112px
-    ),
-    repeating-linear-gradient(
-      180deg,
-      rgba(255, 243, 196, 0.07) 0px,
-      rgba(255, 243, 196, 0.07) 3px,
-      rgba(74, 53, 37, 0.04) 3px,
-      rgba(74, 53, 37, 0.04) 14px,
-      transparent 14px,
-      transparent 28px
-    );
+    radial-gradient(ellipse at 50% 35%, rgba(255, 248, 238, 0.25) 0%, transparent 70%),
+    url('/assets/papercraft/ui/paper_desk_tile.webp');
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 320px 320px;
 }
 
 .qh-craft-desk {

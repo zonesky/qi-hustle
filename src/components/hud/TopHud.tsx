@@ -14,28 +14,6 @@ function formatCompactScore(n: number): string {
   return n.toLocaleString();
 }
 
-function WardrobeBellSvg({ className = 'h-4 w-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
-      <path
-        d="M12 4L15 7H9L12 4Z"
-        fill="#F4B942"
-        stroke="#4A3525"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6 10L9 7H15L18 10L16 19H8L6 10Z"
-        fill="#E85D4A"
-        stroke="#4A3525"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="13" r="2" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
 function StepFootprintSvg({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
@@ -81,6 +59,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const setShowGachaDressing = useGameStore((s) => s.setShowGachaDressing);
   const gachaTickets = useGameStore((s) => s.gachaTickets);
   const [showGoldInfo, setShowGoldInfo] = useState(false);
+  const [showMoreDrawer, setShowMoreDrawer] = useState(false);
 
   const stage = getStageForDay(day);
   const isEndless = day > 7 || Boolean(stage.isEndless);
@@ -260,7 +239,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           aria-label="開啟扭蛋換裝與裝潢"
           className="qh-btn-3d qh-btn-wood qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9 lg:px-3"
         >
-          <WardrobeBellSvg className="h-4 w-4 shrink-0" />
+          <AssetIcon assetKey="ui_btn_wardrobe" className="h-4 w-4 shrink-0 object-contain" />
           <span>裝扮</span>
           {gachaTickets > 0 && (
             <span className="qh-type-tag inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#E85D4A] px-1 leading-none text-[#FFF8EE]">
@@ -277,8 +256,21 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           }}
           className="qh-btn-3d qh-btn-gold qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9 lg:px-3"
         >
-          <AssetIcon assetKey="ui_recipe_book" className="h-4 w-4 shrink-0 object-contain" />
+          <AssetIcon assetKey="ui_btn_recipe" className="h-4 w-4 shrink-0 object-contain" />
           <span>圖鑑</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            audioManager.playSfx('sfx_ui_click');
+            setShowMoreDrawer((v) => !v);
+          }}
+          aria-label="更多功能"
+          title="更多功能"
+          className="qh-btn-3d qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer rounded-xl bg-[#FFF8EE] px-2 text-[#4A3525] lg:h-9"
+        >
+          <AssetIcon assetKey="ui_btn_more" className="h-4 w-4 shrink-0 object-contain" />
         </button>
       </div>
 
@@ -329,7 +321,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           title="點擊查看零用錢說明"
           className="qh-btn-3d qh-btn-wood qh-hud-pill qh-type-hud-lg h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9"
         >
-          <AssetIcon assetKey="ui_gold_coin" className="h-4 w-4 shrink-0 object-contain" />
+          <AssetIcon assetKey="ui_pill_coin" className="h-4 w-4 shrink-0 object-contain" />
           <span className="text-[#4A3525]">{shopGold}</span>
         </button>
 
@@ -371,6 +363,19 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-64 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-xs font-bold leading-snug text-[#4A3525]"
         >
           過關發薪（底薪 + 剩餘步數獎金 + 利息）→ 夜市雜貨舖買法寶／升食譜
+        </div>
+      )}
+
+      {/* ⋯ 未來功能擴充抽屜 */}
+      {showMoreDrawer && (
+        <div
+          role="dialog"
+          aria-label="更多功能"
+          onClick={() => setShowMoreDrawer(false)}
+          className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-56 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-xs font-bold leading-snug text-[#4A3525]"
+        >
+          <p className="mb-1 font-black text-[#4A3525]">巷口擴充功能</p>
+          <p className="text-[#8C5E35]">成就系統・排行榜・聲音設定（敬請期待）</p>
         </div>
       )}
 

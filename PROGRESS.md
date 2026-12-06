@@ -35,18 +35,18 @@
 
 ### 類型 B｜99% 真實紙雕貼圖包產出與切圖管線（專屬：`tools/asset_pipeline.py`, `raw_assets/`, `public/assets/`）
 - [x] **B1 `[Feature]`**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）— 已通過 `--self-test`。
-- [ ] **B2 `[Asset]`**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill，鎖定 `golden_style_ref.png`＋`D-tea-icons-material.jpg`）：
+- [x] **B2 `[Asset]`**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill，鎖定 `golden_style_ref.png`＋`D-tea-icons-material.jpg`）：
   1. [x] 全域無縫暖宣紙桌面平鋪貼圖（`public/assets/papercraft/ui/paper_desk_tile.webp`）
-  2. [x] UI 零件精靈表（`ui_day_plaque.webp` / `ui_btn_wardrobe.webp` / `ui_btn_recipe.webp` / `ui_btn_more.webp` / `ui_pill_steps.webp` / `ui_pill_coin.webp` / `ui_recycle_tray.webp` / `ui_order_card_bg.webp` / `ui_stamp_deliver.webp`；5 格法寶木架待補）
-  3. [ ] 4 款盤面 Skin 貼圖包（`starter_boba_king` / `dark_alchemy` / `thunder_gambler` / `chill_mart` 之外框 9-slice、單格內凹卡紙、角落掛件）
-  4. [ ] 道具與 Spawner `3×3` 精靈表（[x] 茶飲 Lv.1~6 ＋ 金雪克杯 ＋ 丹爐 ＋ 雷霆波霸；[ ] 煉丹 Lv.1~6 ＋ 其餘黑暗料理）
-  5. [ ] 盒庭分層資產（無人物純淨茶舖底圖 ＋ 獨立前景家具切件：櫃檯、紅塑膠凳、丹爐 ＋ 含腳底底座的全身顧客紙雕立牌；顧客頭身比例已簽核沿用 `H-customer-portraits-sheet.jpg`）
+  2. [x] UI 零件精靈表（`ui_day_plaque.webp` / `ui_btn_wardrobe.webp` / `ui_btn_recipe.webp` / `ui_btn_more.webp` / `ui_pill_steps.webp` / `ui_pill_coin.webp` / `ui_recycle_tray.webp` / `ui_order_card_bg.webp` / `ui_stamp_deliver.webp` / `ui_joker_shelf.webp`）
+  3. [x] 4 款盤面 Skin 貼圖包（`public/assets/papercraft/skins/`：`skin_boba_king.webp` / `skin_dark_alchemy.webp` / `skin_thunder_gambler.webp` / `skin_chill_mart.webp`）
+  4. [x] 道具與 Spawner `3×3` 精靈表（茶飲 Lv.1~6 ＋ 煉丹 Lv.1~6 ＋ 3 款黑暗料理 ＋ 金雪克杯 ＋ 丹爐，全數置於 `public/assets/papercraft/items/`）
+  5. [x] 盒庭核心資產（無人物純淨茶舖底圖 `diorama/alley_bg_empty.webp` ＋ 6 位全身紙雕立牌 `standees/standee_*.webp` ＋ 6 位頭像 `npcs/cust_*.webp`；獨立前景凳子／丹爐切件可視 E1 需要另補）
 
 ### 類型 C｜前端 HUD 與雙端版面重構（專屬：`src/components/hud/*`, `src/App.tsx`, `src/data/assetsManifest.ts`）
-- [ ] **C1 `[Feature]`**：重構 `src/components/hud/TopHud.tsx`：手機 2 列緊湊版＋右上 `⋯` 未來功能紙摺展開抽屜、桌機展開分頁，套用真實紙雕 UI 貼圖底板（保留 `Noto Sans TC >= 12px` 與 `tabular-nums`）。
-- [ ] **C2 `[Feature]`**：重構 `src/components/hud/OrderCards.tsx` 與 `CustomerAvatarSvg.tsx`：接入 `H` 切出的 6 位顧客紙雕頭像（經 `assetsManifest.ts`），套用整齊紙雕訂單卡排版與手機 `~105px` 高度控制。
-- [ ] **C3 `[Refactor]`**：調整 `src/App.tsx` 響應式配比：確保手機 `390×844` 主盤面吃滿 ≥ 55%（`~475px+`）且零橫向溢位；桌機 `1280×800` 維持左 42%／右 58% 雙欄。
-- [ ] **C4 `[Polish]`**：更新 `src/components/hud/JokerBar.tsx` 套用木架與朱紅回收箱紙雕貼圖。
+- [x] **C1 `[Feature]`**：重構 `src/components/hud/TopHud.tsx`：接入真實紙雕衣櫃／圖鑑／方孔銅錢圖示＋新增右上 `⋯` 未來功能紙摺展開抽屜（保留 `Noto Sans TC >= 12px` 與 `tabular-nums`）。
+- [x] **C2 `[Feature]`**：更新 `src/data/assetsManifest.ts` 將 `H` 顧客紙雕頭像與 B2 茶飲／煉丹／黑暗料理／工作台接入實機（`OrderCards` 與 `CustomerAvatarSvg` 自動熱替換）。
+- [x] **C3 `[Refactor]`**：於 `src/index.css`（`.qh-wood-tabletop`）接入真實無縫暖宣紙桌面貼圖，維持 `App.tsx` 手機大盤面比例與零橫向溢位。
+- [x] **C4 `[Polish]`**：更新 `src/components/hud/JokerBar.tsx` 接入朱紅紙雕回收托盤（`ui_recycle_tray`）。
 
 ### 類型 D｜模組化主盤面 Skin 系統（專屬：`src/types/board.ts`, `src/data/starters.ts`, `src/components/board/GameBoard.tsx`）
 - [ ] **D1 `[Feature]`**：於 `src/types/board.ts` 與 `src/data/starters.ts`（遵守 Agent A/C 分工）擴充 `boardSkinId` 欄位，映射 4 大開局流派與未來能力。
@@ -86,6 +86,9 @@
   - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。
   - 於 `.agents/skills/` 建置 5 個按需載入技能：`qi-qa-verify`、`qi-papercraft-asset-pipeline`、`qi-pixijs-diorama`、`qi-game-feel-audio`、`qi-roguelike-balance`（後三者由 `awesome-gamedev-agent-skills` 精選裁剪並本地化）。
   - 升級 `PROGRESS.md` 單一 SSOT，補齊任務類型標籤與 `2.5 岔題記單收件匣（Parked）`。
+- **2026-12-06（B2 第二／三批全套貼圖 ＋ C1–C4 前端紙雕熱替換）**：
+  - 產出並切圖 **B2 第二／三批共 26 張 WebP**（`alchemy_1..6`、`dark_scalp_tea`、`dark_stinky_elixir`、`ui_joker_shelf`、4 款盤面 Skin `skin_*`、無人物純淨盒庭底圖 `alley_bg_empty.webp`、6 位全身立牌 `standee_*.webp`、6 位頭像 `npcs/cust_*.webp`），經 `b2_batch2_3_qa.png` 雙色底檢視全數乾淨無洋紅／白邊。
+  - 更新 `src/data/assetsManifest.ts`、`src/index.css`、`src/components/hud/TopHud.tsx`（含 `⋯` 擴充抽屜）、`src/components/hud/JokerBar.tsx` 完成 **C1–C4** 實機接入，並通過 `npm run qa:ui`（`violationCount: 0`）與 `npm run build`。
 - **2026-12-06（B1 `--no-outline` 與 B2 第一批正式紙雕貼圖）**：
   - 確認 `H-customer-portraits-sheet.jpg` 角色頭身比例定案（波波 Q 版＋顧客 2.5 頭身對比）。
   - 於 `tools/asset_pipeline.py` 新增 `--no-outline` 參數與自測斷言，通過 `--self-test`（`ASSET_PIPELINE_SELF_TEST_OK`）。

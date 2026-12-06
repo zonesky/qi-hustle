@@ -286,7 +286,7 @@ export function JokerBar({ isLandscape = false, compactLevel = 0 }: JokerBarProp
               : 'bg-gradient-to-b from-[#F7EFE2] to-[#E8D5BE] text-[#B83A2A]'
         } data-[drag-over=true]:scale-105 data-[drag-over=true]:bg-gradient-to-b data-[drag-over=true]:from-[#F06D5A] data-[drag-over=true]:to-[#B83A2A] data-[drag-over=true]:text-[#FFF8EE] data-[drag-over=true]:ring-2 data-[drag-over=true]:ring-[#F4B942]`}
       >
-        <AssetIcon assetKey="ui_recycle_bin" className="h-5 w-5 shrink-0 object-contain lg:h-6 lg:w-6" />
+        <AssetIcon assetKey="ui_recycle_tray" className="h-5 w-5 shrink-0 object-contain lg:h-6 lg:w-6" />
         <span className="qh-type-hud-md leading-tight">回收</span>
         <span className="qh-type-tag leading-tight tabular-nums opacity-95">
           +1金
