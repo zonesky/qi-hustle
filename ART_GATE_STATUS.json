@@ -1,9 +1,14 @@
 {
   "project": "qi-hustle",
-  "version": "1.8.1",
-  "currentGate": "GATE_3_GOLDEN_LOCK",
-  "batchUnlocked": true,
+  "version": "1.9.0-papercraft",
+  "currentGate": "GATE_1_PAPERCRAFT_EXPLORE",
+  "batchUnlocked": false,
   "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
-  "approvedByHuman": true,
-  "notes": "Gate 1-3 已由人工簽核通過，鎖定 raw_assets/golden_style_ref.png 與 src/data/art_tokens.json，開放批次資產產出與單資產漸進熱替換。"
+  "approvedByHuman": false,
+  "previousGolden": {
+    "gate": "GATE_3_GOLDEN_LOCK",
+    "style": "2D hand-drawn gouache sticker",
+    "archivedRefPath": "raw_assets/archive/golden_style_ref_gouache_v1.8.1.png"
+  },
+  "notes": "2026-12-06 使用者決定全面改為 pop-up papercraft 紙雕畫風（參考 xikhar/papercraft，MIT）。重開 Art Gate：舊 Gate 3 水粉貼紙 golden ref 已封存；新 golden ref 待使用者從 raw_assets/explore/papercraft/ 探索圖中挑選並人工簽核後，才可改回 batchUnlocked: true。"
 }
