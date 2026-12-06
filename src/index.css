@@ -551,6 +551,36 @@ body,
   }
 }
 
+.qh-papercraft-standee {
+  filter:
+    drop-shadow(1.5px 0 0 #FAF3E3)
+    drop-shadow(-1.5px 0 0 #FAF3E3)
+    drop-shadow(0 1.5px 0 #FAF3E3)
+    drop-shadow(0 -1.5px 0 #FAF3E3)
+    drop-shadow(0 2px 0 #4A3525)
+    drop-shadow(2px 5px 3px rgba(74, 53, 37, 0.42));
+}
+
+.qh-papercraft-standee-lg {
+  filter:
+    drop-shadow(2px 0 0 #FAF3E3)
+    drop-shadow(-2px 0 0 #FAF3E3)
+    drop-shadow(0 2px 0 #FAF3E3)
+    drop-shadow(0 -2px 0 #FAF3E3)
+    drop-shadow(0 2.5px 0 #4A3525)
+    drop-shadow(3px 6px 4px rgba(74, 53, 37, 0.42));
+}
+
+.qh-papercraft-standee-active {
+  filter:
+    drop-shadow(2px 0 0 #FAF3E3)
+    drop-shadow(-2px 0 0 #FAF3E3)
+    drop-shadow(0 2px 0 #FAF3E3)
+    drop-shadow(0 -2px 0 #FAF3E3)
+    drop-shadow(0 2.5px 0 #4A3525)
+    drop-shadow(0 0 8px #F4B942);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-hint-pulse,
   .animate-lantern-sway,

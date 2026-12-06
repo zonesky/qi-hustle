@@ -105,15 +105,15 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   pet_lazy_cat: { key: 'pet_lazy_cat', path: '/assets/cosmetics/pet_cat.svg', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'approved', category: 'cosmetic' },
   outfit_bobo_nightmarket: { key: 'outfit_bobo_nightmarket', path: '/assets/cosmetics/outfit_bobo_nightmarket.webp', fallbackEmoji: '🎀', fallbackColor: '#FFE5EC', status: 'placeholder', category: 'cosmetic' },
 
-  // 盤面障礙物覆蓋層（3 款）
-  obstacle_web: { key: 'obstacle_web', path: '/assets/board/obstacle_web.webp', fallbackEmoji: '🕸️', fallbackColor: '#E8D5BE', status: 'placeholder', category: 'obstacle' },
-  obstacle_ice: { key: 'obstacle_ice', path: '/assets/board/obstacle_ice.webp', fallbackEmoji: '❄️', fallbackColor: '#A8D8EA', status: 'placeholder', category: 'obstacle' },
-  obstacle_rubble: { key: 'obstacle_rubble', path: '/assets/board/obstacle_rubble.webp', fallbackEmoji: '🪨', fallbackColor: '#C89B6E', status: 'placeholder', category: 'obstacle' },
+  // 盤面障礙物覆蓋層（3 款 — v1.9 Papercraft）
+  obstacle_web: { key: 'obstacle_web', path: '/assets/papercraft/board/obstacle_web.webp', fallbackEmoji: '🕸️', fallbackColor: '#E8D5BE', status: 'approved', category: 'obstacle' },
+  obstacle_ice: { key: 'obstacle_ice', path: '/assets/papercraft/board/obstacle_ice.webp', fallbackEmoji: '❄️', fallbackColor: '#A8D8EA', status: 'approved', category: 'obstacle' },
+  obstacle_rubble: { key: 'obstacle_rubble', path: '/assets/papercraft/board/obstacle_rubble.webp', fallbackEmoji: '🪨', fallbackColor: '#C89B6E', status: 'approved', category: 'obstacle' },
 
-  // 盤面特殊地形底紋（3 款）
-  terrain_spirit_vein: { key: 'terrain_spirit_vein', path: '/assets/board/terrain_spirit_vein.webp', fallbackEmoji: '✨', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'terrain' },
-  terrain_scorched: { key: 'terrain_scorched', path: '/assets/board/terrain_scorched.webp', fallbackEmoji: '🔥', fallbackColor: '#F7A072', status: 'placeholder', category: 'terrain' },
-  terrain_toxic_mist: { key: 'terrain_toxic_mist', path: '/assets/board/terrain_toxic_mist.webp', fallbackEmoji: '☠️', fallbackColor: '#EFE3F7', status: 'placeholder', category: 'terrain' },
+  // 盤面特殊地形底紋（3 款 — v1.9 Papercraft）
+  terrain_spirit_vein: { key: 'terrain_spirit_vein', path: '/assets/papercraft/board/terrain_spirit_vein.webp', fallbackEmoji: '✨', fallbackColor: '#FFF3C4', status: 'approved', category: 'terrain' },
+  terrain_scorched: { key: 'terrain_scorched', path: '/assets/papercraft/board/terrain_scorched.webp', fallbackEmoji: '🔥', fallbackColor: '#F7A072', status: 'approved', category: 'terrain' },
+  terrain_toxic_mist: { key: 'terrain_toxic_mist', path: '/assets/papercraft/board/terrain_toxic_mist.webp', fallbackEmoji: '☠️', fallbackColor: '#EFE3F7', status: 'approved', category: 'terrain' },
 
   // 夜市戰術補給 & 擴充券（3 款）
   booster_step_insurance: { key: 'booster_step_insurance', path: '/assets/shop/booster_step_insurance.webp', fallbackEmoji: '🛡️', fallbackColor: '#FFF3C4', status: 'placeholder', category: 'booster' },
@@ -154,15 +154,22 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   ui_settle_bento: { key: 'ui_settle_bento', path: '/assets/ui/ui_settle_bento.webp', fallbackEmoji: '🍱', fallbackColor: '#F4B942', status: 'approved', category: 'ui_icon' },
   ui_settle_bankrupt: { key: 'ui_settle_bankrupt', path: '/assets/ui/ui_settle_bankrupt.webp', fallbackEmoji: '💸', fallbackColor: '#F7A072', status: 'approved', category: 'ui_icon' },
 
-  // 鐵捲門與茶舖掛飾（2 款）
+  // 鐵捲門與茶舖掛飾（3 款）
   diorama_lantern: { key: 'diorama_lantern', path: '/assets/diorama/diorama_lantern.webp', fallbackEmoji: '🏮', fallbackColor: '#E85D4A', status: 'approved', category: 'diorama' },
   diorama_title_cup: { key: 'diorama_title_cup', path: '/assets/diorama/diorama_title_cup.webp', fallbackEmoji: '🧋', fallbackColor: '#F4B942', status: 'approved', category: 'diorama' },
+  diorama_counter_fg: { key: 'diorama_counter_fg', path: '/assets/papercraft/diorama/alley_counter_fg.webp', fallbackEmoji: '🪵', fallbackColor: '#C89B6E', status: 'approved', category: 'diorama' },
 
-  // 模組化盤面 Skin（4 款 — v1.9 Papercraft）
+  // 模組化盤面 Skin（4 款外框 ＋ 4 款內格紋理 — v1.9 Papercraft）
   skin_boba_king: { key: 'skin_boba_king', path: '/assets/papercraft/skins/skin_boba_king.webp', fallbackEmoji: '🧋', fallbackColor: '#C89B6E', status: 'approved', category: 'starter' },
   skin_dark_alchemy: { key: 'skin_dark_alchemy', path: '/assets/papercraft/skins/skin_dark_alchemy.webp', fallbackEmoji: '🧪', fallbackColor: '#4A4E54', status: 'approved', category: 'starter' },
   skin_thunder_gambler: { key: 'skin_thunder_gambler', path: '/assets/papercraft/skins/skin_thunder_gambler.webp', fallbackEmoji: '⚡', fallbackColor: '#8C5E35', status: 'approved', category: 'starter' },
   skin_chill_mart: { key: 'skin_chill_mart', path: '/assets/papercraft/skins/skin_chill_mart.webp', fallbackEmoji: '🐱', fallbackColor: '#CFE0C8', status: 'approved', category: 'starter' },
+  skin_boba_king_cell: { key: 'skin_boba_king_cell', path: '/assets/papercraft/skins/skin_boba_king_cell.webp', fallbackEmoji: '🪵', fallbackColor: '#BE9363', status: 'approved', category: 'starter' },
+  skin_dark_alchemy_cell: { key: 'skin_dark_alchemy_cell', path: '/assets/papercraft/skins/skin_dark_alchemy_cell.webp', fallbackEmoji: '🪨', fallbackColor: '#383C42', status: 'approved', category: 'starter' },
+  skin_thunder_gambler_cell: { key: 'skin_thunder_gambler_cell', path: '/assets/papercraft/skins/skin_thunder_gambler_cell.webp', fallbackEmoji: '🪵', fallbackColor: '#5E3B1E', status: 'approved', category: 'starter' },
+  skin_chill_mart_cell: { key: 'skin_chill_mart_cell', path: '/assets/papercraft/skins/skin_chill_mart_cell.webp', fallbackEmoji: '🟩', fallbackColor: '#B7C9AA', status: 'approved', category: 'starter' },
+  board_ornament_lantern: { key: 'board_ornament_lantern', path: '/assets/papercraft/board/board_ornament_lantern.webp', fallbackEmoji: '🏮', fallbackColor: '#E85D4A', status: 'approved', category: 'starter' },
+  board_ornament_leaf: { key: 'board_ornament_leaf', path: '/assets/papercraft/board/board_ornament_leaf.webp', fallbackEmoji: '🍃', fallbackColor: '#8CD790', status: 'approved', category: 'starter' },
 
   // 全身立牌（6 款 — v1.9 Papercraft 盒庭 Y-Sorting）
   standee_bobo: { key: 'standee_bobo', path: '/assets/papercraft/standees/standee_bobo.webp', fallbackEmoji: '🍡', fallbackColor: '#FFE5EC', status: 'approved', category: 'npc' },

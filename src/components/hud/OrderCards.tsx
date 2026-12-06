@@ -315,29 +315,17 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
     <section
       className={`flex flex-col ${
         isLandscape
-          ? `min-h-0 flex-1 justify-between ${isTight ? 'gap-1' : 'gap-2'}`
+          ? `shrink-0 ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2'}`
           : isTight
             ? 'gap-1'
             : 'gap-1.5'
       }`}
     >
-      {/* 橫向雙欄端：木質麻繩掛單架標題列 */}
-      <div className={isLandscape ? 'flex items-center justify-between px-0.5' : 'hidden'}>
-        <span className="qh-wood-plank qh-hud-pill qh-type-hud-md h-7 gap-1.5 rounded-lg border-2 border-[#4A3525] px-2.5 text-[#4A3525]">
-          <AssetIcon assetKey="ui_order_clip" className="h-4 w-4 shrink-0 object-contain" />
-          <span>出餐夾單繩</span>
-        </span>
-        <div className="mx-2 flex-1 border-b-2 border-dashed border-[#4A3525]/60" />
-        <span className="qh-hud-pill qh-type-hud-md h-7 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 text-[#4A3525] shadow-[0_1px_0_#4A3525]">
-          {orders.length} 單
-        </span>
-      </div>
-
-      {/* 橫向雙欄端（isLandscape）：每張點單皆垂掛於專屬夾單麻繩下 */}
+      {/* 橫向雙欄端（isLandscape）：整齊雙層紙雕訂單卡 */}
       <div
         className={
           isLandscape
-            ? `flex flex-1 flex-col justify-start overflow-y-auto pb-2 ${isTight ? 'gap-2 pt-1' : 'gap-3 pt-1.5'}`
+            ? `flex flex-1 flex-col justify-start overflow-y-auto pb-1 ${isTight ? 'gap-1.5 pt-0.5' : 'gap-2 pt-0.5'}`
             : 'hidden'
         }
       >
@@ -359,32 +347,23 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                 : '';
 
           return (
-            <div key={order.id} className="relative pt-1.5">
-              {/* 每張單據上方皆有一條貫穿的麻繩 */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1.5 right-1 left-1 border-t-2 border-dashed border-[#4A3525]/55"
-              />
+            <div key={order.id} className="relative">
               <article
                 data-order-drop-id={order.id}
                 onClick={() => handleSelectOrder(order.id, primaryReq?.itemId)}
-                className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer flex-col rounded-t-lg transition ${
-                  isTight ? 'p-1.5' : 'p-2'
+                style={{
+                  borderStyle: 'solid',
+                  borderWidth: isTight ? '6px' : '8px',
+                  borderImageSource: `url(${getAssetEntry('ui_order_card_bg').path})`,
+                  borderImageSlice: '26 fill',
+                  borderImageRepeat: 'stretch',
+                }}
+                className={`relative flex cursor-pointer flex-col bg-transparent drop-shadow-[0_3px_0_rgba(74,53,37,0.32)] transition ${
+                  isTight ? 'px-1.5 py-0.5' : 'px-2 py-1 lg:px-2.5 lg:py-1'
                 } ${dragRingClass} ${
                   isSelected && !isDragHovered ? 'ring-2 ring-[#E85D4A]' : ''
                 }`}
               >
-                {/* 夾住麻繩的實體木夾／和紙膠帶 */}
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -top-2.5 left-5 h-3.5 w-7 rounded-sm ${
-                    idx % 2 === 0 ? 'qh-washi-tape -rotate-2' : 'qh-washi-tape-mint rotate-2'
-                  }`}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-2.5 right-6 h-3.5 w-3 rounded-sm border border-[#4A3525] bg-[#C89B6E] shadow-[0_1px_0_#4A3525]"
-                />
 
               {/* 出餐紅印蓋章動畫 */}
               {isStamping && stampFeedback && (
@@ -454,15 +433,20 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                   <button
                     type="button"
                     disabled={phase !== 'IDLE'}
+                    aria-label="出餐"
+                    title="點擊出餐"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleServeOrder(order.id, idx);
                     }}
-                    className={`qh-btn-3d qh-btn-vermilion qh-type-hud-md inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg leading-none tracking-wider disabled:opacity-50 ${
-                      isTight ? 'min-h-8 px-2.5 py-1' : 'min-h-9 px-3 py-1.5'
+                    className={`relative shrink-0 cursor-pointer bg-transparent p-0 transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 ${
+                      isTight ? 'h-9 w-9' : 'h-10 w-10 lg:h-12 lg:w-12'
                     }`}
                   >
-                    出餐!
+                    <AssetIcon
+                      assetKey="ui_stamp_deliver"
+                      className="h-full w-full object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+                    />
                   </button>
                 ) : (
                   <span
@@ -503,7 +487,14 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
             <article
               data-order-drop-id={mobilePrimaryOrder.id}
               onClick={() => handleSelectOrder(mobilePrimaryOrder.id, primaryReq?.itemId)}
-              className={`qh-receipt-slip qh-receipt-serrated relative flex cursor-pointer flex-col rounded-t-lg px-2 py-1 transition ${mobileDragClass} ${
+              style={{
+                borderStyle: 'solid',
+                borderWidth: '8px',
+                borderImageSource: `url(${getAssetEntry('ui_order_card_bg').path})`,
+                borderImageSlice: '26 fill',
+                borderImageRepeat: 'stretch',
+              }}
+              className={`relative flex cursor-pointer flex-col bg-transparent px-1.5 py-0.5 drop-shadow-[0_2px_0_rgba(74,53,37,0.3)] transition ${mobileDragClass} ${
                 selectedOrderId === mobilePrimaryOrder.id && !isDragHovered ? 'ring-2 ring-[#E85D4A]' : ''
               }`}
             >
@@ -566,21 +557,32 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!ready || phase !== 'IDLE'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleServeOrder(mobilePrimaryOrder.id);
-                  }}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-black ${
-                    ready
-                      ? 'qh-btn-3d qh-btn-vermilion cursor-pointer'
-                      : 'border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] text-[#8C5E35]'
-                  }`}
-                >
-                  {ready ? '出餐!' : '備料'}
-                </button>
+                {ready ? (
+                  <button
+                    type="button"
+                    disabled={phase !== 'IDLE'}
+                    aria-label="出餐"
+                    title="點擊出餐"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleServeOrder(mobilePrimaryOrder.id);
+                    }}
+                    className="relative h-9 w-9 shrink-0 cursor-pointer bg-transparent p-0 transition-transform active:scale-95 disabled:opacity-50"
+                  >
+                    <AssetIcon
+                      assetKey="ui_stamp_deliver"
+                      className="h-full w-full object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+                    />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="shrink-0 rounded-lg border-2 border-dashed border-[#8C5E35]/55 bg-[#F7EFE2] px-2.5 py-1 text-xs font-black text-[#8C5E35]"
+                  >
+                    備料
+                  </button>
+                )}
               </div>
 
               {selectedOrderId === mobilePrimaryOrder.id && (

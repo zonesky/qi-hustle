@@ -32,39 +32,84 @@ import { BoardItemSvg, VoidDecorSvg } from './BoardItemSvg';
 import { AssetIcon } from '../common/AssetIcon';
 import { InfusedSparkSvg, LineIconSvg, SpiritStoneSvg } from '../common/QiIcons';
 
-const OBSTACLE_BADGE: Record<string, string> = {
-  WEB: '🕸️',
-  ICE: '❄️',
-  RUBBLE: '🪨',
-};
+function ObstaclePaperEmblem({ obstacle }: { obstacle: string }) {
+  if (obstacle === 'ICE') {
+    return (
+      <svg viewBox="0 0 36 36" className="h-[58%] w-[58%] drop-shadow-[0_2px_1px_rgba(74,53,37,0.35)]" aria-hidden="true">
+        <polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" fill="#D4ECF4" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+        <path d="M18 7V29M8.5 12.5L27.5 23.5M27.5 12.5L8.5 23.5" stroke="#4A3525" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="18" cy="18" r="3" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (obstacle === 'WEB') {
+    return (
+      <svg viewBox="0 0 36 36" className="h-[64%] w-[64%] drop-shadow-[0_2px_1px_rgba(74,53,37,0.35)]" aria-hidden="true">
+        <circle cx="18" cy="18" r="13" fill="#F2E6D5" fillOpacity="0.82" stroke="#4A3525" strokeWidth="2" strokeDasharray="3 2" />
+        <path d="M18 5V31M5 18H31M8.8 8.8L27.2 27.2M27.2 8.8L8.8 27.2" stroke="#4A3525" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="18" cy="18" r="5.5" fill="none" stroke="#4A3525" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 36 36" className="h-[60%] w-[60%] drop-shadow-[0_2px_1px_rgba(74,53,37,0.35)]" aria-hidden="true">
+      <polygon points="7,26 11,11 21,8 29,16 26,28 12,30" fill="#B89B7C" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M11 11L18 19L29 16M18 19L15 29" stroke="#4A3525" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ScorchedPaperEmblem() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+      <path
+        d="M10 2C12.5 5.5 15 7.5 15 11.5C15 14.8 12.8 17.5 10 17.5C7.2 17.5 5 14.8 5 11.5C5 9 6.5 7.2 7.6 5.8C8 7.5 8.9 8.2 9.5 8.5C9.2 6.2 9.4 4.2 10 2Z"
+        fill="#D97A4A"
+        stroke="#4A3525"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 const BOARD_SKIN_THEMES: Record<
   BoardSkinId,
-  { outerClass: string; wellClass: string; gridTintClass: string; rivetClass: string }
+  {
+    outerBg: string;
+    lipColor: string;
+    matBgClass: string;
+    cornerAccentColor: string;
+    cellClass: string;
+  }
 > = {
   skin_boba_king: {
-    outerClass: 'qh-board-well',
-    wellClass: 'bg-[#D9BA95]',
-    gridTintClass: 'bg-[#C8A177]/45',
-    rivetClass: 'bg-[#F4B942]',
+    outerBg: '#B88454',
+    lipColor: '#7D522D',
+    matBgClass: 'bg-[#CFA579]',
+    cornerAccentColor: '#E0B86A',
+    cellClass: 'bg-[#BE9363]/85',
   },
   skin_dark_alchemy: {
-    outerClass: 'bg-gradient-to-b from-[#555A60] to-[#3B3F45] shadow-[inset_0_2px_4px_rgba(255,248,238,0.18),0_4px_0_#4A3525]',
-    wellClass: 'bg-[#464A50]',
-    gridTintClass: 'bg-[#35383D]/55',
-    rivetClass: 'bg-[#C7A4E0]',
+    outerBg: '#4A5357',
+    lipColor: '#2E3438',
+    matBgClass: 'bg-[#5A6468]',
+    cornerAccentColor: '#5B3E2A',
+    cellClass: 'bg-[#383C42]/90',
   },
   skin_thunder_gambler: {
-    outerClass: 'bg-gradient-to-b from-[#8C5E35] to-[#5E3C20] shadow-[inset_0_2px_4px_rgba(255,248,238,0.2),0_4px_0_#4A3525]',
-    wellClass: 'bg-[#734A28]',
-    gridTintClass: 'bg-[#5A391E]/55',
-    rivetClass: 'bg-[#E85D4A]',
+    outerBg: '#6B442A',
+    lipColor: '#422818',
+    matBgClass: 'bg-[#7E5438]',
+    cornerAccentColor: '#C84B31',
+    cellClass: 'bg-[#5E3B1E]/90',
   },
   skin_chill_mart: {
-    outerClass: 'bg-gradient-to-b from-[#C7D7BC] to-[#9EB492] shadow-[inset_0_2px_4px_rgba(255,248,238,0.35),0_4px_0_#4A3525]',
-    wellClass: 'bg-[#D8E4CE]',
-    gridTintClass: 'bg-[#B9CBAE]/50',
-    rivetClass: 'bg-[#F4B942]',
+    outerBg: '#9DB094',
+    lipColor: '#6E8265',
+    matBgClass: 'bg-[#B7C7AE]',
+    cornerAccentColor: '#F5EEDB',
+    cellClass: 'bg-[#A8BA9D]/90',
   },
 };
 
@@ -190,8 +235,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
   const boardSkinId: BoardSkinId = STARTERS_BY_ID[starterId]?.boardSkinId ?? 'skin_boba_king';
   const boardSkinTheme = BOARD_SKIN_THEMES[boardSkinId];
-  const boardSkinAsset = getAssetEntry(boardSkinId);
-  const hasSkinTile = shouldRenderRealAsset(boardSkinAsset);
+  const boardSkinCellAsset = getAssetEntry(`${boardSkinId}_cell`);
+  const lanternOrnament = getAssetEntry('board_ornament_lantern');
+  const leafOrnament = getAssetEntry('board_ornament_leaf');
+  const hasRealCellTex = shouldRenderRealAsset(boardSkinCellAsset);
   const orders = useGameStore((s) => s.orders);
   const phase = useGameStore((s) => s.phase);
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
@@ -346,7 +393,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       const rect = el.getBoundingClientRect();
       const isDesktop = window.innerWidth >= 1024;
       const isTight = compactLevel >= 1;
-      const gap = compactLevel === 2 ? 3 : isTight ? 4 : isDesktop ? 6 : 4;
+      const gap = compactLevel === 2 ? 3 : isTight ? 4 : isDesktop ? 7 : 5;
       const maxCap =
         window.innerWidth >= 1760
           ? 128
@@ -357,9 +404,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
               : isLandscape
                 ? 76
                 : 64;
-      const wellPad = isTight ? 30 : isDesktop ? 60 : 50;
-      const w = Math.max(0, rect.width - wellPad - Math.max(0, cols - 1) * gap);
-      const h = Math.max(0, rect.height - wellPad - Math.max(0, rows - 1) * gap);
+      const availW = Math.max(0, rect.width - (isTight ? 38 : isDesktop ? 56 : 44));
+      const availH = Math.max(0, rect.height - (isTight ? 38 : isDesktop ? 56 : 44));
+      const w = Math.max(0, availW - Math.max(0, cols - 1) * gap);
+      const h = Math.max(0, availH - Math.max(0, rows - 1) * gap);
       const computed = Math.min(
         Math.floor(w / Math.max(1, cols)),
         Math.floor(h / Math.max(1, rows)),
@@ -859,12 +907,16 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   }, [day, stageScore, phase, board, orders]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between gap-1 overflow-hidden">
-      {/* 狀態提示 / 單擊檢視資訊條 */}
-      <div className="flex h-7 w-full shrink-0 items-center justify-between gap-2 lg:h-9">
-        {inspectedDef && inspectedStats && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm qh-type-hud-md flex w-full items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 lg:px-3">
-            <div className="flex min-w-0 items-center gap-1.5 truncate">
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-start gap-2 overflow-hidden lg:gap-2.5">
+      {/* 單一固定高度狀態提示 ＋ 連擊整合條 */}
+      <div
+        className={`flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] px-2.5 shadow-[0_2px_0_#C8AD8D,0_4px_0_#4A3525] lg:h-9 lg:px-3 ${
+          lastActionToast && !inspectedTarget ? 'bg-[#FFF3C4]' : 'bg-[#FFF9EE]'
+        }`}
+      >
+        <div className="min-w-0 flex-1">
+          {inspectedDef && inspectedStats && inspectedTarget ? (
+            <div className="qh-type-hud-md flex min-w-0 items-center gap-1.5 truncate">
               <BoardItemSvg assetKey={inspectedDef.assetKey} className="h-5 w-5 shrink-0" />
               <span className="font-black text-[#4A3525]">
                 {inspectedDef.name} (Lv.{inspectedDef.level})
@@ -914,17 +966,8 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                 )}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
-              className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
-            >
-              回收 +1金
-            </button>
-          </div>
-        ) : inspectedEmptyGuide && inspectedTarget ? (
-          <div className="qh-sticker-shadow-sm qh-type-hud-md flex w-full items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] px-2.5 py-1 lg:px-3">
-            <div className="flex min-w-0 items-center gap-1.5 truncate">
+          ) : inspectedEmptyGuide && inspectedTarget ? (
+            <div className="qh-type-hud-md flex min-w-0 items-center gap-1.5 truncate">
               <span className="shrink-0">{inspectedEmptyGuide.icon}</span>
               <span className="font-black text-[#4A3525]">
                 {inspectedEmptyGuide.title}
@@ -933,6 +976,38 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                 · {inspectedEmptyGuide.description}
               </span>
             </div>
+          ) : lastActionToast ? (
+            <p className="qh-type-hud-md truncate font-black text-[#4A3525]">
+              {lastActionToast}
+            </p>
+          ) : day1CoachStep ? (
+            <div className="qh-type-hud-md flex min-w-0 items-center gap-1.5 text-[#4A3525]">
+              <span className="h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+              <span className="truncate font-black">
+                {day1CoachStep === 'spawn'
+                  ? '第1步：點茶壺／丹爐出料（-1步）'
+                  : day1CoachStep === 'merge'
+                    ? '第2步：拖曳相同材料合成升級（0步）'
+                    : '第3步：點上方「出餐!」賺取今日業績'}
+              </span>
+            </div>
+          ) : (
+            <p className="qh-type-hud-md truncate font-bold text-[#6E4726]">
+              經空格通道合成 · 相鄰互換 · 聚靈脈×1.5
+            </p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {inspectedDef && inspectedStats && inspectedTarget ? (
+            <button
+              type="button"
+              onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
+              className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
+            >
+              回收 +1金
+            </button>
+          ) : inspectedEmptyGuide && inspectedTarget ? (
             <button
               type="button"
               onClick={clearInspection}
@@ -940,56 +1015,28 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             >
               ✕
             </button>
-          </div>
-        ) : lastActionToast ? (
-          <div className="qh-sticker-shadow-sm qh-type-hud-md w-full rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-center text-[#4A3525] lg:px-3">
-            {lastActionToast}
-          </div>
-        ) : day1CoachStep ? (
-          <div className="flex w-full items-center justify-center">
-            <span className="qh-wood-plank qh-type-hud-md inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-3.5 py-1 text-[#4A3525] lg:px-4 lg:py-1.5">
-              <span className="h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#F4B942]" />
-              <span className="truncate">
-                {day1CoachStep === 'spawn'
-                  ? '第1步：點茶壺／丹爐出料（-1步）'
-                  : day1CoachStep === 'merge'
-                    ? '第2步：拖曳相同材料合成升級（0步）'
-                    : '第3步：點上方「出餐!」賺取今日業績'}
+          ) : comboCount >= 1 ? (
+            <div
+              key={comboCount}
+              className="animate-tile-squash inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525] tabular-nums"
+            >
+              <span className="inline-flex items-center gap-1 leading-none">
+                <ScorchedPaperEmblem />
+                <span>{comboCount}連</span>
               </span>
+              <span className="rounded-full bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE]">
+                ×{currentComboMult.toFixed(1)}
+              </span>
+            </div>
+          ) : layout?.name ? (
+            <span className="qh-tag qh-type-tag hidden rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] sm:inline-flex">
+              {layout.name}
             </span>
-          </div>
-        ) : (
-          <div className="qh-type-hud-md flex w-full items-center justify-between px-1 font-bold text-[#4A3525]/85">
-            <span className="truncate drop-shadow-[0_1px_0_rgba(255,248,238,0.45)]">
-              經空格通道合成 · 相鄰互換 · 聚靈脈×1.5
-            </span>
-            <span className="qh-tag qh-type-tag hidden shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] lg:inline-flex">
-              {layout?.name ?? ''}
-            </span>
-          </div>
-        )}
+          ) : null}
+        </div>
       </div>
 
-      {/* 連擊狀態條（緊湊嵌於盤面上緣，不佔額外捲動空間） */}
-      <div className="flex w-full shrink-0 items-center justify-center py-0.5">
-        {comboCount >= 1 ? (
-          <div
-            key={comboCount}
-            className="animate-tile-squash inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-0.5 text-xs font-black text-[#4A3525] shadow-sm tabular-nums"
-          >
-            <span>🔥 {comboCount} 連擊</span>
-            <span className="rounded-full bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE]">
-              ×{currentComboMult.toFixed(1)}
-            </span>
-          </div>
-        ) : (
-          <div className="text-center text-xs font-bold text-[#4A3525]/85">
-            連續合成疊倍率 · 點工作台會斷連
-          </div>
-        )}
-      </div>
-
-      {/* 深雕木質盤面托盤（四角銅釘木框 → 內陷木井） */}
+      {/* 高解析三層立體紙雕木盤面（外木框 → 斜角鑲邊 → 刀模凹槽內襯） */}
       <div
         ref={containerRef}
         className="qh-board-surface relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
@@ -1010,179 +1057,293 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
         )}
 
         <div
-          className={`${boardSkinTheme.outerClass} relative rounded-2xl border-2 border-[#4A3525] ${
-            compactLevel >= 1 ? 'p-1.5' : 'p-2.5 lg:p-3'
-          } ${boardShake ? 'animate-micro-shake' : ''}`}
+          style={{
+            backgroundColor: boardSkinTheme.outerBg,
+            boxShadow: `inset 0 2px 0 rgba(255,248,238,0.5), 0 5px 0 ${boardSkinTheme.lipColor}, 0 7px 0 #4A3525, 0 12px 18px rgba(74,53,37,0.32)`,
+          }}
+          className={`relative rounded-xl border-2 border-[#4A3525] p-[10px] lg:p-[13px] ${
+            boardShake ? 'animate-micro-shake' : ''
+          }`}
         >
-          {/* 四角金色／主題鉚釘 */}
-          <span aria-hidden="true" className={`absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
-          <span aria-hidden="true" className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
-          <span aria-hidden="true" className={`absolute bottom-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
-          <span aria-hidden="true" className={`absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
-
-          <div
-            className={`rounded-xl border-2 border-[#4A3525] ${boardSkinTheme.wellClass} shadow-[inset_0_3px_6px_rgba(74,53,37,0.28)] ${
-              compactLevel >= 1 ? 'p-1' : 'p-1.5 lg:p-2'
-            }`}
+          {/* 四角高解析向量斜角木框鑲片 */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full"
           >
-            <div
-              className={`rounded-lg ${boardSkinTheme.gridTintClass} ${
-                compactLevel >= 1 ? 'p-0.5' : 'p-1'
-              }`}
-            >
+            <polygon points="2,2 14,2 2,14" fill={boardSkinTheme.cornerAccentColor} stroke="#4A3525" strokeWidth="0.9" />
+            <polygon points="98,2 86,2 98,14" fill={boardSkinTheme.cornerAccentColor} stroke="#4A3525" strokeWidth="0.9" />
+            <polygon points="2,98 14,98 2,86" fill={boardSkinTheme.cornerAccentColor} stroke="#4A3525" strokeWidth="0.9" />
+            <polygon points="98,98 86,98 98,86" fill={boardSkinTheme.cornerAccentColor} stroke="#4A3525" strokeWidth="0.9" />
+          </svg>
+
+          {/* 四角立體紙雕掛件（紅燈籠 ＋ 茶葉，疊於木框最上層） */}
+          {shouldRenderRealAsset(lanternOrnament) && (
+            <>
+              <img
+                src={lanternOrnament.path}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="qh-papercraft-standee-lg pointer-events-none absolute -top-2 -left-2 z-20 h-9 w-9 object-contain lg:h-12 lg:w-12"
+              />
+              <img
+                src={lanternOrnament.path}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="qh-papercraft-standee-lg pointer-events-none absolute -top-2 -right-2 z-20 h-9 w-9 object-contain lg:h-12 lg:w-12"
+              />
+            </>
+          )}
+          {shouldRenderRealAsset(leafOrnament) && (
+            <>
+              <img
+                src={leafOrnament.path}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="qh-papercraft-standee-lg pointer-events-none absolute -bottom-1.5 -left-1.5 z-20 h-8 w-8 object-contain lg:h-10 lg:w-10"
+              />
+              <img
+                src={leafOrnament.path}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="qh-papercraft-standee-lg pointer-events-none absolute -right-1.5 -bottom-1.5 z-20 h-8 w-8 -scale-x-100 object-contain lg:h-10 lg:w-10"
+              />
+            </>
+          )}
+
+          {/* 內嵌刀模卡紙盤面底板 */}
+          <div
+            className={`relative rounded-lg border-2 border-[#4A3525] p-1.5 shadow-[inset_0_4px_8px_rgba(74,53,37,0.36)] lg:p-2 ${boardSkinTheme.matBgClass}`}
+          >
+            <div>
               <div
                 ref={gridRef}
-                data-cell-size={cellSize}
-                onDragStart={(e) => e.preventDefault()}
-                className="relative grid select-none touch-none"
-                style={{
-                  gap: `${gridGap}px`,
-                  gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
-                  gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
-                }}
-              >
-          {board.map((rowArr) =>
-            rowArr.map((cell) => {
-              if (cell.terrain === 'VOID') {
-                const decor = layout?.voidDecorations?.find(
-                  (d) => d.row === cell.row && d.col === cell.col
-                );
-                return (
-                  <div
-                    key={`${cell.row}-${cell.col}`}
-                    style={{ width: cellSize, height: cellSize }}
-                    className="flex items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/25 bg-transparent select-none"
-                  >
-                    {decor ? <VoidDecorSvg propAssetId={decor.propAssetId} /> : null}
-                  </div>
-                );
-              }
+              data-cell-size={cellSize}
+              onDragStart={(e) => e.preventDefault()}
+              className="relative grid select-none touch-none"
+              style={{
+                gap: `${gridGap}px`,
+                gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+                gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+              }}
+            >
+              {board.map((rowArr) =>
+                rowArr.map((cell) => {
+                  if (cell.terrain === 'VOID') {
+                    const decor = layout?.voidDecorations?.find(
+                      (d) => d.row === cell.row && d.col === cell.col
+                    );
+                    return (
+                      <div
+                        key={`${cell.row}-${cell.col}`}
+                        style={{ width: cellSize, height: cellSize }}
+                        className="flex items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/25 bg-transparent select-none"
+                      >
+                        {decor ? <VoidDecorSvg propAssetId={decor.propAssetId} /> : null}
+                      </div>
+                    );
+                  }
 
-              const spawner = cell.itemId ? SPAWNERS_BY_ID[cell.itemId] : null;
-              const item = cell.itemId ? ITEMS_BY_ID[cell.itemId] : null;
-              const assetKey = spawner?.assetKey ?? item?.assetKey;
-              const asset = assetKey ? getAssetEntry(assetKey) : null;
+                  const spawner = cell.itemId ? SPAWNERS_BY_ID[cell.itemId] : null;
+                  const item = cell.itemId ? ITEMS_BY_ID[cell.itemId] : null;
+                  const assetKey = spawner?.assetKey ?? item?.assetKey;
+                  const asset = assetKey ? getAssetEntry(assetKey) : null;
 
-              const isBeingDragged =
-                dragGhost?.fromRow === cell.row && dragGhost?.fromCol === cell.col;
-              const isHinted = hintPair?.some(
-                (h) => h.row === cell.row && h.col === cell.col
-              );
-              const isHighlightedSpawner =
-                Boolean(spawner) &&
-                (highlightedSpawnerId === spawner?.id || day1CoachStep === 'spawn');
-              const isHoveredTarget =
-                hoverCell?.row === cell.row && hoverCell?.col === cell.col;
-              const isBlockedHover = Boolean(isHoveredTarget && dragPreview?.blocked);
-              const cellKey = `${cell.row},${cell.col}`;
-              const isReachableMergeTarget =
-                reachableMergeKeys.has(cellKey) || tapReachableTargets.mergeKeys.has(cellKey);
-              const isTapMoveTarget = tapReachableTargets.moveKeys.has(cellKey);
-              const isTapSelectedSource =
-                inspectedMovableSource?.row === cell.row &&
-                inspectedMovableSource?.col === cell.col;
+                  const isBeingDragged =
+                    dragGhost?.fromRow === cell.row && dragGhost?.fromCol === cell.col;
+                  const isHinted = hintPair?.some(
+                    (h) => h.row === cell.row && h.col === cell.col
+                  );
+                  const isHighlightedSpawner =
+                    Boolean(spawner) &&
+                    (highlightedSpawnerId === spawner?.id || day1CoachStep === 'spawn');
+                  const isHoveredTarget =
+                    hoverCell?.row === cell.row && hoverCell?.col === cell.col;
+                  const isBlockedHover = Boolean(isHoveredTarget && dragPreview?.blocked);
+                  const cellKey = `${cell.row},${cell.col}`;
+                  const isReachableMergeTarget =
+                    reachableMergeKeys.has(cellKey) || tapReachableTargets.mergeKeys.has(cellKey);
+                  const isTapMoveTarget = tapReachableTargets.moveKeys.has(cellKey);
+                  const isTapSelectedSource =
+                    inspectedMovableSource?.row === cell.row &&
+                    inspectedMovableSource?.col === cell.col;
 
-              const terrainBg =
-                cell.terrain === 'SPIRIT_VEIN'
-                  ? 'bg-[#F4B942]/35 border-[#D9822B]'
-                  : cell.terrain === 'SCORCHED'
-                    ? 'bg-[#8C5E35]/50 border-[#4A3525]'
-                    : cell.terrain === 'TOXIC_MIST'
-                      ? 'bg-[#C7A4E0]/45 border-[#6C4675]'
-                      : 'bg-[#F5E6D3] border-[#4A3525]';
+                  const useNormalCellTex = cell.terrain === 'NORMAL' && hasRealCellTex;
+                  const terrainAssetKey =
+                    cell.terrain === 'SPIRIT_VEIN'
+                      ? 'terrain_spirit_vein'
+                      : cell.terrain === 'SCORCHED'
+                        ? 'terrain_scorched'
+                        : cell.terrain === 'TOXIC_MIST'
+                          ? 'terrain_toxic_mist'
+                          : null;
+                  const terrainAsset = terrainAssetKey ? getAssetEntry(terrainAssetKey) : null;
+                  const useRealTerrainTex = Boolean(terrainAsset && shouldRenderRealAsset(terrainAsset));
+                  const recessedPocketShadow =
+                    'border-[1.5px] border-[#4A3525]/70 shadow-[inset_0_5px_7px_rgba(74,53,37,0.46),inset_3px_0_5px_rgba(74,53,37,0.28),inset_0_-2px_0_rgba(255,248,238,0.42),inset_-1.5px_0_0_rgba(255,248,238,0.24)]';
+                  const terrainCellClass = useRealTerrainTex
+                    ? `rounded-lg ${recessedPocketShadow}`
+                    : cell.terrain === 'SPIRIT_VEIN'
+                      ? `rounded-lg bg-[#E6BE6A]/85 ${recessedPocketShadow} ring-1 ring-inset ring-[#B87A32]/70`
+                      : cell.terrain === 'SCORCHED'
+                        ? `rounded-lg bg-[#7A5438]/75 ${recessedPocketShadow}`
+                        : cell.terrain === 'TOXIC_MIST'
+                          ? `rounded-lg bg-[#C7A4E0]/65 ${recessedPocketShadow} ring-1 ring-inset ring-[#6C4675]/60`
+                          : useNormalCellTex
+                            ? `rounded-lg ${recessedPocketShadow}`
+                            : `rounded-lg ${recessedPocketShadow} ${boardSkinTheme.cellClass}`;
 
-              return (
-                <div
-                  key={`${cell.row}-${cell.col}`}
-                  data-row={cell.row}
-                  data-col={cell.col}
-                  data-item-id={cell.itemId ?? ''}
-                  data-terrain={cell.terrain}
-                  data-obstacle={cell.obstacle}
-                  data-selected={isTapSelectedSource ? 'true' : undefined}
-                  onPointerDown={(e) => handleCellPointerDown(cell, e)}
-                  onPointerMove={handleCellPointerMove}
-                  onPointerUp={handleCellPointerUp}
-                  onPointerCancel={handleCellPointerCancel}
-                  onDragStart={(e) => e.preventDefault()}
-                  style={{
-                    width: cellSize,
-                    height: cellSize,
-                    ...(cell.terrain === 'NORMAL' && hasSkinTile
-                      ? {
-                          backgroundImage: `url(${boardSkinAsset.path})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                        }
-                      : {}),
-                  }}
-                  className={`qh-tile-25d relative flex select-none touch-none items-center justify-center rounded-xl border-2 ${terrainBg} ${
-                    isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
-                  } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
-                    isBlockedHover
-                      ? 'border-[#E85D4A] ring-2 ring-[#E85D4A]'
-                      : isTapSelectedSource
-                        ? 'ring-2 ring-[#E85D4A] scale-[1.03]'
-                        : isReachableMergeTarget
-                          ? 'ring-2 ring-[#F4B942]'
-                          : isTapMoveTarget
-                            ? 'ring-2 ring-[#2F6B3D]/55'
-                            : ''
-                  }`}
-                >
-                  {/* 地形角標 */}
+                  return (
+                    <div
+                      key={`${cell.row}-${cell.col}`}
+                      data-row={cell.row}
+                      data-col={cell.col}
+                      data-item-id={cell.itemId ?? ''}
+                      data-terrain={cell.terrain}
+                      data-obstacle={cell.obstacle}
+                      data-selected={isTapSelectedSource ? 'true' : undefined}
+                      onPointerDown={(e) => handleCellPointerDown(cell, e)}
+                      onPointerMove={handleCellPointerMove}
+                      onPointerUp={handleCellPointerUp}
+                      onPointerCancel={handleCellPointerCancel}
+                      onDragStart={(e) => e.preventDefault()}
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        ...(useRealTerrainTex && terrainAsset
+                          ? {
+                              backgroundImage:
+                                cell.terrain === 'SPIRIT_VEIN'
+                                  ? `linear-gradient(180deg, rgba(255,245,216,0.62) 0%, rgba(246,222,164,0.52) 100%), url(${terrainAsset.path})`
+                                  : cell.terrain === 'SCORCHED'
+                                    ? `linear-gradient(180deg, rgba(136,96,64,0.34) 0%, rgba(110,74,46,0.28) 100%), url(${terrainAsset.path})`
+                                    : `linear-gradient(180deg, rgba(235,220,248,0.48) 0%, rgba(212,188,234,0.40) 100%), url(${terrainAsset.path})`,
+                              backgroundSize: '124%',
+                              backgroundPosition: 'center',
+                            }
+                          : useNormalCellTex
+                            ? {
+                                backgroundImage: `linear-gradient(180deg, rgba(168,122,78,0.42) 0%, rgba(188,144,98,0.26) 100%), url(${boardSkinCellAsset.path})`,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                              }
+                            : {}),
+                      }}
+                      className={`relative flex select-none touch-none items-center justify-center ${terrainCellClass} ${
+                        isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
+                      } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
+                        isBlockedHover
+                          ? 'ring-2 ring-[#E85D4A]'
+                          : isTapSelectedSource
+                            ? 'ring-2 ring-[#E85D4A] scale-[1.03]'
+                            : isReachableMergeTarget
+                              ? 'ring-2 ring-[#F4B942]'
+                              : isTapMoveTarget
+                                ? 'ring-2 ring-[#2F6B3D]/55'
+                                : ''
+                      }`}
+                    >
+                  {/* 地形角標（紙雕色塊標籤） */}
                   {cell.terrain === 'SPIRIT_VEIN' && (
-                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1 text-[#8C5E35]">
+                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-0.5 rounded border border-[#4A3525]/75 bg-[#FFF3C4]/90 px-1 py-0 leading-none text-[#8C5E35]">
                       ×1.5
                     </span>
                   )}
                   {cell.terrain === 'TOXIC_MIST' && (
-                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1 text-[#5B2A86]">
+                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-0.5 rounded border border-[#4A3525]/75 bg-[#EFE3F7]/90 px-1 py-0 leading-none text-[#5B2A86]">
                       ×3
                     </span>
                   )}
                   {cell.terrain === 'SCORCHED' && (
-                    <span className="qh-type-tag pointer-events-none absolute top-0.5 left-1">🔥</span>
+                    <span className="pointer-events-none absolute top-0.5 left-0.5 inline-flex items-center justify-center rounded border border-[#4A3525]/75 bg-[#FFF3C4]/85 p-0.5">
+                      <ScorchedPaperEmblem />
+                    </span>
                   )}
 
-                  {/* 道具渲染（圖片與文字分區堆疊，絕不重疊遮字） */}
-                  {asset && !isBeingDragged && (
-                    <div
-                      className={`pointer-events-none relative flex h-[88%] w-[88%] flex-col items-center justify-between overflow-hidden rounded-lg border-2 py-0.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.65)] ${
-                        juicedCells.has(cellKey) ? 'animate-tile-squash' : ''
-                      } ${
-                        spawner
-                          ? spawner.line === 'tea'
-                            ? 'border-[#5C8D4A] bg-[#E8F4DC]'
-                            : 'border-[#C87A3E] bg-[#FCEBD9]'
-                          : 'border-[#4A3525]'
-                      }`}
-                      style={
-                        spawner ? undefined : { backgroundColor: asset.fallbackColor }
-                      }
-                    >
-                      <TileAssetVisual
-                        assetKey={asset.key}
-                        path={asset.path}
-                        alt={spawner?.name ?? item?.name ?? asset.key}
-                        approved={shouldRenderRealAsset(asset)}
-                        className="min-h-0 w-[68%] flex-1"
-                      />
-                      <span
-                        className="qh-type-tag w-full shrink-0 truncate px-0.5 text-center text-[#4A3525]"
+                  {/* 道具渲染（實圖無框浮貼於木格，灰盒回退卡片） */}
+                  {asset && !isBeingDragged && (() => {
+                    const hasRealItemArt = shouldRenderRealAsset(asset);
+                    if (hasRealItemArt) {
+                      return (
+                        <div
+                          className={`pointer-events-none relative flex h-full w-full items-center justify-center ${
+                            juicedCells.has(cellKey) ? 'animate-tile-squash' : ''
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-[10%] left-1/2 h-[16%] w-[58%] -translate-x-1/2 rounded-full bg-[#4A3525]/22 blur-[1.5px]"
+                          />
+                          <TileAssetVisual
+                            assetKey={asset.key}
+                            path={asset.path}
+                            alt={spawner?.name ?? item?.name ?? asset.key}
+                            approved
+                            className="qh-papercraft-standee h-[84%] w-[84%] -translate-y-[2px]"
+                          />
+                          {item && !spawner && (
+                            <span className="pointer-events-none absolute right-0.5 bottom-0.5 rounded border border-[#4A3525] bg-[#FFF8EE]/90 px-1 py-0 text-xs font-black leading-none text-[#4A3525] tabular-nums">
+                              L{item.level}
+                            </span>
+                          )}
+                          {spawner && (
+                            <span
+                              className={`qh-type-tag pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border px-1.5 py-0 leading-none ${
+                                spawner.line === 'tea'
+                                  ? 'border-[#5C8D4A] bg-[#E8F4DC]/95 text-[#2F6B3D]'
+                                  : 'border-[#C87A3E] bg-[#FCEBD9]/95 text-[#8C5E35]'
+                              }`}
+                            >
+                              {spawner.shortLabel ?? spawner.name.slice(0, 2)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        className={`pointer-events-none relative flex h-[88%] w-[88%] flex-col items-center justify-between overflow-hidden rounded-lg border-2 py-0.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.65)] ${
+                          juicedCells.has(cellKey) ? 'animate-tile-squash' : ''
+                        } ${
+                          spawner
+                            ? spawner.line === 'tea'
+                              ? 'border-[#5C8D4A] bg-[#E8F4DC]'
+                              : 'border-[#C87A3E] bg-[#FCEBD9]'
+                            : 'border-[#4A3525]'
+                        }`}
+                        style={
+                          spawner ? undefined : { backgroundColor: asset.fallbackColor }
+                        }
                       >
-                        {cellSize < 44
-                          ? spawner
-                            ? (spawner.shortLabel ?? spawner.name).slice(0, 2)
-                            : item
-                              ? `L${item.level}`
-                              : ''
-                          : spawner
-                            ? spawner.shortLabel ?? spawner.name.slice(0, 2)
-                            : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
-                      </span>
-                    </div>
-                  )}
+                        <TileAssetVisual
+                          assetKey={asset.key}
+                          path={asset.path}
+                          alt={spawner?.name ?? item?.name ?? asset.key}
+                          approved={false}
+                          className="min-h-0 w-[68%] flex-1"
+                        />
+                        <span
+                          className="qh-type-tag w-full shrink-0 truncate px-0.5 text-center text-[#4A3525]"
+                        >
+                          {cellSize < 44
+                            ? spawner
+                              ? (spawner.shortLabel ?? spawner.name).slice(0, 2)
+                              : item
+                                ? `L${item.level}`
+                                : ''
+                            : spawner
+                              ? spawner.shortLabel ?? spawner.name.slice(0, 2)
+                              : `${item?.shortLabel ?? ''} ${item ? `L${item.level}` : ''}`}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* 合成 / 出料星芒粒子爆發 */}
                   {juicedCells.has(cellKey) && !isBeingDragged && (
@@ -1231,12 +1392,30 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     );
                   })()}
 
-                  {/* 障礙物遮罩 */}
-                  {cell.obstacle !== 'NONE' && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#4A3525]/35 text-lg lg:text-2xl">
-                      {OBSTACLE_BADGE[cell.obstacle] ?? '🔒'}
-                    </div>
-                  )}
+                  {/* 障礙物 3D 紙雕覆蓋層 */}
+                  {cell.obstacle !== 'NONE' && (() => {
+                    const obsKey =
+                      cell.obstacle === 'ICE'
+                        ? 'obstacle_ice'
+                        : cell.obstacle === 'WEB'
+                          ? 'obstacle_web'
+                          : 'obstacle_rubble';
+                    const obsAsset = getAssetEntry(obsKey);
+                    return (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-[#4A3525]/20">
+                        {shouldRenderRealAsset(obsAsset) ? (
+                          <img
+                            src={obsAsset.path}
+                            alt={cell.obstacle}
+                            draggable={false}
+                            className="qh-papercraft-standee h-[82%] w-[82%] object-contain"
+                          />
+                        ) : (
+                          <ObstaclePaperEmblem obstacle={cell.obstacle} />
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* 聚靈充能角標 */}
                   {cell.spiritInfused && cell.itemId && !isBeingDragged && (
@@ -1336,7 +1515,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                 +{activeMergeFx.score}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-sm tabular-nums">
-                <span>🔥 {activeMergeFx.comboCount}連 ×{activeMergeFx.comboMult.toFixed(1)}</span>
+                <span>連擊 {activeMergeFx.comboCount}連 ×{activeMergeFx.comboMult.toFixed(1)}</span>
                 {activeMergeFx.badgeText ? (
                   <span className="rounded bg-[#FFF3C4] px-1 text-[#4A3525]">
                     {activeMergeFx.badgeText}
@@ -1352,47 +1531,58 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       </div>
 
       {/* 60fps 拖曳浮層 */}
-      {dragGhost && ghostAsset && (
-        <div
-          className={`pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center justify-between rounded-xl border-2 py-0.5 shadow-lg ${
-            isOverRecycle ? 'border-[#E85D4A] ring-2 ring-[#F4B942]' : 'border-[#4A3525]'
-          }`}
-          style={{
-            width: cellSize * 0.92,
-            height: cellSize * 0.92,
-            backgroundColor: ghostAsset.fallbackColor,
-            transform: `translate3d(${dragGhost.x - cellSize * 0.46}px, ${
-              dragGhost.y - cellSize * 0.46
-            }px, 0) scale(1.12)`,
-          }}
-        >
-          <TileAssetVisual
-            assetKey={ghostAsset.key}
-            path={ghostAsset.path}
-            alt={ghostItem?.name ?? ghostAsset.key}
-            approved={shouldRenderRealAsset(ghostAsset)}
-            className="min-h-0 w-[68%] flex-1"
-          />
-          <span className="qh-type-tag shrink-0 text-[#4A3525]">
-            {ghostItem?.shortLabel}
-          </span>
-          {isOverRecycle && (
-            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-[#FFF8EE] shadow">
-              ♻️ 放開回收 +1金
-            </span>
-          )}
-          {!isOverRecycle && dragPreview?.blocked && (
-            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[#FFF8EE] shadow">
-              🚫 通道受阻
-            </span>
-          )}
-          {!isOverRecycle && dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
-            <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[#4A3525] shadow">
-              ✨ 聚靈 ×1.5
-            </span>
-          )}
-        </div>
-      )}
+      {dragGhost && ghostAsset && (() => {
+        const hasRealGhostArt = shouldRenderRealAsset(ghostAsset);
+        return (
+          <div
+            className={`pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center justify-center ${
+              hasRealGhostArt
+                ? `bg-transparent border-0 drop-shadow-[0_8px_6px_rgba(74,53,37,0.45)] ${
+                    isOverRecycle ? 'rounded-xl ring-2 ring-[#E85D4A]' : ''
+                  }`
+                : `justify-between rounded-xl border-2 py-0.5 shadow-lg ${
+                    isOverRecycle ? 'border-[#E85D4A] ring-2 ring-[#F4B942]' : 'border-[#4A3525]'
+                  }`
+            }`}
+            style={{
+              width: cellSize * 0.92,
+              height: cellSize * 0.92,
+              ...(hasRealGhostArt ? {} : { backgroundColor: ghostAsset.fallbackColor }),
+              transform: `translate3d(${dragGhost.x - cellSize * 0.46}px, ${
+                dragGhost.y - cellSize * 0.46
+              }px, 0) scale(1.12)`,
+            }}
+          >
+            <TileAssetVisual
+              assetKey={ghostAsset.key}
+              path={ghostAsset.path}
+              alt={ghostItem?.name ?? ghostAsset.key}
+              approved={hasRealGhostArt}
+              className={hasRealGhostArt ? 'qh-papercraft-standee-lg h-[92%] w-[92%]' : 'min-h-0 w-[68%] flex-1'}
+            />
+            {!hasRealGhostArt && (
+              <span className="qh-type-tag shrink-0 text-[#4A3525]">
+                {ghostItem?.shortLabel}
+              </span>
+            )}
+            {isOverRecycle && (
+              <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-[#FFF8EE] shadow">
+                ♻️ 放開回收 +1金
+              </span>
+            )}
+            {!isOverRecycle && dragPreview?.blocked && (
+              <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-[#FFF8EE] shadow">
+                🚫 通道受阻
+              </span>
+            )}
+            {!isOverRecycle && dragPreview?.canDrop && dragPreview.isMerge && dragPreview.touchesVein && (
+              <span className="qh-type-tag absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#4A3525] bg-[#F4B942] px-2 py-0.5 text-[#4A3525] shadow">
+                ✨ 聚靈 ×1.5
+              </span>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

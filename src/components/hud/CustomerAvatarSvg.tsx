@@ -8,11 +8,11 @@ interface CustomerAvatarSvgProps {
 
 function getCustomerAssetKey(customerName: string): string {
   if (customerName.includes('小師妹') || customerName.includes('米米')) return 'cust_mimi';
+  if (customerName.includes('外送')) return 'cust_delivery';
   if (customerName.includes('劍')) return 'cust_sword_immortal';
   if (customerName.includes('龜') || customerName.includes('包租婆')) return 'cust_landlady';
   if (customerName.includes('旦旦')) return 'cust_dandan';
   if (customerName.includes('丹尼')) return 'cust_danny';
-  if (customerName.includes('外送')) return 'cust_delivery';
   return 'cust_outer_disciple';
 }
 
