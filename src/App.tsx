@@ -96,10 +96,11 @@ export function App() {
         compactLevel >= 1 ? 'gap-1 p-1' : 'gap-1.5 p-1.5'
       }`;
 
+  const isFullDesktop = isLandscape && compactLevel === 0;
   const dioramaBoxClass = isLandscape
     ? compactLevel >= 1
       ? 'h-[clamp(68px,17dvh,104px)] shrink-0 overflow-hidden'
-      : 'aspect-[430/176] shrink-0 overflow-hidden'
+      : 'h-full w-full overflow-hidden'
     : compactLevel === 1
       ? 'h-[clamp(44px,8dvh,64px)] shrink-0 overflow-hidden'
       : 'h-[clamp(56px,11dvh,92px)] shrink-0 overflow-hidden';
@@ -118,8 +119,12 @@ export function App() {
         >
           <TopHud isLandscape={isLandscape} compactLevel={compactLevel} />
 
-          {/* 街角靈茶舖盒庭木框窗景 */}
-          <div className="qh-sticker-shadow-sm flex shrink-0 flex-col overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2]">
+          {/* 街角靈茶舖立體木框盒庭窗景 */}
+          <div
+            className={`flex flex-col overflow-hidden rounded-xl border-[5px] border-[#9E6B40] bg-[#F7EFE2] ring-2 ring-[#4A3525] shadow-[inset_0_4px_10px_rgba(74,53,37,0.45),0_4px_0_#4A3525,0_7px_12px_rgba(74,53,37,0.22)] ${
+              isFullDesktop ? 'min-h-0 flex-1 max-h-[280px]' : 'shrink-0'
+            }`}
+          >
             {compactLevel === 2 && (
               <div className="flex items-center justify-between border-b border-[#4A3525]/30 bg-[#FFF3C4] px-2 py-1">
                 <span className="qh-type-tag inline-flex items-center gap-1 truncate text-[#4A3525]">
@@ -160,7 +165,11 @@ export function App() {
         </div>
 
         {/* 右欄（橫向雙欄）或主盤面區（手機直式）：鎮店法寶木架（＋回收木盤）＋ 內嵌木雕盤面 */}
-        <div className={`flex min-h-0 flex-1 flex-col ${compactLevel >= 1 ? 'gap-1' : 'gap-1.5 lg:gap-2.5'}`}>
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${
+            compactLevel >= 1 ? 'gap-1' : 'gap-1.5 lg:gap-2.5'
+          } ${isFullDesktop ? 'lg:pt-2.5' : ''}`}
+        >
           <JokerBar isLandscape={isLandscape} compactLevel={compactLevel} />
           <GameBoard isLandscape={isLandscape} compactLevel={compactLevel} />
         </div>

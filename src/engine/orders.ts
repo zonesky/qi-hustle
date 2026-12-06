@@ -16,13 +16,11 @@ import { nextFloat, pickOne, shuffleArray } from './prng';
 import { calculateOrderScore } from './scoring';
 
 const CUSTOMERS = [
-  { id: 'cust_outer_disciple', name: '早八外門修士' },
   { id: 'cust_sword_immortal', name: '高冷脫髮劍仙' },
   { id: 'cust_landlady', name: '包租婆靈龜' },
   { id: 'cust_dandan', name: '金主旦旦' },
   { id: 'cust_mimi', name: '微醺米米' },
   { id: 'cust_danny', name: '愛貓丹尼' },
-  { id: 'cust_delivery', name: '飛劍外送員' },
 ] as const;
 
 export function getAllowedItemLines(
@@ -52,14 +50,19 @@ export function generateOrderForSlot(params: {
   activeSpawners: Array<'spawner_tea' | 'spawner_alchemy'>;
   prng: PrngState;
   orderIndex?: number;
+  excludeCustomerIds?: string[];
 }): { order: CustomerOrder; nextPrng: PrngState } {
-  const { slotType, day, activeSpawners, prng, orderIndex = 0 } = params;
+  const { slotType, day, activeSpawners, prng, orderIndex = 0, excludeCustomerIds } = params;
   const allowedLines = getAllowedItemLines(activeSpawners);
   const baseLines = allowedLines.filter((l) => l === 'tea' || l === 'alchemy');
   const safeBaseLines: ItemLine[] = baseLines.length > 0 ? baseLines : ['tea'];
 
   let currentPrng = prng;
-  const { item: customer, nextPrng: p1 } = pickOne(currentPrng, CUSTOMERS);
+  const availableCustomers = excludeCustomerIds?.length
+    ? CUSTOMERS.filter((c) => !excludeCustomerIds.includes(c.id))
+    : CUSTOMERS;
+  const customerPool = availableCustomers.length > 0 ? availableCustomers : CUSTOMERS;
+  const { item: customer, nextPrng: p1 } = pickOne(currentPrng, customerPool);
   currentPrng = p1;
 
   const requirements: OrderRequirement[] = [];
@@ -186,6 +189,7 @@ export function generateOrdersForStage(params: {
       activeSpawners: params.activeSpawners,
       prng: currentPrng,
       orderIndex: i,
+      excludeCustomerIds: orders.map((o) => o.customerId),
     });
     orders.push(res.order);
     currentPrng = res.nextPrng;
@@ -366,6 +370,9 @@ export function fulfillOrder(params: {
     day: params.day,
     activeSpawners: params.activeSpawners,
     prng: scoreRes.nextPrng,
+    excludeCustomerIds: params.orders
+      .filter((o) => o.id !== params.orderId)
+      .map((o) => o.customerId),
   });
 
   const nextOrders = params.orders.map((o) =>

@@ -75,6 +75,14 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-07（`fix/diorama-board-framing`：清理盒庭殘留灰盒疊層與盤面／道具雙層外框）**：
+  - 於 `src/components/diorama/TeaShopDiorama.tsx` 將 PixiJS 灰盒假櫃台、`CharacterRigContainer` 雪人佔位、頂部 SVG 燈籠牌匾與底部名牌木條限定僅在 `!useRealBg` 回退模式顯示，並微調波波與來客立牌於 `alley_bg_empty.webp` 的站位比例。
+  - 於 `src/components/board/GameBoard.tsx` 與 `src/data/assetsManifest.ts` 將 4 款 `512×512` 實圖紙雕托盤（`skin_*.webp`）作為主盤面整體外框底，並裁切 `160×160` 對應內層紋理（`skin_*_cell.webp`）作為內格凹槽貼圖，搭配無框浮貼實圖道具與無框拖曳浮層；並依實測托盤斜壁寬度以 `TRAY_BEZEL_RATIO = 0.122` 比例定錨，確保所有網格精準落於托盤內凹平面內。
+  - 於 `src/components/hud/TopHud.tsx`、`src/components/hud/JokerBar.tsx`、`src/components/hud/OrderCards.tsx`、`src/App.tsx` 與 `src/components/board/GameBoard.tsx` 完成 9-slice `border-image`（`ui_day_plaque` / `ui_order_card_bg`）、等比定寸膠囊（`ui_pill_steps` / `ui_pill_coin`）、站立式紙牌法寶架、盒庭立體木框、修復 `交單計分` 對比度，並接入全新產出之 3D 紙雕障礙物（`obstacle_ice` / `web` / `rubble`）、地形（`terrain_spirit_vein` / `scorched` / `toxic_mist`）與四角掛件（`board_ornament_lantern` / `leaf`），同時修補 `skin_boba_king.webp` 底圖殘留燈籠。
+  - 進一步於 `src/index.css` 新增紙雕立牌輪廓陰影（`.qh-papercraft-standee` / `-lg` / `-active`），移除 `JokerBar` 實圖法寶白背框改以無框刀模公仔站立於木架、合併 `GameBoard` 單一固定高度狀態＋連擊條、對齊雙欄底線（`App.tsx` / `OrderCards.tsx`）、修復 `TopHud` `×` 符號陰影錯位，並將主盤面升級為高解析三層向量紙雕木框與內凹刀模卡槽（含盤面道具／障礙物／拖曳幽靈立牌邊緣與接觸陰影）。
+  - 裁切 `alley_bg_empty.webp` 右側失焦前景牆並抽取同像素鎖定之 `alley_counter_fg.webp`（`diorama_counter_fg`），讓波波立牌站進櫃檯內側並由前景櫃檯自然遮擋下半身；同步 `src/engine/orders.ts` 5 位紙雕顧客與不重複抽選，使盒庭 3 位來客立牌與下方 3 張訂單 1:1 對應；收緊桌面盒庭高度（`aspect-[430/168]`）與訂單卡片間距避免溢位；柔化 `SPIRIT_VEIN`（×1.5）等特殊地形底圖對比；並為 `JokerBar` 補上滑鼠懸停即顯說明與即時拖曳跟手／目標槽位高亮。
+  - 修補 `alley_bg_empty.webp` 右上方景深散景模糊並局部銳化右側石板巷弄；將桌面版盒庭改為 `flex-1 max-h-[280px]` 放大顯示比例、訂單區改為 `shrink-0` 防止擠壓；並調整波波（`left: 39%, bottom: 29%, h-[65%]`）貼齊櫃檯內側、3 位來客立牌依遠近透視（`h-[66%]`～`74%`）沿石板路斜向排隊點餐。
+  - 修正盒庭 3 位來客立牌等距斜率（`bottom: 4% / 11% / 18%`、`h-[62%] / 59% / 56%`）使雙腳確實踏於綠色石板地不懸空；將 `JokerBar` 觸發計分與未觸發跳字改為向木架下方彈出（`top-[calc(100%+6px)]`）並為桌面右欄增加 `lg:pt-2.5` 避免頂部裁切；並製作 `public/favicon.png` 與 `public/apple-touch-icon.png` 接入 `index.html`。
 - **2026-12-06（Option A：連擊不間斷系統實作與調參）**：
   - 於 `src/types/board.ts` 與 `src/data/jokers.ts` 新增 `JokerComboRule` 聯集與 10 張白話規則法寶（零抽象術語），擴充 `MergeOrSwapResult` 與 `ActiveRunSnapshot`。
   - 於 `src/engine/scoring.ts`、`src/engine/board.ts`、`src/engine/orders.ts` 實作無頭 `COMBO_SCORING_CONFIG`、合成直接計分、工作台斷連／保連、退步上限與交單連擊加成。

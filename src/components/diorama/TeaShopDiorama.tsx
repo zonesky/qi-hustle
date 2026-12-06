@@ -39,19 +39,24 @@ const WOOD_DARK = 0x8c5e35;
 const VERMILION = 0xe85d4a;
 const GOLD = 0xf4b942;
 
-function getStandeeKeyForCustomer(customerName: string): string {
+function getStandeeKeyForCustomer(customerId: string | undefined, customerName: string): string {
+  if (customerId === 'cust_mimi') return 'standee_mimi';
+  if (customerId === 'cust_sword_immortal') return 'standee_sword';
+  if (customerId === 'cust_landlady') return 'standee_landlady';
+  if (customerId === 'cust_dandan') return 'standee_dandan';
+  if (customerId === 'cust_danny') return 'standee_danny';
   if (customerName.includes('小師妹') || customerName.includes('米米')) return 'standee_mimi';
-  if (customerName.includes('劍')) return 'standee_sword';
   if (customerName.includes('龜') || customerName.includes('包租婆')) return 'standee_landlady';
   if (customerName.includes('旦旦')) return 'standee_dandan';
   if (customerName.includes('丹尼')) return 'standee_danny';
-  return 'standee_mimi';
+  if (customerName.includes('劍')) return 'standee_sword';
+  return 'standee_danny';
 }
 
 const ALLEY_STANDEE_SLOTS = [
-  { left: '60%', bottom: '20%', zIndex: 14 },
-  { left: '73%', bottom: '26%', zIndex: 12 },
-  { left: '85%', bottom: '18%', zIndex: 16 },
+  { left: '64%', bottom: '4%',  heightClass: 'h-[62%]', zIndex: 16 }, // 隊伍第 1 位：腳踩櫃檯旁石板地
+  { left: '76%', bottom: '11%', heightClass: 'h-[59%]', zIndex: 15 }, // 隊伍第 2 位：沿石板路向後排隊
+  { left: '88%', bottom: '18%', heightClass: 'h-[56%]', zIndex: 14 }, // 隊伍第 3 位：隊尾遠景
 ] as const;
 
 export function TeaShopDiorama({
@@ -102,6 +107,7 @@ export function TeaShopDiorama({
   const [bgImgError, setBgImgError] = useState(false);
 
   const streetMeta = getAssetEntry('diorama_street_bg');
+  const counterFgMeta = getAssetEntry('diorama_counter_fg');
   const useRealBg = shouldRenderRealAsset(streetMeta) && !bgImgError;
   const boboStandee = getAssetEntry('standee_bobo');
   const orders = useGameStore((s) => s.orders);
@@ -111,7 +117,7 @@ export function TeaShopDiorama({
     .map((order, idx) => ({
       orderId: order.id,
       customerName: order.customerName,
-      asset: getAssetEntry(getStandeeKeyForCustomer(order.customerName)),
+      asset: getAssetEntry(getStandeeKeyForCustomer(order.customerId, order.customerName)),
       slot: ALLEY_STANDEE_SLOTS[idx],
     }));
 
@@ -261,30 +267,32 @@ export function TeaShopDiorama({
           stage.addChild(bgLayer);
         }
 
-        // 2. 2.5D Isometric wooden tea counter
-        const counterLayer = new Container();
-        counterLayer.zIndex = 20;
-        const counter = new Graphics();
-        counter.roundRect(96, 122, 238, 42, 10);
-        counter.fill(Number(counterMeta.fallbackColor.replace('#', '0x')) || WOOD_LIGHT);
-        counter.stroke({ width: 3, color: OUTLINE });
-        counter.roundRect(102, 126, 226, 10, 5);
-        counter.fill(0xdcb48a);
+        // 2. 2.5D Isometric wooden tea counter (greybox fallback only)
+        if (!useRealBg) {
+          const counterLayer = new Container();
+          counterLayer.zIndex = 20;
+          const counter = new Graphics();
+          counter.roundRect(96, 122, 238, 42, 10);
+          counter.fill(Number(counterMeta.fallbackColor.replace('#', '0x')) || WOOD_LIGHT);
+          counter.stroke({ width: 3, color: OUTLINE });
+          counter.roundRect(102, 126, 226, 10, 5);
+          counter.fill(0xdcb48a);
 
-        const counterLabel = new Text({
-          text: `${counterMeta.fallbackEmoji} 靈茶櫃檯`,
-          resolution: 3,
-          style: new TextStyle({
-            fontFamily: CANVAS_FONT_FAMILY,
-            fontSize: 13,
-            fontWeight: 'bold',
-            fill: OUTLINE,
-          }),
-        });
-        counterLabel.anchor.set(0.5);
-        counterLabel.position.set(215, 149);
-        counterLayer.addChild(counter, counterLabel);
-        stage.addChild(counterLayer);
+          const counterLabel = new Text({
+            text: `${counterMeta.fallbackEmoji} 靈茶櫃檯`,
+            resolution: 3,
+            style: new TextStyle({
+              fontFamily: CANVAS_FONT_FAMILY,
+              fontSize: 13,
+              fontWeight: 'bold',
+              fill: OUTLINE,
+            }),
+          });
+          counterLabel.anchor.set(0.5);
+          counterLabel.position.set(215, 149);
+          counterLayer.addChild(counter, counterLabel);
+          stage.addChild(counterLayer);
+        }
 
         // 2.5 Renovation visual layer
         const renovationLayer = new Container();
@@ -294,40 +302,41 @@ export function TeaShopDiorama({
         renovationLayerRef.current = renovationLayer;
         stage.addChild(renovationLayer);
 
-        // 3. 8-Layer Paperdoll Character Rigs
+        // 3. 8-Layer Paperdoll Character Rigs (greybox fallback only)
         rigMapRef.current.clear();
+        if (!useRealBg) {
+          const partnerRig = new CharacterRigContainer({
+            characterId: partnerCharacterId,
+            loadout:
+              effectiveLoadoutsRef.current[partnerCharacterId] ??
+              DEFAULT_LOADOUTS[partnerCharacterId],
+            expression: 'deadpan',
+          });
+          partnerRig.position.set(288, 134);
+          partnerRig.scale.set(0.52);
+          partnerRig.zIndex = 15;
+          partnerRig.eventMode = 'static';
+          partnerRig.cursor = 'pointer';
+          partnerRig.on('pointerdown', () => onCharacterTapRef.current?.(partnerCharacterId));
+          rigMapRef.current.set(partnerCharacterId, partnerRig);
+          stage.addChild(partnerRig);
 
-        const partnerRig = new CharacterRigContainer({
-          characterId: partnerCharacterId,
-          loadout:
-            effectiveLoadoutsRef.current[partnerCharacterId] ??
-            DEFAULT_LOADOUTS[partnerCharacterId],
-          expression: 'deadpan',
-        });
-        partnerRig.position.set(288, 134);
-        partnerRig.scale.set(0.52);
-        partnerRig.zIndex = 15;
-        partnerRig.eventMode = 'static';
-        partnerRig.cursor = 'pointer';
-        partnerRig.on('pointerdown', () => onCharacterTapRef.current?.(partnerCharacterId));
-        rigMapRef.current.set(partnerCharacterId, partnerRig);
-        stage.addChild(partnerRig);
-
-        const mainRig = new CharacterRigContainer({
-          characterId: activeCharacterId,
-          loadout:
-            effectiveLoadoutsRef.current[activeCharacterId] ??
-            DEFAULT_LOADOUTS[activeCharacterId],
-          expression,
-        });
-        mainRig.position.set(148, 146);
-        mainRig.scale.set(0.58);
-        mainRig.zIndex = 30;
-        mainRig.eventMode = 'static';
-        mainRig.cursor = 'pointer';
-        mainRig.on('pointerdown', () => onCharacterTapRef.current?.(activeCharacterId));
-        rigMapRef.current.set(activeCharacterId, mainRig);
-        stage.addChild(mainRig);
+          const mainRig = new CharacterRigContainer({
+            characterId: activeCharacterId,
+            loadout:
+              effectiveLoadoutsRef.current[activeCharacterId] ??
+              DEFAULT_LOADOUTS[activeCharacterId],
+            expression,
+          });
+          mainRig.position.set(148, 146);
+          mainRig.scale.set(0.58);
+          mainRig.zIndex = 30;
+          mainRig.eventMode = 'static';
+          mainRig.cursor = 'pointer';
+          mainRig.on('pointerdown', () => onCharacterTapRef.current?.(activeCharacterId));
+          rigMapRef.current.set(activeCharacterId, mainRig);
+          stage.addChild(mainRig);
+        }
 
         // 3.5 Interactive Street Events layer (thief & flyer)
         const streetEventLayer = new Container();
@@ -495,36 +504,53 @@ export function TeaShopDiorama({
         />
       )}
 
-      {/* 頂部小紙燈籠與「現萃靈茶舖」小牌匾（桌機顯示） */}
-      <div className="pointer-events-none absolute top-1 right-3 left-3 z-20 hidden items-start justify-between lg:flex">
-        <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
-          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
-          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
-          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-        </svg>
-        <span className="qh-sticker-shadow-sm qh-tag -rotate-1 rounded border-2 border-[#4A3525] bg-[#FFF3C4] qh-type-tag text-[#4A3525]">
-          現萃靈茶舖
-        </span>
-        <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
-          <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
-          <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
-          <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-          <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
-        </svg>
-      </div>
+      {/* 頂部小紙燈籠與「現萃靈茶舖」小牌匾（僅灰盒佔位模式顯示） */}
+      {!useRealBg && (
+        <div className="pointer-events-none absolute top-1 right-3 left-3 z-20 hidden items-start justify-between lg:flex">
+          <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+            <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+            <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+            <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+            <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          </svg>
+          <span className="qh-sticker-shadow-sm qh-tag -rotate-1 rounded border-2 border-[#4A3525] bg-[#FFF3C4] qh-type-tag text-[#4A3525]">
+            現萃靈茶舖
+          </span>
+          <svg width="20" height="26" viewBox="0 0 26 34" fill="none" aria-hidden="true">
+            <line x1="13" y1="0" x2="13" y2="5" stroke="#4A3525" strokeWidth="2" />
+            <ellipse cx="13" cy="17" rx="10" ry="11" fill="#E85D4A" stroke="#4A3525" strokeWidth="2" />
+            <rect x="9" y="5" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+            <rect x="9" y="26" width="8" height="3" rx="1" fill="#F4B942" stroke="#4A3525" strokeWidth="1.5" />
+          </svg>
+        </div>
+      )}
 
-      {/* PixiJS v8 角色紙娃娃畫布 */}
+      {/* PixiJS v8 互動畫布（灰盒佔位／改裝件／街頭事件／鐵捲門） */}
       <div ref={hostRef} className="relative z-10 h-full w-full" />
 
-      {/* v1.9 Papercraft 來客紙雕立牌演出層（Pure Ambiance，無文字氣泡，依 Y 軸深度排序） */}
+      {/* v1.9 Papercraft 來客紙雕立牌演出層（波波站於櫃檯內側，前景櫃檯遮擋下半身） */}
       {useRealBg && shouldRenderRealAsset(boboStandee) && (
         <img
           src={boboStandee.path}
           alt="波波立牌"
           draggable={false}
-          style={{ left: '22%', bottom: '28%', zIndex: 12 }}
-          className="pointer-events-none absolute h-[48%] w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+          onClick={
+            onCharacterTap ? () => onCharacterTapRef.current?.(activeCharacterId) : undefined
+          }
+          style={{ left: '39%', bottom: '29%', zIndex: 11 }}
+          className={`absolute h-[65%] w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)] ${
+            onCharacterTap ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
+          }`}
+        />
+      )}
+      {useRealBg && shouldRenderRealAsset(counterFgMeta) && (
+        <img
+          src={counterFgMeta.path}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          style={{ zIndex: 12 }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
         />
       )}
       {useRealBg &&
@@ -536,23 +562,27 @@ export function TeaShopDiorama({
               alt={customerName}
               draggable={false}
               style={{ left: slot.left, bottom: slot.bottom, zIndex: slot.zIndex }}
-              className="pointer-events-none absolute h-[52%] w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]"
+              className={`pointer-events-none absolute ${slot.heightClass} w-auto -translate-x-1/2 object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.35)]`}
             />
           ) : null
         )}
 
-      {/* 底部木櫃台沿 ＋ 波波／阿宏立體紙牌名牌 */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex items-center justify-between px-4 lg:bottom-4 lg:px-6">
-        <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] text-[#4A3525]">
-          波波 Bobo
-        </span>
-        <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525]">
-          阿宏 Ahong
-        </span>
-      </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-3 items-center justify-center border-t-2 border-[#4A3525] bg-[#C89B6E] lg:h-3.5">
-        <span className="h-1 w-20 rounded-full bg-[#8C5E35]/45" />
-      </div>
+      {/* 底部木櫃台沿 ＋ 波波／阿宏立體紙牌名牌（僅灰盒佔位模式顯示） */}
+      {!useRealBg && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex items-center justify-between px-4 lg:bottom-4 lg:px-6">
+            <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] text-[#4A3525]">
+              波波 Bobo
+            </span>
+            <span className="qh-tag qh-type-tag rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] text-[#4A3525]">
+              阿宏 Ahong
+            </span>
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-3 items-center justify-center border-t-2 border-[#4A3525] bg-[#C89B6E] lg:h-3.5">
+            <span className="h-1 w-20 rounded-full bg-[#8C5E35]/45" />
+          </div>
+        </>
+      )}
     </div>
   );
 }

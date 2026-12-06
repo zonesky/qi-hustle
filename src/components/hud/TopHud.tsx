@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useGameStore } from '../../store/useGameStore';
 import { getStageForDay } from '../../data';
+import { getAssetEntry } from '../../data/assetsManifest';
 import { canFulfillOrder, estimateOrderScore } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
@@ -12,17 +13,6 @@ function formatCompactScore(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 10_000) return `${(n / 1_000).toFixed(1)}K`;
   return n.toLocaleString();
-}
-
-function StepFootprintSvg({ className = 'h-3.5 w-3.5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
-      <ellipse cx="12" cy="14" rx="5.5" ry="6.5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="2" />
-      <circle cx="8" cy="6.5" r="1.6" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.4" />
-      <circle cx="12" cy="5.5" r="1.7" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.4" />
-      <circle cx="16" cy="6.8" r="1.5" fill="#FFF8EE" stroke="#4A3525" strokeWidth="1.4" />
-    </svg>
-  );
 }
 
 export interface TopHudProps {
@@ -190,26 +180,26 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   }, [phase, endFever]);
 
   const isTight = compactLevel >= 1;
-  const stepTone =
-    stepsLeft <= 0
-      ? 'bg-gradient-to-b from-[#E85D4A] to-[#B83A2A] text-[#FFF8EE]'
-      : stepsLeft <= 5
-        ? 'animate-hint-pulse bg-gradient-to-b from-[#FFD369] to-[#F4B942] text-[#4A3525]'
-        : 'bg-gradient-to-b from-[#438A53] to-[#2B6238] text-[#FFF8EE]';
+  const dayPlaquePath = getAssetEntry('ui_day_plaque').path;
+  const pillStepsPath = getAssetEntry('ui_pill_steps').path;
+  const pillCoinPath = getAssetEntry('ui_pill_coin').path;
 
   return (
     <header className={`relative flex flex-col ${isTight ? 'gap-1' : 'gap-1.5'}`}>
-      {/* 1. 雕刻木牌匾（Day 銅牌 ＋ 店名）＋ 3D 裝扮鈕 ＋ 3D 圖鑑鈕 */}
+      {/* 1. 雕刻木牌匾（9-slice border-image 保護四角雕花不失真）＋ 3 顆方形紙雕按鈕 */}
       <div className={`flex items-center justify-between ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2'}`}>
         <div
-          className={`qh-wood-plank flex min-w-0 flex-1 items-center rounded-xl border-2 border-[#4A3525] ${
-            isTight ? 'gap-1 px-1.5 py-0.5' : 'gap-1.5 px-2 py-1 lg:gap-2 lg:px-2.5 lg:py-1.5'
+          style={{
+            borderStyle: 'solid',
+            borderWidth: isTight ? '8px' : '10px',
+            borderImageSource: `url(${dayPlaquePath})`,
+            borderImageSlice: '24 fill',
+            borderImageRepeat: 'stretch',
+          }}
+          className={`flex min-w-0 flex-1 items-center bg-transparent drop-shadow-[0_3px_0_rgba(74,53,37,0.32)] ${
+            isTight ? 'gap-1 px-1 py-0' : 'gap-1.5 px-1.5 py-0 lg:gap-2'
           }`}
         >
-          <span
-            aria-hidden="true"
-            className="hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF3C4] lg:block"
-          />
           <span
             className={`qh-tag qh-type-tag shrink-0 whitespace-nowrap rounded-md border-2 border-[#4A3525] shadow-[0_1px_0_#4A3525] ${
               isEndless ? 'bg-[#B83A2A] text-[#FFF8EE]' : 'bg-[#FFF3C4] text-[#4A3525]'
@@ -224,10 +214,6 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           >
             {stage?.title ?? '巷口靈茶舖'}
           </h1>
-          <span
-            aria-hidden="true"
-            className="ml-auto hidden h-2 w-2 shrink-0 rounded-full border border-[#4A3525] bg-[#FFF3C4] lg:block"
-          />
         </div>
 
         <button
@@ -236,13 +222,16 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             audioManager.playSfx('sfx_ui_click');
             setShowGachaDressing(true);
           }}
-          aria-label="開啟扭蛋換裝與裝潢"
-          className="qh-btn-3d qh-btn-wood qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9 lg:px-3"
+          aria-label="裝扮"
+          title="開啟扭蛋換裝與裝潢"
+          className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center bg-transparent p-0 transition-transform active:scale-95 lg:h-11 lg:w-11"
         >
-          <AssetIcon assetKey="ui_btn_wardrobe" className="h-4 w-4 shrink-0 object-contain" />
-          <span>裝扮</span>
+          <AssetIcon
+            assetKey="ui_btn_wardrobe"
+            className="h-full w-full object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.32)]"
+          />
           {gachaTickets > 0 && (
-            <span className="qh-type-tag inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#E85D4A] px-1 leading-none text-[#FFF8EE]">
+            <span className="qh-type-tag pointer-events-none absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#E85D4A] px-1 leading-none text-[#FFF8EE] shadow-sm">
               {gachaTickets}
             </span>
           )}
@@ -254,10 +243,14 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             audioManager.playSfx('sfx_ui_click');
             setShowRecipeBook(true);
           }}
-          className="qh-btn-3d qh-btn-gold qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9 lg:px-3"
+          aria-label="圖鑑"
+          title="開啟圖鑑"
+          className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center bg-transparent p-0 transition-transform active:scale-95 lg:h-11 lg:w-11"
         >
-          <AssetIcon assetKey="ui_btn_recipe" className="h-4 w-4 shrink-0 object-contain" />
-          <span>圖鑑</span>
+          <AssetIcon
+            assetKey="ui_btn_recipe"
+            className="h-full w-full object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.32)]"
+          />
         </button>
 
         <button
@@ -268,64 +261,52 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           }}
           aria-label="更多功能"
           title="更多功能"
-          className="qh-btn-3d qh-hud-pill qh-type-hud-md relative h-8 shrink-0 cursor-pointer rounded-xl bg-[#FFF8EE] px-2 text-[#4A3525] lg:h-9"
+          className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center bg-transparent p-0 transition-transform active:scale-95 lg:h-11 lg:w-11"
         >
-          <AssetIcon assetKey="ui_btn_more" className="h-4 w-4 shrink-0 object-contain" />
+          <AssetIcon
+            assetKey="ui_btn_more"
+            className="h-full w-full object-contain drop-shadow-[0_2px_2px_rgba(74,53,37,0.32)]"
+          />
         </button>
       </div>
 
-      {/* 2. 浮動實體遊戲徽章列：營業進度條 ＋ 步數圓章 ＋ 錢袋 ＋ 雪克瓶 */}
-      <div className={`flex items-center ${isTight ? 'gap-1' : 'gap-1.5 lg:gap-2'}`}>
-        {/* 營業額木槽進度條 */}
-        <div className="qh-sticker-shadow-sm flex min-w-0 flex-1 flex-col justify-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#F7EFE2] px-2.5 py-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="inline-flex min-w-0 items-center gap-1 leading-none tabular-nums">
-              <span className={`qh-game-num-dark truncate ${isTight ? 'text-xs' : 'qh-type-hud-lg'}`}>
-                {formatCompactScore(stageScore)}
-              </span>
-              <span className="qh-type-hud-md shrink-0 font-bold text-[#6E4726]">
-                / {formatCompactScore(targetScore)}
-              </span>
-            </span>
-            <span className="qh-type-hud-md inline-flex shrink-0 items-center justify-center leading-none text-[#B83A2A]">
-              {progressPct}%
-            </span>
-          </div>
-          <div
-            className={`qh-carved-well w-full overflow-hidden rounded-full border-2 border-[#4A3525] p-0.5 ${
-              isTight ? 'h-2.5' : 'h-3 lg:h-3.5'
-            }`}
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#E85D4A] via-[#F4B942] to-[#FFD369] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* 步數圓章 */}
+      {/* 2. 紙雕膠囊列：等比定寸步數膠囊 ＋ 銅錢膠囊 ＋ 立體雪克狂熱條 */}
+      <div className={`flex items-center ${isTight ? 'gap-1.5' : 'gap-2'}`}>
+        {/* 步數膠囊（ui_pill_steps 鎖定比例不拉伸） */}
         <div
-          className={`qh-sticker-shadow-sm qh-hud-pill qh-type-hud-lg h-8 shrink-0 gap-1.5 rounded-xl border-2 border-[#4A3525] px-2.5 lg:h-9 ${stepTone}`}
+          style={{
+            backgroundImage: `url(${pillStepsPath})`,
+            backgroundSize: 'contain',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+          }}
+          className={`flex h-9 w-[82px] shrink-0 items-center justify-end pr-3 pl-9 font-black tabular-nums drop-shadow-[0_2px_0_#4A3525] lg:h-10 lg:w-[96px] lg:pr-4 lg:pl-11 ${
+            stepsLeft <= 5 ? 'animate-hint-pulse text-[#B83A2A]' : 'text-[#4A3525]'
+          }`}
           title="點擊工作台消耗 1 步；剩餘步數過關可換零用錢"
         >
-          <StepFootprintSvg className="h-4 w-4 shrink-0" />
-          <span>
+          <span className="qh-type-hud-lg leading-none">
             {stepsLeft < 0 ? `-${Math.abs(stepsLeft)}` : stepsLeft === 0 ? '收割' : stepsLeft}
           </span>
         </div>
 
-        {/* 實體錢袋徽章 */}
+        {/* 銅錢膠囊（ui_pill_coin 鎖定比例不拉伸） */}
         <button
           type="button"
           onClick={() => setShowGoldInfo((v) => !v)}
           title="點擊查看零用錢說明"
-          className="qh-btn-3d qh-btn-wood qh-hud-pill qh-type-hud-lg h-8 shrink-0 cursor-pointer gap-1.5 rounded-xl px-2.5 lg:h-9"
+          style={{
+            backgroundImage: `url(${pillCoinPath})`,
+            backgroundSize: 'contain',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+          }}
+          className="flex h-9 w-[82px] shrink-0 cursor-pointer items-center justify-end pr-3 pl-9 font-black text-[#4A3525] tabular-nums drop-shadow-[0_2px_0_#4A3525] transition-transform active:scale-95 lg:h-10 lg:w-[96px] lg:pr-4 lg:pl-11"
         >
-          <AssetIcon assetKey="ui_pill_coin" className="h-4 w-4 shrink-0 object-contain" />
-          <span className="text-[#4A3525]">{shopGold}</span>
+          <span className="qh-type-hud-lg leading-none">{shopGold}</span>
         </button>
 
-        {/* 雪克杯狂熱鈕 */}
+        {/* 立體紙雕雪克狂熱條 */}
         {showFever && (
           <button
             type="button"
@@ -335,16 +316,25 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
               activateFever();
             }}
             title={feverCharge >= 100 ? '點擊開啟搖搖杯狂熱！' : `雪克能量 ${feverCharge}%`}
-            className={`qh-btn-3d qh-hud-pill qh-type-hud-md h-8 shrink-0 cursor-pointer gap-1 rounded-xl px-2.5 disabled:cursor-default disabled:opacity-80 lg:h-9 ${
-              phase === 'FEVER_ACTIVE'
-                ? 'qh-btn-vermilion animate-hint-pulse'
-                : feverCharge >= 100
-                  ? 'qh-btn-gold animate-hint-pulse'
-                  : 'bg-[#E8D5BE] text-[#8C5E35]'
+            className={`relative flex h-9 min-w-[84px] flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#6E4A2E] pr-2.5 pl-7 shadow-[inset_0_2px_4px_rgba(74,53,37,0.45),0_3px_0_#4A3525,0_5px_6px_rgba(74,53,37,0.2)] transition-transform active:scale-95 disabled:cursor-default lg:h-10 lg:pl-9 ${
+              feverCharge >= 100 && phase === 'IDLE' ? 'animate-hint-pulse' : ''
             }`}
           >
-            <AssetIcon assetKey="ui_fever_flame" className="h-4 w-4 shrink-0 object-contain" />
-            <span>
+            <div
+              className={`absolute inset-y-0 left-0 transition-all duration-300 ${
+                phase === 'FEVER_ACTIVE' ? 'bg-[#E85D4A]' : 'bg-[#E9B949]'
+              }`}
+              style={{ width: `${Math.min(100, feverCharge)}%` }}
+            />
+            <AssetIcon
+              assetKey="spawner_tea"
+              className="pointer-events-none absolute left-1 z-10 h-6 w-6 object-contain drop-shadow-[0_1px_1px_rgba(74,53,37,0.4)] lg:h-8 lg:w-8"
+            />
+            <span
+              className={`qh-type-hud-md relative z-10 leading-none font-black tabular-nums ${
+                feverCharge >= 55 ? 'text-[#4A3525]' : 'text-[#FFF8EE]'
+              }`}
+            >
               {phase === 'FEVER_ACTIVE'
                 ? '狂熱!'
                 : feverCharge >= 100
@@ -353,6 +343,39 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             </span>
           </button>
         )}
+      </div>
+
+      {/* 3. 細長紙雕營業額進度條（含左側立體圓形滑鈕） */}
+      <div className="flex flex-col gap-0.5 px-0.5">
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="inline-flex min-w-0 items-center gap-1 leading-none tabular-nums">
+            <span className={`qh-game-num-dark truncate ${isTight ? 'text-xs' : 'qh-type-hud-lg'}`}>
+              {formatCompactScore(stageScore)}
+            </span>
+            <span className="qh-type-hud-md shrink-0 font-bold text-[#6E4726]">
+              / {formatCompactScore(targetScore)}
+            </span>
+          </span>
+          <span className="qh-type-hud-md inline-flex shrink-0 items-center justify-center leading-none text-[#B83A2A]">
+            {progressPct}%
+          </span>
+        </div>
+        <div className="relative flex items-center pl-1.5">
+          <span
+            aria-hidden="true"
+            className="absolute left-0 z-10 h-4 w-4 rounded-full border-2 border-[#4A3525] bg-[#E3C196] shadow-[0_2px_0_#4A3525]"
+          />
+          <div
+            className={`w-full overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#D8BFA0] p-0.5 shadow-[inset_0_2px_4px_rgba(74,53,37,0.42),0_2px_0_rgba(74,53,37,0.28)] ${
+              isTight ? 'h-3' : 'h-3.5 lg:h-4'
+            }`}
+          >
+            <div
+              className="h-full rounded-full bg-[#B5653B] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       {/* 零用錢說明氣泡 */}
@@ -389,10 +412,10 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           if (phase === 'RESOLVING_MERGE') skipScoreAnimation();
         }}
         title={phase === 'RESOLVING_MERGE' ? '點擊跳過計分動畫' : undefined}
-        className={`qh-carved-well qh-type-hud-md flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] font-black whitespace-nowrap ${
+        className={`qh-type-hud-md flex items-center justify-between gap-1.5 overflow-hidden rounded-xl border-2 border-[#4A3525] bg-[#FFF9EE] font-black whitespace-nowrap shadow-[0_3px_0_#C8AD8D,0_5px_0_#4A3525] ${
           phase === 'RESOLVING_MERGE' ? 'cursor-pointer ring-2 ring-[#F4B942]' : ''
         } ${
-          isTight ? 'min-h-8 px-1.5 py-0.5' : 'min-h-9 px-2 py-0.5 lg:min-h-10 lg:px-3'
+          isTight ? 'min-h-8 px-1.5 py-0.5' : 'min-h-9 px-2.5 py-0.5 lg:min-h-10 lg:px-3'
         }`}
       >
         <div className="flex items-center gap-1.5">
@@ -405,7 +428,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
           >
             靈石 {chipsDisplay}
           </motion.span>
-          <span className="qh-game-num qh-type-hud-md inline-flex items-center justify-center leading-none">×</span>
+          <span className="qh-type-hud-md inline-flex items-center justify-center font-black leading-none text-[#4A3525]">×</span>
           <motion.span
             key={`mult-${multDisplay}`}
             initial={animKey !== 'idle' ? { scale: 1.14 } : false}
@@ -428,7 +451,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             {rightStatus}
           </span>
         ) : (
-          <span className="qh-type-hud-md inline-flex items-center justify-center truncate leading-none text-[#FFF3C4]">
+          <span className="qh-type-hud-md inline-flex items-center justify-center truncate leading-none font-black text-[#6E4726]">
             {rightStatus}
           </span>
         )}
