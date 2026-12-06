@@ -23,13 +23,16 @@ import {
   formatCompactNumber,
   fulfillOrder,
   generateOrdersForStage,
+  getComboMultiplier,
   getEmptyPlayableCells,
   getNeighbors,
+  getOrderComboIncrement,
   getPlayableCells,
   getStageConfigForDay,
   initializeStageBoard,
   moveGoblin,
   recycleCell,
+  resolveSpawnerTapCombo,
   rollShopJokers,
   spreadToxicMist,
   tapSpawner,
@@ -283,6 +286,11 @@ interface SimRunResult {
   clearedDays: number;
   softlocked: boolean;
   finalScore: number;
+  mergeScoreTotal: number;
+  totalScoreAllDays: number;
+  maxComboSum: number;
+  stagesPlayed: number;
+  hasInvalidNumber: boolean;
 }
 
 function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRunResult {
@@ -296,8 +304,14 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
   let prdShopRerollMisses = 0;
   let clearedDays = 0;
   let lastScore = 0;
+  let mergeScoreTotal = 0;
+  let totalScoreAllDays = 0;
+  let maxComboSum = 0;
+  let stagesPlayed = 0;
+  let hasInvalidNumber = false;
 
   for (let day = 1; day <= maxDay; day++) {
+    stagesPlayed++;
     const stage = getStageConfigForDay(day);
     const layout = LAYOUTS_BY_ID[stage.layoutId];
     const effectiveSpawners = stage.activeSpawners.filter((s) =>
@@ -323,6 +337,10 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
 
     let stepsLeft = stage.maxSteps;
     let stageScore = 0;
+    let stageMergeScore = 0;
+    let comboCount = 0;
+    let stepRefundsThisStage = 0;
+    let maxComboThisStage = 0;
     let feverCharge = 0;
     let flipTableUsed = false;
     let stepsTaken = 0;
@@ -332,83 +350,112 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
     while (safetyIter < 500) {
       safetyIter++;
       const isFeverActive = feverCharge >= 100;
+      const emptyCount = getEmptyPlayableCells(board).length;
+      const currentComboMult = getComboMultiplier(comboCount, jokers);
 
-      // 1. Fulfill highest-scoring ready order
-      const fulfillableIds = findFulfillableOrderIds(board, orders);
-      if (fulfillableIds.length > 0) {
-        let bestOrderId = fulfillableIds[0];
-        let bestOrderScore = -1;
-        for (const oid of fulfillableIds) {
-          const order = orders.find((o) => o.id === oid)!;
-          const check = canFulfillOrder(board, order);
-          const preview = calculateOrderScore({
-            order,
-            matchedCells: check.matchedCells,
+      // Combo Chain bot strategy:
+      // While comboCount === 0 and board still has plenty of room (> 3 empty cells) and steps > 2,
+      // stock up materials by tapping spawner first before starting the merge chain!
+      const readyMergesCount = comboCount === 0 ? findValidMerges(board).length : 0;
+      const shouldStockBeforeChain =
+        comboCount === 0 &&
+        stepsLeft > 2 &&
+        (stage.targetScore >= 30000
+          ? emptyCount > 3
+          : readyMergesCount < 3 && emptyCount > 2);
+
+      if (!shouldStockBeforeChain) {
+        // 1. Fulfill highest-scoring ready order (does NOT break combo, adds +1+bonus combo)
+        const fulfillableIds = findFulfillableOrderIds(board, orders);
+        if (fulfillableIds.length > 0) {
+          let bestOrderId = fulfillableIds[0];
+          let bestOrderScore = -1;
+          for (const oid of fulfillableIds) {
+            const order = orders.find((o) => o.id === oid)!;
+            const check = canFulfillOrder(board, order);
+            const preview = calculateOrderScore({
+              order,
+              matchedCells: check.matchedCells,
+              board,
+              jokers,
+              recipeLevels,
+              starterId,
+              stepsLeft,
+              isFeverActive,
+              comboMult: currentComboMult,
+              prng,
+            });
+            if (preview.breakdown.finalScore > bestOrderScore) {
+              bestOrderScore = preview.breakdown.finalScore;
+              bestOrderId = oid;
+            }
+          }
+
+          const res = fulfillOrder({
             board,
+            orders,
+            orderId: bestOrderId,
+            day,
+            activeSpawners: effectiveSpawners,
             jokers,
             recipeLevels,
             starterId,
             stepsLeft,
             isFeverActive,
+            comboMult: currentComboMult,
             prng,
           });
-          if (preview.breakdown.finalScore > bestOrderScore) {
-            bestOrderScore = preview.breakdown.finalScore;
-            bestOrderId = oid;
+          if (res.success && res.breakdown) {
+            board = res.board;
+            orders = res.orders;
+            prng = res.prng;
+            stageScore += res.breakdown.finalScore;
+            comboCount += getOrderComboIncrement(jokers);
+            if (comboCount > maxComboThisStage) maxComboThisStage = comboCount;
+            if (isFeverActive) feverCharge = 0;
+            continue;
           }
         }
 
-        const res = fulfillOrder({
-          board,
-          orders,
-          orderId: bestOrderId,
-          day,
-          activeSpawners: effectiveSpawners,
-          jokers,
-          recipeLevels,
-          starterId,
-          stepsLeft,
-          isFeverActive,
-          prng,
-        });
-        if (res.success && res.breakdown) {
-          board = res.board;
-          orders = res.orders;
-          prng = res.prng;
-          stageScore += res.breakdown.finalScore;
-          if (isFeverActive) feverCharge = 0;
-          continue;
+        // 2. Merge best pair (0 steps, builds combo & scores directly)
+        const bestMerge = chooseBestMerge(board, orders, starterId);
+        if (bestMerge) {
+          const res = mergeOrSwapCells({
+            board,
+            fromRow: bestMerge.from.row,
+            fromCol: bestMerge.from.col,
+            toRow: bestMerge.to.row,
+            toCol: bestMerge.to.col,
+            prng,
+            starterId,
+            comboCount,
+            jokers,
+            stepRefundsThisStage,
+            feverActive: isFeverActive,
+          });
+          if (res.success) {
+            board = res.board;
+            prng = res.prng;
+            comboCount = res.nextComboCount;
+            if (comboCount > maxComboThisStage) maxComboThisStage = comboCount;
+            stageScore += res.mergeScoreDelta;
+            stageMergeScore += res.mergeScoreDelta;
+            stepsLeft += res.stepRefunded;
+            stepRefundsThisStage += res.stepRefunded;
+            feverCharge = Math.min(100, feverCharge + res.feverDelta);
+            continue;
+          }
         }
-      }
 
-      // 2. Merge best pair (0 steps)
-      const bestMerge = chooseBestMerge(board, orders, starterId);
-      if (bestMerge) {
-        const res = mergeOrSwapCells({
-          board,
-          fromRow: bestMerge.from.row,
-          fromCol: bestMerge.from.col,
-          toRow: bestMerge.to.row,
-          toCol: bestMerge.to.col,
-          prng,
-          starterId,
-        });
-        if (res.success) {
-          board = res.board;
-          prng = res.prng;
-          feverCharge = Math.min(100, feverCharge + res.feverDelta);
-          continue;
-        }
-      }
-
-      // 2b. If no corridor merge is reachable, try moving a blocker or adjacent swap
-      if (rearrangesSinceStep < 2) {
-        const unblocked = tryUnblockCorridorMove(board, prng, starterId);
-        if (unblocked) {
-          board = unblocked.board;
-          prng = unblocked.prng;
-          rearrangesSinceStep++;
-          continue;
+        // 2b. If no corridor merge is reachable, try moving a blocker or adjacent swap
+        if (rearrangesSinceStep < 2) {
+          const unblocked = tryUnblockCorridorMove(board, prng, starterId);
+          if (unblocked) {
+            board = unblocked.board;
+            prng = unblocked.prng;
+            rearrangesSinceStep++;
+            continue;
+          }
         }
       }
 
@@ -436,7 +483,19 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         flipTableUsed = true;
         continue;
       } else if (softlock.status === 'HARD_LOCKED') {
-        return { clearedDays, softlocked: true, finalScore: stageScore };
+        if (!Number.isFinite(stageScore) || !Number.isFinite(stageMergeScore)) {
+          hasInvalidNumber = true;
+        }
+        return {
+          clearedDays,
+          softlocked: true,
+          finalScore: stageScore,
+          mergeScoreTotal,
+          totalScoreAllDays,
+          maxComboSum,
+          stagesPlayed,
+          hasInvalidNumber,
+        };
       }
 
       if (softlock.shouldSettleStage || stepsLeft <= 0) {
@@ -476,7 +535,13 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       board = tapRes.board;
       stepsLeft = tapRes.stepsLeft;
       prdByproductMisses = tapRes.prdByproductMisses;
-      prng = tapRes.prng;
+      const comboTapRes = resolveSpawnerTapCombo({
+        currentCombo: comboCount,
+        jokers,
+        prng: tapRes.prng,
+      });
+      comboCount = comboTapRes.nextComboCount;
+      prng = comboTapRes.prng;
       stepsTaken++;
       rearrangesSinceStep = 0;
 
@@ -515,6 +580,12 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       }
     }
 
+    if (!Number.isFinite(stageScore) || !Number.isFinite(stageMergeScore)) {
+      hasInvalidNumber = true;
+    }
+    mergeScoreTotal += stageMergeScore;
+    totalScoreAllDays += stageScore;
+    maxComboSum += maxComboThisStage;
     lastScore = stageScore;
     if (stageScore < stage.targetScore) {
       break;
@@ -557,7 +628,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       for (const line of upgradeLines) {
         const currentLv = recipeLevels[line] ?? 1;
         const cost = getRecipeUpgradeCost(line, currentLv);
-        if (shopGold >= cost && currentLv < 4) {
+        if (shopGold >= cost && currentLv < 6) {
           const prefix = line === 'tea' ? 'tea_' : 'alchemy_';
           for (let lv = 1; lv <= 6; lv++) {
             const id = `${prefix}${lv}`;
@@ -570,7 +641,16 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
     }
   }
 
-  return { clearedDays, softlocked: false, finalScore: lastScore };
+  return {
+    clearedDays,
+    softlocked: false,
+    finalScore: lastScore,
+    mergeScoreTotal,
+    totalScoreAllDays,
+    maxComboSum,
+    stagesPlayed,
+    hasInvalidNumber,
+  };
 }
 
 function main() {
@@ -583,6 +663,11 @@ function main() {
   let totalDay1to3Clears = 0;
   let totalDay5Clears = 0;
   let totalDay7Clears = 0;
+  let totalMergeScore = 0;
+  let totalAllScore = 0;
+  let totalMaxComboSum = 0;
+  let totalStagesPlayed = 0;
+  let invalidNumbers = 0;
 
   console.log(`=== Qi Hustle Headless Balance Sim ===`);
   console.log(`Runs per starter: ${runs} | Max Day: ${maxDay} | Starters: ${starterList.join(', ')}\n`);
@@ -593,6 +678,10 @@ function main() {
     let d5Clears = 0;
     let d7Clears = 0;
     let maxScore = 0;
+    let sMergeScore = 0;
+    let sAllScore = 0;
+    let sMaxComboSum = 0;
+    let sStages = 0;
 
     for (let i = 0; i < runs; i++) {
       const res = simulateRun(`sim_${sId}_${i}`, sId, maxDay);
@@ -601,6 +690,11 @@ function main() {
       if (res.clearedDays >= Math.min(5, maxDay)) d5Clears++;
       if (res.clearedDays >= Math.min(7, maxDay)) d7Clears++;
       if (res.finalScore > maxScore) maxScore = res.finalScore;
+      if (res.hasInvalidNumber) invalidNumbers++;
+      sMergeScore += res.mergeScoreTotal;
+      sAllScore += res.totalScoreAllDays;
+      sMaxComboSum += res.maxComboSum;
+      sStages += res.stagesPlayed;
     }
 
     totalRuns += runs;
@@ -608,12 +702,20 @@ function main() {
     totalDay1to3Clears += d3Clears;
     totalDay5Clears += d5Clears;
     totalDay7Clears += d7Clears;
+    totalMergeScore += sMergeScore;
+    totalAllScore += sAllScore;
+    totalMaxComboSum += sMaxComboSum;
+    totalStagesPlayed += sStages;
+
+    const mergeShare = sAllScore > 0 ? (sMergeScore / sAllScore) * 100 : 0;
+    const avgMaxCombo = sStages > 0 ? sMaxComboSum / sStages : 0;
 
     console.log(
       `[${sId}] Softlock: ${((softlocks / runs) * 100).toFixed(1)}% | ` +
         `Day1-3 Clear: ${((d3Clears / runs) * 100).toFixed(1)}% | ` +
         `Day5 Clear: ${((d5Clears / runs) * 100).toFixed(1)}% | ` +
         `Day7 Clear: ${((d7Clears / runs) * 100).toFixed(1)}% | ` +
+        `MergeShare: ${mergeShare.toFixed(1)}% | AvgMaxCombo: ${avgMaxCombo.toFixed(1)} | ` +
         `Peak Score: ${formatCompactNumber(maxScore)}`
     );
   }
@@ -622,15 +724,20 @@ function main() {
   const d3Rate = (totalDay1to3Clears / totalRuns) * 100;
   const d5Rate = (totalDay5Clears / totalRuns) * 100;
   const d7Rate = (totalDay7Clears / totalRuns) * 100;
+  const comboMergeScoreShare = totalAllScore > 0 ? (totalMergeScore / totalAllScore) * 100 : 0;
+  const avgMaxCombo = totalStagesPlayed > 0 ? totalMaxComboSum / totalStagesPlayed : 0;
 
   console.log('\n--- Aggregate KPIs ---');
   console.log(`Total Runs: ${totalRuns}`);
   console.log(`Softlock Rate: ${softlockRate.toFixed(1)}% (Target: 0.0%)`);
   console.log(`Day 1-3 Clear Rate: ${d3Rate.toFixed(1)}% (Target: > 90%)`);
-  console.log(`Day 5 Clear Rate: ${d5Rate.toFixed(1)}%`);
-  console.log(`Day 7 Clear Rate: ${d7Rate.toFixed(1)}%`);
+  console.log(`Day 5 Clear Rate: ${d5Rate.toFixed(1)}% (Target: 50% - 65%)`);
+  console.log(`Day 7 Clear Rate: ${d7Rate.toFixed(1)}% (Target: 25% - 40%)`);
+  console.log(`comboMergeScoreShare: ${comboMergeScoreShare.toFixed(1)}%`);
+  console.log(`avgMaxCombo: ${avgMaxCombo.toFixed(2)}`);
+  console.log(`Invalid Numbers (NaN/Infinity): ${invalidNumbers}`);
 
-  if (softlockRate > 0 || d3Rate <= 90) {
+  if (softlockRate > 0 || d3Rate <= 90 || invalidNumbers > 0) {
     console.error('\nKPI CHECK FAILED!');
     process.exit(1);
   }

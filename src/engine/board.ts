@@ -1,5 +1,6 @@
 import {
   ITEMS_BY_ID,
+  JOKERS_BY_ID,
   LAYOUTS,
   SPAWNERS_BY_ID,
   STAGES_BY_DAY,
@@ -15,12 +16,20 @@ import type {
   CellTerrain,
   DarkRecipeDefinition,
   GridCoord,
+  MergeOrSwapResult,
   PrngState,
   ShopBoosterId,
   StageConfig,
   StarterId,
 } from '../types/board';
 import { nextFloat, pickOne } from './prng';
+import {
+  calculateMergeComboScore,
+  getComboMultiplier,
+  getNextComboCount,
+} from './scoring';
+
+export type { MergeOrSwapResult };
 
 export const MAX_BOARD_DIM = 8;
 
@@ -34,22 +43,6 @@ export interface TapSpawnerResult {
   isByproduct: boolean;
   prdByproductMisses: number;
   usedOverdraft?: boolean;
-  prng: PrngState;
-}
-
-export interface MergeOrSwapResult {
-  success: boolean;
-  action: 'NONE' | 'MOVE' | 'MERGE' | 'DARK_MERGE' | 'SWAP';
-  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL' | 'PATH_BLOCKED';
-  board: BoardCell[][];
-  resultItemId: string | null;
-  clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
-  quenchedScorched: boolean;
-  feverDelta: number;
-  skippedLevel: boolean;
-  darkRecipe: DarkRecipeDefinition | null;
-  path?: GridCoord[];
-  spiritInfused?: boolean;
   prng: PrngState;
 }
 
@@ -559,8 +552,32 @@ export function mergeOrSwapCells(params: {
   toCol: number;
   prng: PrngState;
   starterId: StarterId;
+  comboCount?: number;
+  jokers?: readonly string[];
+  stepRefundsThisStage?: number;
+  feverActive?: boolean;
 }): MergeOrSwapResult {
-  const { board, fromRow, fromCol, toRow, toCol, prng, starterId } = params;
+  const {
+    board,
+    fromRow,
+    fromCol,
+    toRow,
+    toCol,
+    prng,
+    starterId,
+    comboCount = 0,
+    jokers = [],
+    stepRefundsThisStage = 0,
+    feverActive = false,
+  } = params;
+  const currentComboMult = getComboMultiplier(comboCount, jokers);
+  const comboNoopFields = {
+    nextComboCount: comboCount,
+    comboMult: currentComboMult,
+    mergeScoreDelta: 0,
+    spawnedByproducts: [] as Array<{ row: number; col: number; itemId: string }>,
+    stepRefunded: 0,
+  };
 
   if (!isValidCoord(board, fromRow, fromCol) || !isValidCoord(board, toRow, toCol)) {
     return {
@@ -574,6 +591,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -590,6 +608,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -609,6 +628,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -630,6 +650,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -646,6 +667,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -667,6 +689,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -692,6 +715,7 @@ export function mergeOrSwapCells(params: {
       darkRecipe: null,
       path,
       spiritInfused: carriedInfused,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -702,6 +726,7 @@ export function mergeOrSwapCells(params: {
     let finalResultId = mergeCheck.resultItemId;
     let currentPrng = prng;
     let skippedLevel = false;
+    const nextComboCount = getNextComboCount(comboCount, jokers);
 
     // Starter: Boba King has teaSkipLevelChance to jump +1 extra level on tea merge
     if (!mergeCheck.isDarkCuisine) {
@@ -717,6 +742,28 @@ export function mergeOrSwapCells(params: {
         if (roll < starter.teaSkipLevelChance) {
           finalResultId = resultItem.nextLevelId;
           skippedLevel = true;
+        }
+      }
+
+      // Combo Joker: combo_skip_level (e.g. joker_neon_talisman)
+      if (!skippedLevel) {
+        for (const jId of jokers) {
+          const rule = JOKERS_BY_ID[jId]?.comboRule;
+          const curItem = ITEMS_BY_ID[finalResultId];
+          if (
+            rule?.kind === 'combo_skip_level' &&
+            nextComboCount >= rule.minCombo &&
+            curItem?.nextLevelId &&
+            curItem.level < rule.maxResultLevel
+          ) {
+            const { value: roll, nextPrng } = nextFloat(currentPrng);
+            currentPrng = nextPrng;
+            if (roll < rule.chance) {
+              finalResultId = curItem.nextLevelId;
+              skippedLevel = true;
+              break;
+            }
+          }
         }
       }
     }
@@ -756,6 +803,64 @@ export function mergeOrSwapCells(params: {
       feverDelta += 15;
     }
 
+    // Combo score delta
+    const mergeScoreRes = calculateMergeComboScore({
+      resultItemId: finalResultId,
+      comboCount: nextComboCount,
+      spiritInfused: infused,
+      feverActive,
+      jokers,
+    });
+
+    // Combo Joker: combo_spawn_item into adjacent empty playable cell
+    const spawnedByproducts: Array<{ row: number; col: number; itemId: string }> = [];
+    for (const jId of jokers) {
+      const rule = JOKERS_BY_ID[jId]?.comboRule;
+      if (
+        rule?.kind === 'combo_spawn_item' &&
+        finalItem?.line === rule.line &&
+        nextComboCount >= rule.minCombo
+      ) {
+        const adjEmpty = getNeighbors(nextBoard, toRow, toCol).filter(
+          (n) =>
+            n.terrain !== 'VOID' &&
+            n.obstacle === 'NONE' &&
+            !n.isLocked &&
+            n.itemId === null
+        );
+        if (adjEmpty.length > 0) {
+          const picked = pickOne(currentPrng, adjEmpty);
+          currentPrng = picked.nextPrng;
+          const target = picked.item;
+          if (target) {
+            nextBoard[target.row][target.col].itemId = rule.spawnItemId;
+            nextBoard[target.row][target.col].spiritInfused = target.terrain === 'SPIRIT_VEIN';
+            spawnedByproducts.push({
+              row: target.row,
+              col: target.col,
+              itemId: rule.spawnItemId,
+            });
+          }
+        }
+      }
+    }
+
+    // Combo Joker: combo_step_refund
+    let stepRefunded = 0;
+    let totalRefunds = stepRefundsThisStage;
+    for (const jId of jokers) {
+      const rule = JOKERS_BY_ID[jId]?.comboRule;
+      if (
+        rule?.kind === 'combo_step_refund' &&
+        nextComboCount > 0 &&
+        nextComboCount % rule.everyCombo === 0 &&
+        totalRefunds < rule.maxRefundPerStage
+      ) {
+        stepRefunded += 1;
+        totalRefunds += 1;
+      }
+    }
+
     return {
       success: true,
       action: mergeCheck.isDarkCuisine ? 'DARK_MERGE' : 'MERGE',
@@ -768,6 +873,11 @@ export function mergeOrSwapCells(params: {
       darkRecipe: mergeCheck.darkRecipe,
       path,
       spiritInfused: infused,
+      nextComboCount,
+      comboMult: mergeScoreRes.comboMult,
+      mergeScoreDelta: mergeScoreRes.score,
+      spawnedByproducts,
+      stepRefunded,
       prng: currentPrng,
     };
   }
@@ -786,6 +896,7 @@ export function mergeOrSwapCells(params: {
       feverDelta: 0,
       skippedLevel: false,
       darkRecipe: null,
+      ...comboNoopFields,
       prng,
     };
   }
@@ -806,6 +917,7 @@ export function mergeOrSwapCells(params: {
     skippedLevel: false,
     darkRecipe: null,
     path,
+    ...comboNoopFields,
     prng,
   };
 }

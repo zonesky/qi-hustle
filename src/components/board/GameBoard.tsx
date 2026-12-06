@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import {
+  calculateMergeComboScore,
   canFulfillOrder,
   canMergeItems,
   findCorridorPath,
+  getComboMultiplier,
   getItemRecipeStats,
+  getNextComboCount,
 } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import {
   ITEMS_BY_ID,
+  JOKERS_BY_ID,
   LAYOUTS_BY_ID,
   OBSTACLE_GUIDE_BY_ID,
   SPAWNERS_BY_ID,
@@ -160,6 +164,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const hintPair = useGameStore((s) => s.hintPair);
   const lastActionToast = useGameStore((s) => s.lastActionToast);
   const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
+  const comboCount = useGameStore((s) => s.comboCount);
+  const jokers = useGameStore((s) => s.jokers);
+  const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
+  const lastMergeFx = useGameStore((s) => s.lastMergeFx);
 
   const startDragging = useGameStore((s) => s.startDragging);
   const endDragging = useGameStore((s) => s.endDragging);
@@ -189,6 +197,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     score: number;
     mult: number;
   } | null>(null);
+  const [activeMergeFx, setActiveMergeFx] = useState<typeof lastMergeFx>(null);
   const [boardShake, setBoardShake] = useState(false);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
 
@@ -712,10 +721,41 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     return { canDrop: false, blocked: true, isMerge: false, touchesVein: false, path: null };
   }, [board, dragGhost, hoverCell]);
 
-  const reachableMergeKeys = useMemo(() => {
+  useEffect(() => {
+    if (!lastMergeFx) return;
+    setActiveMergeFx(lastMergeFx);
+    const timer = window.setTimeout(() => {
+      setActiveMergeFx((cur) => (cur?.id === lastMergeFx.id ? null : cur));
+    }, 950);
+    return () => window.clearTimeout(timer);
+  }, [lastMergeFx]);
+
+  const currentComboMult = useMemo(
+    () => getComboMultiplier(comboCount, jokers),
+    [comboCount, jokers]
+  );
+
+  const preserveChancePct = useMemo(() => {
+    let missProb = 1.0;
+    let hasRule = false;
+    for (const jId of jokers) {
+      const rule = JOKERS_BY_ID[jId]?.comboRule;
+      if (rule?.kind === 'combo_preserve_on_tap') {
+        hasRule = true;
+        missProb *= 1 - Math.max(0, Math.min(1, rule.chance));
+      }
+    }
+    return hasRule ? Math.round((1 - missProb) * 100) : 0;
+  }, [jokers]);
+
+  const reachableMergeData = useMemo(() => {
     const keys = new Set<string>();
-    if (!dragGhost) return keys;
+    const previews = new Map<string, { score: number; comboMult: number }>();
+    if (!dragGhost) return { keys, previews };
     const from: GridCoord = { row: dragGhost.fromRow, col: dragGhost.fromCol };
+    const fromCell = board[from.row]?.[from.col];
+    const nextCombo = getNextComboCount(comboCount, jokers);
+    const feverActive = feverRemainingMs > 0;
     for (let r = 0; r < board.length; r++) {
       for (let c = 0; c < (board[r]?.length ?? 0); c++) {
         if (r === from.row && c === from.col) continue;
@@ -728,16 +768,34 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
         ) {
           continue;
         }
+        const mergeCheck = canMergeItems(dragGhost.itemId, cell.itemId);
         if (
-          canMergeItems(dragGhost.itemId, cell.itemId).canMerge &&
+          mergeCheck.canMerge &&
+          mergeCheck.resultItemId &&
           findCorridorPath(board, from, { row: r, col: c }) !== null
         ) {
-          keys.add(`${r},${c}`);
+          const key = `${r},${c}`;
+          keys.add(key);
+          const infused = Boolean(
+            fromCell?.spiritInfused || cell.spiritInfused || cell.terrain === 'SPIRIT_VEIN'
+          );
+          previews.set(
+            key,
+            calculateMergeComboScore({
+              resultItemId: mergeCheck.resultItemId,
+              comboCount: nextCombo,
+              spiritInfused: infused,
+              feverActive,
+              jokers,
+            })
+          );
         }
       }
     }
-    return keys;
-  }, [board, dragGhost]);
+    return { keys, previews };
+  }, [board, dragGhost, comboCount, jokers, feverRemainingMs]);
+  const reachableMergeKeys = reachableMergeData.keys;
+  const reachableMergePreviews = reachableMergeData.previews;
 
   const day1CoachStep = useMemo(() => {
     if (day !== 1 || stageScore > 0 || phase !== 'IDLE') return null;
@@ -871,6 +929,25 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             <span className="qh-tag qh-type-tag hidden shrink-0 rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] lg:inline-flex">
               {layout?.name ?? ''}
             </span>
+          </div>
+        )}
+      </div>
+
+      {/* 連擊狀態條（緊湊嵌於盤面上緣，不佔額外捲動空間） */}
+      <div className="flex w-full shrink-0 items-center justify-center py-0.5">
+        {comboCount >= 1 ? (
+          <div
+            key={comboCount}
+            className="animate-tile-squash inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFF3C4] px-3 py-0.5 text-xs font-black text-[#4A3525] shadow-sm tabular-nums"
+          >
+            <span>🔥 {comboCount} 連擊</span>
+            <span className="rounded-full bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE]">
+              ×{currentComboMult.toFixed(1)}
+            </span>
+          </div>
+        ) : (
+          <div className="text-center text-xs font-bold text-[#4A3525]/85">
+            連續合成疊倍率 · 點工作台會斷連
           </div>
         )}
       </div>
@@ -1083,6 +1160,30 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     </span>
                   )}
 
+                  {/* 工作台斷連 / 保連警示角標（2連擊以上顯示） */}
+                  {spawner && comboCount >= 2 && day1CoachStep !== 'spawn' && !isBeingDragged && (
+                    <span
+                      className={`pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] px-1.5 py-0.5 text-xs font-black leading-none shadow-sm tabular-nums ${
+                        preserveChancePct > 0
+                          ? 'bg-[#E8F4DC] text-[#2F6B3D]'
+                          : 'bg-[#E85D4A] text-[#FFF8EE]'
+                      }`}
+                    >
+                      {preserveChancePct > 0 ? `保連${preserveChancePct}%` : '斷連'}
+                    </span>
+                  )}
+
+                  {/* 拖曳懸停可合成預覽角標 */}
+                  {(() => {
+                    const preview = reachableMergePreviews.get(cellKey);
+                    if (!preview || isBeingDragged) return null;
+                    return (
+                      <span className="pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#FFF3C4] px-1.5 py-0.5 text-xs font-black leading-none text-[#4A3525] shadow-sm tabular-nums">
+                        +{preview.score} ×{preview.comboMult.toFixed(1)}
+                      </span>
+                    );
+                  })()}
+
                   {/* 障礙物遮罩 */}
                   {cell.obstacle !== 'NONE' && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#4A3525]/35 text-lg lg:text-2xl">
@@ -1171,6 +1272,31 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                 );
               })()}
             </svg>
+          )}
+
+          {/* 單格合成即時漂浮得分與連擊氣泡 */}
+          {activeMergeFx && (
+            <div
+              key={activeMergeFx.id}
+              aria-hidden="true"
+              style={{
+                left: `${activeMergeFx.col * (cellSize + gridGap) + cellSize / 2}px`,
+                top: `${activeMergeFx.row * (cellSize + gridGap)}px`,
+              }}
+              className="animate-float-score pointer-events-none absolute z-40 flex flex-col items-center gap-0.5 whitespace-nowrap"
+            >
+              <span className="qh-game-num-gold rounded-full border-2 border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 font-mono text-sm font-black shadow-md tabular-nums">
+                +{activeMergeFx.score}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-sm tabular-nums">
+                <span>🔥 {activeMergeFx.comboCount}連 ×{activeMergeFx.comboMult.toFixed(1)}</span>
+                {activeMergeFx.badgeText ? (
+                  <span className="rounded bg-[#FFF3C4] px-1 text-[#4A3525]">
+                    {activeMergeFx.badgeText}
+                  </span>
+                ) : null}
+              </span>
+            </div>
           )}
               </div>
             </div>

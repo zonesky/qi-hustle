@@ -314,6 +314,7 @@ export function fulfillOrder(params: {
   isFeverActive: boolean;
   teaBrickActive?: boolean;
   coopResonanceMult?: number;
+  comboMult?: number;
   preferredCell?: GridCoord | null;
   prng: PrngState;
 }): FulfillOrderResult {
@@ -350,6 +351,7 @@ export function fulfillOrder(params: {
     isFeverActive: params.isFeverActive,
     teaBrickActive: params.teaBrickActive,
     coopResonanceMult: params.coopResonanceMult,
+    comboMult: params.comboMult,
     prng: params.prng,
   });
 

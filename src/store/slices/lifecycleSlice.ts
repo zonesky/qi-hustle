@@ -110,6 +110,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         teaBrickCharges: snap.teaBrickCharges ?? 0,
         streetEventsTriggeredToday: snap.streetEventsTriggeredToday ?? 0,
         overdraftStepsUsed: snap.overdraftStepsUsed ?? 0,
+        comboCount: snap.comboCount ?? 0,
+        stepRefundsThisStage: snap.stepRefundsThisStage ?? 0,
+        lastMergeFx: null,
       });
     } catch {
       // Corrupted save fallback
@@ -207,6 +210,9 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       teaBrickCharges: 0,
       streetEventsTriggeredToday: 0,
       overdraftStepsUsed: 0,
+      comboCount: 0,
+      stepRefundsThisStage: 0,
+      lastMergeFx: null,
       pendingQueue: [],
       pendingStreetRewards: [],
       inspectedTarget: null,

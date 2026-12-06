@@ -23,6 +23,8 @@ import {
   detectSoftlock,
   fulfillOrder,
   generateOrdersForStage,
+  getComboMultiplier,
+  getOrderComboIncrement,
   getOverdraftConfig,
   initializeStageBoard,
   nextFloat,
@@ -78,6 +80,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
     const state = get();
     if (state.phase !== 'IDLE' && state.phase !== 'DRAGGING') return;
 
+    const currentComboMult = getComboMultiplier(state.comboCount, state.jokers);
     const res = fulfillOrder({
       board: state.board,
       orders: state.orders,
@@ -90,6 +93,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       stepsLeft: state.stepsLeft,
       isFeverActive: state.feverRemainingMs > 0,
       teaBrickActive: state.teaBrickCharges > 0,
+      comboMult: currentComboMult,
       preferredCell,
       prng: state.prngState,
     });
@@ -103,6 +107,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
 
     const breakdown = res.breakdown;
     const nextTeaBrickCharges = state.teaBrickCharges > 0 ? state.teaBrickCharges - 1 : 0;
+    const nextComboCount = state.comboCount + getOrderComboIncrement(state.jokers);
 
     const finishResolution = () => {
       clearScoreAnimTimers();
@@ -149,6 +154,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         orders: res.orders,
         prngState: res.prng,
         teaBrickCharges: nextTeaBrickCharges,
+        comboCount: nextComboCount,
         stageScore: state.stageScore + breakdown.finalScore,
         feverCharge: Math.min(100, state.feverCharge + 20),
         resolvingBreakdown: null,
@@ -174,6 +180,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       orders: res.orders,
       prngState: res.prng,
       teaBrickCharges: nextTeaBrickCharges,
+      comboCount: nextComboCount,
       feverCharge: Math.min(100, state.feverCharge + 20),
       resolvingBreakdown: breakdown,
       lastScoreBreakdown: null,
@@ -443,6 +450,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       teaBrickCharges: hasTeaBrick ? 3 : 0,
       streetEventsTriggeredToday: 0,
       overdraftStepsUsed: 0,
+      comboCount: 0,
+      stepRefundsThisStage: 0,
+      lastMergeFx: null,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,
       discoveredItemIds: mergeDiscoveredItems(
