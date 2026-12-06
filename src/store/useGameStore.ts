@@ -78,6 +78,8 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   teaBrickCharges: 0,
   streetEventsTriggeredToday: 0,
   overdraftStepsUsed: 0,
+  comboCount: 0,
+  stepRefundsThisStage: 0,
 
   unlockedDifficultyTier: initMeta.unlockedDifficultyTier,
   selectedDifficultyTier: initMeta.selectedDifficultyTier,
@@ -114,6 +116,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   feverRemainingMs: 0,
   stepTickCount: 0,
   lastActionToast: null,
+  lastMergeFx: null,
   audioUnlocked: false,
   hapticsEnabled: true,
 

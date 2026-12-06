@@ -12,6 +12,136 @@ import type {
 import { countEmptyPlayableCells } from './board';
 import { nextFloat } from './prng';
 
+export const COMBO_SCORING_CONFIG = {
+  /** Base multiplier added per combo step after 1-combo (1.0 -> 1.5 -> 2.0 ...) */
+  baseStepMult: 0.5,
+  /** Maximum combo multiplier cap to prevent runaway exponential chains */
+  maxComboMult: 10.0,
+  /** Fraction of result item's baseScore awarded directly on merge */
+  mergeBaseScoreFactor: 0.16,
+  /** Multiplier applied when merged item is spirit-infused */
+  spiritInfusedMult: 1.5,
+  /** Multiplier applied when Fever mode is active during merge */
+  feverMergeMult: 2.0,
+  /** Scaling factor for how much comboMult boosts order delivery postMult */
+  orderComboScale: 0.15,
+} as const;
+
+export function getNextComboCount(
+  currentCombo: number,
+  jokers: readonly string[] = []
+): number {
+  if (currentCombo <= 0) {
+    let startBonus = 1;
+    for (const jId of jokers) {
+      const rule = JOKERS_BY_ID[jId]?.comboRule;
+      if (rule?.kind === 'combo_start_bonus') {
+        startBonus = Math.max(startBonus, rule.startCombo);
+      }
+    }
+    return startBonus;
+  }
+  return currentCombo + 1;
+}
+
+export function getComboMultiplier(
+  comboCount: number,
+  jokers: readonly string[] = []
+): number {
+  if (comboCount <= 0) return 1.0;
+  let extraStepMult = 0;
+  for (const jId of jokers) {
+    const rule = JOKERS_BY_ID[jId]?.comboRule;
+    if (rule?.kind === 'combo_mult_step_bonus') {
+      extraStepMult += rule.extraStepMult;
+    }
+  }
+  const raw = 1 + Math.max(0, comboCount - 1) * (COMBO_SCORING_CONFIG.baseStepMult + extraStepMult);
+  return Number(Math.min(COMBO_SCORING_CONFIG.maxComboMult, raw).toFixed(2));
+}
+
+export function calculateMergeComboScore(params: {
+  resultItemId: string;
+  comboCount: number;
+  spiritInfused?: boolean;
+  feverActive?: boolean;
+  jokers?: readonly string[];
+}): { score: number; comboMult: number } {
+  const {
+    resultItemId,
+    comboCount,
+    spiritInfused = false,
+    feverActive = false,
+    jokers = [],
+  } = params;
+  const comboMult = getComboMultiplier(comboCount, jokers);
+  const item = ITEMS_BY_ID[resultItemId];
+  if (!item) return { score: 0, comboMult };
+
+  let boostFactor = 1.0;
+  for (const jId of jokers) {
+    const rule = JOKERS_BY_ID[jId]?.comboRule;
+    if (rule?.kind === 'combo_score_boost') {
+      boostFactor *= rule.multFactor;
+    }
+  }
+
+  const infusedMult = spiritInfused ? COMBO_SCORING_CONFIG.spiritInfusedMult : 1.0;
+  const feverMult = feverActive ? COMBO_SCORING_CONFIG.feverMergeMult : 1.0;
+  const raw =
+    item.baseScore *
+    COMBO_SCORING_CONFIG.mergeBaseScoreFactor *
+    comboMult *
+    infusedMult *
+    feverMult *
+    boostFactor;
+  const score = Number.isFinite(raw) ? Math.max(1, Math.round(raw)) : 0;
+  return { score, comboMult };
+}
+
+export function resolveSpawnerTapCombo(params: {
+  currentCombo: number;
+  jokers: readonly string[];
+  prng: PrngState;
+}): { nextComboCount: number; preserved: boolean; prng: PrngState } {
+  const { currentCombo, jokers, prng } = params;
+  if (currentCombo <= 0) {
+    return { nextComboCount: 0, preserved: false, prng };
+  }
+
+  let missProb = 1.0;
+  let hasPreserveRule = false;
+  for (const jId of jokers) {
+    const rule = JOKERS_BY_ID[jId]?.comboRule;
+    if (rule?.kind === 'combo_preserve_on_tap') {
+      hasPreserveRule = true;
+      missProb *= 1 - Math.max(0, Math.min(1, rule.chance));
+    }
+  }
+
+  if (!hasPreserveRule) {
+    return { nextComboCount: 0, preserved: false, prng };
+  }
+
+  const preserveChance = 1 - missProb;
+  const { value, nextPrng } = nextFloat(prng);
+  if (value < preserveChance) {
+    return { nextComboCount: currentCombo, preserved: true, prng: nextPrng };
+  }
+  return { nextComboCount: 0, preserved: false, prng: nextPrng };
+}
+
+export function getOrderComboIncrement(jokers: readonly string[] = []): number {
+  let inc = 1;
+  for (const jId of jokers) {
+    const rule = JOKERS_BY_ID[jId]?.comboRule;
+    if (rule?.kind === 'combo_order_bonus') {
+      inc += rule.extraCombo;
+    }
+  }
+  return inc;
+}
+
 export interface CalculateScoreParams {
   order: CustomerOrder;
   matchedCells: BoardCell[];
@@ -23,6 +153,7 @@ export interface CalculateScoreParams {
   isFeverActive: boolean;
   teaBrickActive?: boolean;
   coopResonanceMult?: number;
+  comboMult?: number;
   prng: PrngState;
 }
 
@@ -124,6 +255,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     isFeverActive,
     teaBrickActive = false,
     coopResonanceMult = 1.0,
+    comboMult = 1.0,
     prng,
   } = params;
 
@@ -222,7 +354,12 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
       ? order.rushMult
       : 1.0;
-  const postMult = terrainMult * feverMult * rushMult * coopResonanceMult;
+  const effectiveComboMult = Math.max(
+    1,
+    1 + Math.max(0, comboMult - 1) * COMBO_SCORING_CONFIG.orderComboScale
+  );
+  const postMult =
+    terrainMult * feverMult * rushMult * coopResonanceMult * effectiveComboMult;
   const productMult = postMult * jokerMulMult;
   const finalMult = Number((currentMult * postMult).toFixed(2));
   const rawFinal = (baseChips + addedChips) * currentMult * postMult;
@@ -294,6 +431,7 @@ export function estimateOrderScore(
     isFeverActive,
     teaBrickActive = false,
     coopResonanceMult = 1.0,
+    comboMult = 1.0,
   } = params;
 
   const orderItems: ItemDefinition[] = [];
@@ -408,7 +546,12 @@ export function estimateOrderScore(
       ? order.rushMult
       : 1.0;
 
-  const postMult = terrainMult * feverMult * rushMult * coopResonanceMult;
+  const effectiveComboMult = Math.max(
+    1,
+    1 + Math.max(0, comboMult - 1) * COMBO_SCORING_CONFIG.orderComboScale
+  );
+  const postMult =
+    terrainMult * feverMult * rushMult * coopResonanceMult * effectiveComboMult;
 
   const minChips = Math.round(baseChips + minAddedChips);
   const maxChips = Math.round(baseChips + maxAddedChips);

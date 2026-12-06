@@ -14,6 +14,7 @@ import {
   mergeOrSwapCells,
   moveGoblin,
   recycleCell,
+  resolveSpawnerTapCombo,
   spreadToxicMist,
   tapSpawner,
   tickOrderRushTimers,
@@ -121,6 +122,8 @@ function runStepTickMechanics(
   };
 }
 
+let mergeFxSeq = 1;
+
 export type BoardSlice = Pick<
   GameStoreState,
   | 'startDragging'
@@ -225,6 +228,15 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         state.day,
         state.starterId
       );
+      const comboTapRes = resolveSpawnerTapCombo({
+        currentCombo: state.comboCount,
+        jokers: state.jokers,
+        prng: tickRes.prng,
+      });
+      const comboToast =
+        state.comboCount > 0 && comboTapRes.preserved
+          ? `保連成功！維持 ${comboTapRes.nextComboCount} 連擊`
+          : null;
       const nextOrders = tickOrderRushTimers(state.orders);
       let nextStepsLeft = res.stepsLeft;
       let nextInsuranceSteps = state.activeInsuranceSteps;
@@ -257,10 +269,11 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         activeInsuranceSteps: nextInsuranceSteps,
         stepTickCount: nextTick,
         stageScore: nextStageScore,
+        comboCount: comboTapRes.nextComboCount,
         overdraftStepsUsed: res.usedOverdraft
           ? state.overdraftStepsUsed + 1
           : state.overdraftStepsUsed,
-        prngState: tickRes.prng,
+        prngState: comboTapRes.prng,
         prdByproductMisses: res.prdByproductMisses,
         discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [
           res.spawnedItemId,
@@ -275,6 +288,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
           insuranceToast ??
           sl.toast ??
           tickRes.toast ??
+          comboToast ??
           (res.usedOverdraft
             ? '⚠️ 透支步數！結算將扣除違約金與利息'
             : res.isByproduct && res.spawnedItemId
@@ -312,6 +326,10 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       toCol,
       prng: state.prngState,
       starterId: state.starterId,
+      comboCount: state.comboCount,
+      jokers: state.jokers,
+      stepRefundsThisStage: state.stepRefundsThisStage,
+      feverActive: state.feverRemainingMs > 0,
     });
 
     if (!res.success) {
@@ -329,10 +347,11 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       return;
     }
 
-    if (res.action === 'MERGE' || res.action === 'DARK_MERGE') {
+    const isMergeAction = res.action === 'MERGE' || res.action === 'DARK_MERGE';
+    if (isMergeAction) {
       audioManager.playSfx(
         res.action === 'DARK_MERGE' ? 'sfx_dark_recipe' : 'sfx_merge_pop',
-        { comboStep: 1 }
+        { comboStep: res.nextComboCount }
       );
       if (state.hapticsEnabled) {
         audioManager.triggerHaptic(getTuning().hapticPulseMs);
@@ -350,26 +369,54 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       maxOverdraftSteps
     );
 
+    const mergeBadge =
+      res.stepRefunded > 0
+        ? `退 +${res.stepRefunded} 步!`
+        : res.skippedLevel
+          ? '跳兩階!'
+          : res.spawnedByproducts.length > 0
+            ? '送靈材!'
+            : undefined;
+
     const toast =
       sl.toast ??
-      (res.darkRecipe
-        ? `黑暗料理誕生：${res.darkRecipe.name}！`
-        : res.spiritInfused && (res.action === 'MERGE' || res.action === 'DARK_MERGE')
-          ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
-          : res.skippedLevel
-            ? '手搖霸主發威！跳升兩階！'
-            : res.clearedObstacles.length > 0
-              ? '碰撞破除障礙！'
-              : null);
+      (res.stepRefunded > 0
+        ? `🔥 ${res.nextComboCount} 連擊！阿宏便當退還 +${res.stepRefunded} 步`
+        : res.darkRecipe
+          ? `黑暗料理誕生：${res.darkRecipe.name}！`
+          : res.spiritInfused && isMergeAction
+            ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
+            : res.skippedLevel
+              ? '手搖霸主發威！跳升兩階！'
+              : res.clearedObstacles.length > 0
+                ? '碰撞破除障礙！'
+                : null);
 
     set({
       board: sl.board,
       prngState: res.prng,
+      stageScore: state.stageScore + res.mergeScoreDelta,
+      stepsLeft: state.stepsLeft + res.stepRefunded,
+      comboCount: res.nextComboCount,
+      stepRefundsThisStage: state.stepRefundsThisStage + res.stepRefunded,
       feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
-      discoveredItemIds:
-        res.action === 'MERGE' || res.action === 'DARK_MERGE'
-          ? mergeDiscoveredItems(state.discoveredItemIds, [res.resultItemId])
-          : state.discoveredItemIds,
+      discoveredItemIds: isMergeAction
+        ? mergeDiscoveredItems(state.discoveredItemIds, [
+            res.resultItemId,
+            ...res.spawnedByproducts.map((b) => b.itemId),
+          ])
+        : state.discoveredItemIds,
+      lastMergeFx: isMergeAction
+        ? {
+            id: mergeFxSeq++,
+            row: toRow,
+            col: toCol,
+            score: res.mergeScoreDelta,
+            comboCount: res.nextComboCount,
+            comboMult: res.comboMult,
+            ...(mergeBadge ? { badgeText: mergeBadge } : {}),
+          }
+        : state.lastMergeFx,
       flipTableUsed: sl.flipTableUsed,
       softlockWarning: sl.softlockWarning,
       draggingFrom: null,

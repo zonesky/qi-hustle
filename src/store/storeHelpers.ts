@@ -214,6 +214,8 @@ export interface GameStoreState {
   teaBrickCharges: number;
   streetEventsTriggeredToday: number;
   overdraftStepsUsed: number;
+  comboCount: number;
+  stepRefundsThisStage: number;
 
   // Phase 2 Long-Term Retention Meta State
   unlockedDifficultyTier: number;
@@ -252,6 +254,15 @@ export interface GameStoreState {
   feverRemainingMs: number;
   stepTickCount: number;
   lastActionToast: string | null;
+  lastMergeFx: {
+    id: number;
+    row: number;
+    col: number;
+    score: number;
+    comboCount: number;
+    comboMult: number;
+    badgeText?: string;
+  } | null;
   audioUnlocked: boolean;
   hapticsEnabled: boolean;
 
@@ -356,6 +367,8 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       teaBrickCharges: state.teaBrickCharges,
       streetEventsTriggeredToday: state.streetEventsTriggeredToday,
       overdraftStepsUsed: state.overdraftStepsUsed,
+      comboCount: state.comboCount,
+      stepRefundsThisStage: state.stepRefundsThisStage,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };

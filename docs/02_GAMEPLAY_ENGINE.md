@@ -148,6 +148,16 @@ $$\text{最終業績} = \left(\text{基礎靈石} + \sum \text{加法靈石}\rig
   * **手頭零用錢（Shop Gold）**：單局累計；來源為過關底薪 `+5` ＋ 剩餘步數獎金（每剩 3 步 `+1`）＋ 存款利息（每存 5 金 `+1`，單日上限 `+5`）＋ 賣出 Joker（原價 50%）。
 * **批發市場標準定價**：普通 Joker `4 金` / 稀有 `6 金` / 史詩 `8 金`；秘傳食譜升級 `3 金`（基礎靈石 `+40%`、基礎倍率 `+0.5`）；重骰首抽 `2 金`（當次商店每重骰一次 `+1 金`）。
 
+### 4.1 連擊不間斷系統（Combo Chain，`COMBO_SCORING_CONFIG`）
+
+* **核心規則**：每次盤面合成（`MERGE` / `DARK_MERGE`）直接於盤面計分並推進 `comboCount`（`×1.0 → ×1.5 → ×2.0 → ×2.5…`，上限 `maxComboMult: 10.0`）。移動、互換、回收與交單**皆不斷連**，且交單可享有當前連擊倍率加成並額外 `+1` 連擊；點擊工作台（Spawner）則將 `comboCount` 歸零（除非持有「不斷連」法寶）。
+* **`COMBO_SCORING_CONFIG`（`src/engine/scoring.ts`）**：
+  * `baseStepMult = 0.5`：每段連擊增加的倍率步階。
+  * `maxComboMult = 10.0`：連擊倍率上限。
+  * `mergeBaseScoreFactor = 0.16`：合成直接得分佔成品 `baseScore` 之比例（再乘以 `comboMult`、聚靈 `×1.5`、狂熱 `×2.0` 與法寶連擊得分倍率）。
+  * `orderComboScale = 0.15`：連擊倍率對交單 `postMult` 的縮放係數（`1 + (comboMult - 1) * orderComboScale`）。
+* **白話法寶規則（`JokerComboRule`）**：12 張法寶中 10 張具備白話連擊規則（如 3 連擊起合茶送靈芽、每 5 連擊退 1 步、點工作台機率不斷連、2 連擊起機率跳兩階等）。
+
 ---
 
 ## 5. 全局 9 狀態 FSM、事件佇列與原子快照（`src/store/useGameStore.ts`）

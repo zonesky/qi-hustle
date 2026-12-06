@@ -7,8 +7,13 @@ import {
   type TuningConfig,
   type TuningPresetName,
 } from '../../data';
+import {
+  createPrng,
+  mergeOrSwapCells,
+  resolveSpawnerTapCombo,
+} from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
-import type { PrngState, StarterId } from '../../types/board';
+import type { BoardCell, PrngState, StarterId } from '../../types/board';
 
 export interface QiGameSelfTestCheck {
   name: string;
@@ -291,6 +296,93 @@ export function installQiGameBridge(): () => void {
         name: 'tuning_valid',
         passed: tuningValid,
         detail: JSON.stringify(t),
+      });
+
+      // Combo Chain self-tests
+      const testBoard: BoardCell[][] = [
+        [
+          { row: 0, col: 0, terrain: 'NORMAL', obstacle: 'NONE', itemId: 'tea_1', isLocked: false },
+          { row: 0, col: 1, terrain: 'NORMAL', obstacle: 'NONE', itemId: 'tea_1', isLocked: false },
+        ],
+        [
+          { row: 1, col: 0, terrain: 'NORMAL', obstacle: 'NONE', itemId: null, isLocked: false },
+          { row: 1, col: 1, terrain: 'NORMAL', obstacle: 'NONE', itemId: null, isLocked: false },
+        ],
+      ];
+      const testPrng = createPrng('combo-selftest-seed');
+      const mergeTest = mergeOrSwapCells({
+        board: testBoard,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        comboCount: 1,
+        jokers: [],
+      });
+      checks.push({
+        name: 'combo_increment_and_score',
+        passed:
+          mergeTest.success &&
+          mergeTest.nextComboCount === 2 &&
+          mergeTest.mergeScoreDelta > 0,
+        detail: `nextCombo=${mergeTest.nextComboCount}, delta=${mergeTest.mergeScoreDelta}`,
+      });
+
+      const resetTap = resolveSpawnerTapCombo({
+        currentCombo: 4,
+        jokers: [],
+        prng: testPrng,
+      });
+      let preservedAtLeastOnce = false;
+      let trialPrng = testPrng;
+      for (let i = 0; i < 20; i++) {
+        const resTap = resolveSpawnerTapCombo({
+          currentCombo: 4,
+          jokers: ['joker_abacus_turtle'],
+          prng: trialPrng,
+        });
+        trialPrng = resTap.prng;
+        if (resTap.preserved && resTap.nextComboCount === 4) {
+          preservedAtLeastOnce = true;
+          break;
+        }
+      }
+      checks.push({
+        name: 'combo_spawner_tap_reset_and_preserve',
+        passed: resetTap.nextComboCount === 0 && !resetTap.preserved && preservedAtLeastOnce,
+        detail: `reset=${resetTap.nextComboCount}, preservedTrial=${preservedAtLeastOnce}`,
+      });
+
+      const refundOk = mergeOrSwapCells({
+        board: testBoard,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        comboCount: 4,
+        jokers: ['joker_ahong_bento'],
+        stepRefundsThisStage: 0,
+      });
+      const refundCapped = mergeOrSwapCells({
+        board: testBoard,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        comboCount: 4,
+        jokers: ['joker_ahong_bento'],
+        stepRefundsThisStage: 5,
+      });
+      checks.push({
+        name: 'combo_step_refund_cap',
+        passed: refundOk.stepRefunded === 1 && refundCapped.stepRefunded === 0,
+        detail: `refundOk=${refundOk.stepRefunded}, refundCapped=${refundCapped.stepRefunded}`,
       });
 
       return {

@@ -52,6 +52,12 @@ export {
 } from './softlock';
 
 export {
+  COMBO_SCORING_CONFIG,
+  getNextComboCount,
+  getComboMultiplier,
+  calculateMergeComboScore,
+  resolveSpawnerTapCombo,
+  getOrderComboIncrement,
   getItemRecipeStats,
   calculateOrderScore,
   estimateOrderScore,

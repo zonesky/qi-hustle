@@ -160,6 +160,16 @@ export interface StarterLicense {
 export type JokerRarity = 'common' | 'rare';
 export type JokerEffectType = 'add_chips' | 'add_mult' | 'mul_mult';
 
+export type JokerComboRule =
+  | { kind: 'combo_spawn_item'; line: 'tea' | 'alchemy'; minCombo: number; spawnItemId: string }
+  | { kind: 'combo_step_refund'; everyCombo: number; maxRefundPerStage: number }
+  | { kind: 'combo_preserve_on_tap'; chance: number }
+  | { kind: 'combo_mult_step_bonus'; extraStepMult: number }
+  | { kind: 'combo_skip_level'; minCombo: number; chance: number; maxResultLevel: number }
+  | { kind: 'combo_start_bonus'; startCombo: number }
+  | { kind: 'combo_score_boost'; multFactor: number }
+  | { kind: 'combo_order_bonus'; extraCombo: number };
+
 export type JokerCondition =
   | { kind: 'always' }
   | { kind: 'item_line'; line: ItemLine }
@@ -195,8 +205,30 @@ export interface JokerDefinition {
   overdraftLimit?: number;
   overdraftPenaltyPerStep?: number;
   overdraftInterestFlat?: number;
+  comboRule?: JokerComboRule;
   description: string;
   assetKey: string;
+}
+
+export interface MergeOrSwapResult {
+  success: boolean;
+  action: 'NONE' | 'MOVE' | 'MERGE' | 'DARK_MERGE' | 'SWAP';
+  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL' | 'PATH_BLOCKED';
+  board: BoardCell[][];
+  resultItemId: string | null;
+  clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
+  quenchedScorched: boolean;
+  feverDelta: number;
+  skippedLevel: boolean;
+  darkRecipe: DarkRecipeDefinition | null;
+  path?: GridCoord[];
+  spiritInfused?: boolean;
+  nextComboCount: number;
+  comboMult: number;
+  mergeScoreDelta: number;
+  spawnedByproducts: Array<{ row: number; col: number; itemId: string }>;
+  stepRefunded: number;
+  prng: PrngState;
 }
 
 export interface JokerTriggerStep {
@@ -282,6 +314,8 @@ export interface ActiveRunSnapshot {
   teaBrickCharges?: number;
   streetEventsTriggeredToday?: number;
   overdraftStepsUsed?: number;
+  comboCount?: number;
+  stepRefundsThisStage?: number;
   phase: GamePhase;
   updatedAt: number;
 }

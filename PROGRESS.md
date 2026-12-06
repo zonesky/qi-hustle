@@ -75,6 +75,12 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-06（Option A：連擊不間斷系統實作與調參）**：
+  - 於 `src/types/board.ts` 與 `src/data/jokers.ts` 新增 `JokerComboRule` 聯集與 10 張白話規則法寶（零抽象術語），擴充 `MergeOrSwapResult` 與 `ActiveRunSnapshot`。
+  - 於 `src/engine/scoring.ts`、`src/engine/board.ts`、`src/engine/orders.ts` 實作無頭 `COMBO_SCORING_CONFIG`、合成直接計分、工作台斷連／保連、退步上限與交單連擊加成。
+  - 於 `src/store/*` 與 `src/components/debug/qiGameBridge.ts` 整合連擊狀態、音階遞升音效與 3 項連擊自動化自檢。
+  - 於 `src/components/board/GameBoard.tsx` 新增盤面上緣連擊狀態條、拖曳懸停目標預覽（`+score ×mult`）、單格合成漂浮氣泡與工作台 2 連擊以上「斷連／保連%」角標。
+  - 更新 `tools/balance_sim.ts` 連擊策略模擬並完成 `COMBO_SCORING_CONFIG` 調參與全套 DoD 驗證。
 - **2026-12-06（規則與技能重構）**：
   - 將根目錄 `AGENTS.md` 精簡為核心紅線＋`Game Dev Task & Anti-Drift Protocol`（7 大單一任務類型、智慧 3 行 Triage、階段鎖定、岔題只記單、三振重開）。
   - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。

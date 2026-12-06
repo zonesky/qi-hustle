@@ -13,7 +13,8 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'tea',
     characterId: 'bobo',
     categoryTag: '靈茶特化',
-    description: '交付靈茶類訂單時，額外 +35 基礎靈石。',
+    comboRule: { kind: 'combo_spawn_item', line: 'tea', minCombo: 3, spawnItemId: 'tea_1' },
+    description: '靈茶單 +35 靈石；3 連擊起合茶送 1 顆靈芽。',
     assetKey: 'joker_bobo_smile',
   },
   {
@@ -27,7 +28,8 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'any',
     characterId: 'ahong',
     categoryTag: '店長推薦',
-    description: '每次交單穩定 +45 基礎靈石（便當不能涼）。',
+    comboRule: { kind: 'combo_step_refund', everyCombo: 5, maxRefundPerStage: 5 },
+    description: '交單 +45 靈石；每達 5 連擊退 1 步（每關限 5 次）。',
     assetKey: 'joker_ahong_bento',
   },
   {
@@ -40,7 +42,8 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'empty_cells_each' },
     preferredLine: 'any',
     categoryTag: '盤面輔助',
-    description: '盤面每有 1 個空木格，+4 基礎靈石（不含破桌缺角與障礙）。',
+    comboRule: { kind: 'combo_preserve_on_tap', chance: 0.35 },
+    description: '每空木格 +4 靈石；點工作台 35% 不斷連。',
     assetKey: 'joker_abacus_turtle',
   },
   {
@@ -53,7 +56,8 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'always' },
     preferredLine: 'any',
     categoryTag: '倍率加成',
-    description: '所有交單倍率 +0.6（放於 ×倍率法寶左側收益更高）。',
+    comboRule: { kind: 'combo_mult_step_bonus', extraStepMult: 0.3 },
+    description: '交單倍率 +0.6；每段連擊倍率額外 +0.3。',
     assetKey: 'joker_red_plastic_stool',
   },
 
@@ -68,7 +72,8 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'min_level', minLevel: 4 },
     preferredLine: 'tea',
     categoryTag: '高階特化',
-    description: '訂單含 Lv.4 以上品項時，倍率 +1.2。',
+    comboRule: { kind: 'combo_skip_level', minCombo: 2, chance: 0.2, maxResultLevel: 5 },
+    description: 'Lv.4+ 單倍率 +1.2；2 連擊起合成 20% 跳兩階。',
     assetKey: 'joker_neon_talisman',
   },
   {
@@ -82,7 +87,8 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'alchemy',
     characterId: 'danny',
     categoryTag: '煉丹特化',
-    description: '交付煉丹品項時，倍率 +1.0。',
+    comboRule: { kind: 'combo_spawn_item', line: 'alchemy', minCombo: 3, spawnItemId: 'alchemy_1' },
+    description: '煉丹單倍率 +1.0；3 連擊起合丹送 1 顆靈草。',
     assetKey: 'joker_danny_cats',
   },
   {
@@ -95,7 +101,8 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'fever_active' },
     preferredLine: 'tea',
     categoryTag: '狂熱爆發',
-    description: '狂熱搖搖期間交單，倍率 ×1.5。',
+    comboRule: { kind: 'combo_start_bonus', startCombo: 2 },
+    description: '狂熱倍率 ×1.5；起手連擊直接從 2 連開始。',
     assetKey: 'joker_shaker_soul',
   },
 
@@ -111,7 +118,8 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'tea',
     characterId: 'dandan',
     categoryTag: '賭神特化',
-    description: '交 Lv.5+ 單有 30% 機率總收益 ×2.5。',
+    comboRule: { kind: 'combo_score_boost', multFactor: 1.5 },
+    description: 'Lv.5+ 單 30% ×2.5；合成連擊得分 ×1.5。',
     assetKey: 'joker_dandan_blackcard',
   },
   {
@@ -125,7 +133,8 @@ export const JOKERS: JokerDefinition[] = [
     preferredLine: 'dark_cuisine',
     characterId: 'mimi',
     categoryTag: '暗黑料理',
-    description: '交付黑暗料理時，總倍率 ×2.0。',
+    comboRule: { kind: 'combo_order_bonus', extraCombo: 2 },
+    description: '黑暗料理 ×2.0；交單不斷連且額外 +2 連擊。',
     assetKey: 'joker_mimi_thermos',
   },
   {
@@ -138,7 +147,8 @@ export const JOKERS: JokerDefinition[] = [
     condition: { kind: 'min_level', minLevel: 3 },
     preferredLine: 'any',
     categoryTag: '穩健爆發',
-    description: '交付 Lv.3 以上訂單時，總倍率 ×1.75。',
+    comboRule: { kind: 'combo_preserve_on_tap', chance: 0.25 },
+    description: 'Lv.3+ 單 ×1.75；點工作台 25% 不斷連。',
     assetKey: 'joker_thunder_insurance',
   },
 
