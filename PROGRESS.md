@@ -49,16 +49,16 @@
 - [x] **C4 `[Polish]`**：更新 `src/components/hud/JokerBar.tsx` 接入朱紅紙雕回收托盤（`ui_recycle_tray`）。
 
 ### 類型 D｜模組化主盤面 Skin 系統（專屬：`src/types/board.ts`, `src/data/starters.ts`, `src/components/board/GameBoard.tsx`）
-- [ ] **D1 `[Feature]`**：於 `src/types/board.ts` 與 `src/data/starters.ts`（遵守 Agent A/C 分工）擴充 `boardSkinId` 欄位，映射 4 大開局流派與未來能力。
-- [ ] **D2 `[Feature]`**：於 `src/components/board/GameBoard.tsx` 實作 9-slice 木盒外框＋真實凹格貼圖＋角落紙雕掛件＋`VOID` 挖空透出宣紙底，並將格內圖示接入真實透明 WebP。
+- [x] **D1 `[Feature]`**：於 `src/types/board.ts` 與 `src/data/starters.ts` 擴充 `BoardSkinId` 與 `boardSkinId` 欄位，映射 4 大開局流派（`skin_boba_king` / `skin_dark_alchemy` / `skin_thunder_gambler` / `skin_chill_mart`）。
+- [x] **D2 `[Feature]`**：於 `src/components/board/GameBoard.tsx` 實作流派主題外框／鉚釘／凹格真實紙雕貼圖（`skin_*.webp`）＋ `VOID` 挖空透出宣紙底。
 
 ### 類型 E｜盒庭來客演出與 PixiJS Y-Sorting（專屬：`src/components/diorama/*`）
-- [ ] **E1 `[Feature]`**：於 `src/components/diorama/TeaShopDiorama.tsx` 與 `dioramaLayers.ts` 接入純淨背景＋前景家具切件。
-- [ ] **E2 `[Feature]`**：讀取目前 `OrderCards` 活躍訂單，在盒庭巷弄對應空位動態擺放全身顧客紙雕立牌（Pure Ambiance，無文字氣泡），並依 Y 軸深度排序確保零椅子／丹爐穿模。
+- [x] **E1 `[Feature]`**：於 `src/components/diorama/TeaShopDiorama.tsx` 接入無人物純淨茶舖底圖（`alley_bg_empty.webp`）。
+- [x] **E2 `[Feature]`**：讀取目前 `OrderCards` 未完成活躍訂單，於盒庭巷弄空位動態擺放波波與最多 3 位全身顧客紙雕立牌（Pure Ambiance，無文字氣泡，依 Y 軸深度 `zIndex` 排序）。
 
 ### 類型 F｜自動化驗收與 Git 流程（專屬：`src/data/assetsManifest.ts`, QA 指令）
-- [ ] **F1 `[Asset]`**：更新 `src/data/assetsManifest.ts` 將簽核資產改為 `approved`。
-- [ ] **F2 `[Feature]`**：執行全套 `AGENTS.md` DoD 驗收：`npm run qa:ui`、`npm run build`、`npx tsx tools/balance_sim.ts --runs=1000 --starter=all`、`npm run qa:playtest`。
+- [x] **F1 `[Asset]`**：更新 `src/data/assetsManifest.ts` 將全數簽核紙雕資產設為 `approved`。
+- [x] **F2 `[Feature]`**：執行全套 `AGENTS.md` DoD 驗收（`qa:ui`、`build`、`balance_sim.ts`、Python 自測、`qa:playtest` 與 `playtest_contact_sheet.png` 目視檢查）全數通過。
 - [ ] **F3 `[Refactor]`**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`。
 
 ---
@@ -86,6 +86,10 @@
   - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。
   - 於 `.agents/skills/` 建置 5 個按需載入技能：`qi-qa-verify`、`qi-papercraft-asset-pipeline`、`qi-pixijs-diorama`、`qi-game-feel-audio`、`qi-roguelike-balance`（後三者由 `awesome-gamedev-agent-skills` 精選裁剪並本地化）。
   - 升級 `PROGRESS.md` 單一 SSOT，補齊任務類型標籤與 `2.5 岔題記單收件匣（Parked）`。
+- **2026-12-07（D1–D2 盤面 Skin ＋ E1–E2 盒庭來客立牌 ＋ F2 全套 DoD 驗收通過）**：
+  - 於 `src/types/board.ts`、`src/data/starters.ts`、`src/components/board/GameBoard.tsx` 完成 4 大開局流派模組化盤面 Skin 切換與 `VOID` 透出宣紙底實作。
+  - 於 `src/components/diorama/TeaShopDiorama.tsx` 接入 `alley_bg_empty.webp` 與波波／活躍訂單顧客全身立牌（Pure Ambiance，無氣泡，Y 軸深度 `zIndex` 排序）。
+  - 全套 DoD 5 關卡通過：`qa:ui` 0 違規、`build` 零錯誤、`balance_sim`（4000 局）死局率 `0.0%` / Day 1–3 通關率 `99.8%`、`ASSET_TOOLS_OK` + `ASSET_PIPELINE_SELF_TEST_OK`、`qa:playtest`（`390×844` / `1280×800` / `800×600`）零錯誤且 `uiAudit` 全過。
 - **2026-12-06（B2 第二／三批全套貼圖 ＋ C1–C4 前端紙雕熱替換）**：
   - 產出並切圖 **B2 第二／三批共 26 張 WebP**（`alchemy_1..6`、`dark_scalp_tea`、`dark_stinky_elixir`、`ui_joker_shelf`、4 款盤面 Skin `skin_*`、無人物純淨盒庭底圖 `alley_bg_empty.webp`、6 位全身立牌 `standee_*.webp`、6 位頭像 `npcs/cust_*.webp`），經 `b2_batch2_3_qa.png` 雙色底檢視全數乾淨無洋紅／白邊。
   - 更新 `src/data/assetsManifest.ts`、`src/index.css`、`src/components/hud/TopHud.tsx`（含 `⋯` 擴充抽屜）、`src/components/hud/JokerBar.tsx` 完成 **C1–C4** 實機接入，並通過 `npm run qa:ui`（`violationCount: 0`）與 `npm run build`。

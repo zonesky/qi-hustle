@@ -75,8 +75,8 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   expr_blush_drunk: { key: 'expr_blush_drunk', path: '/assets/expressions/blush_drunk.svg', fallbackEmoji: '🥴', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
   expr_petrified: { key: 'expr_petrified', path: '/assets/expressions/petrified.svg', fallbackEmoji: '🗿', fallbackColor: '#F7EFE2', status: 'approved', category: 'expression' },
 
-  // 2.5D 街景與紙藝盒庭佈景
-  diorama_street_bg: { key: 'diorama_street_bg', path: '/assets/diorama/street_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#F5E6D3', status: 'approved', category: 'diorama' },
+  // 2.5D 街景與紙藝盒庭佈景（v1.9 Papercraft 無人物純淨底圖）
+  diorama_street_bg: { key: 'diorama_street_bg', path: '/assets/papercraft/diorama/alley_bg_empty.webp', fallbackEmoji: '🏮', fallbackColor: '#F5E6D3', status: 'approved', category: 'diorama' },
   diorama_closing_bg: { key: 'diorama_closing_bg', path: '/assets/diorama/street_closing_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#4A3525', status: 'approved', category: 'diorama' },
   diorama_night_market_bg: { key: 'diorama_night_market_bg', path: '/assets/diorama/night_market_bg.webp', fallbackEmoji: '🏮', fallbackColor: '#8C5E35', status: 'approved', category: 'diorama' },
   diorama_counter: { key: 'diorama_counter', path: '/assets/diorama/counter.webp', fallbackEmoji: '🪵', fallbackColor: '#C89B6E', status: 'approved', category: 'diorama' },
@@ -157,6 +157,20 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   // 鐵捲門與茶舖掛飾（2 款）
   diorama_lantern: { key: 'diorama_lantern', path: '/assets/diorama/diorama_lantern.webp', fallbackEmoji: '🏮', fallbackColor: '#E85D4A', status: 'approved', category: 'diorama' },
   diorama_title_cup: { key: 'diorama_title_cup', path: '/assets/diorama/diorama_title_cup.webp', fallbackEmoji: '🧋', fallbackColor: '#F4B942', status: 'approved', category: 'diorama' },
+
+  // 模組化盤面 Skin（4 款 — v1.9 Papercraft）
+  skin_boba_king: { key: 'skin_boba_king', path: '/assets/papercraft/skins/skin_boba_king.webp', fallbackEmoji: '🧋', fallbackColor: '#C89B6E', status: 'approved', category: 'starter' },
+  skin_dark_alchemy: { key: 'skin_dark_alchemy', path: '/assets/papercraft/skins/skin_dark_alchemy.webp', fallbackEmoji: '🧪', fallbackColor: '#4A4E54', status: 'approved', category: 'starter' },
+  skin_thunder_gambler: { key: 'skin_thunder_gambler', path: '/assets/papercraft/skins/skin_thunder_gambler.webp', fallbackEmoji: '⚡', fallbackColor: '#8C5E35', status: 'approved', category: 'starter' },
+  skin_chill_mart: { key: 'skin_chill_mart', path: '/assets/papercraft/skins/skin_chill_mart.webp', fallbackEmoji: '🐱', fallbackColor: '#CFE0C8', status: 'approved', category: 'starter' },
+
+  // 全身立牌（6 款 — v1.9 Papercraft 盒庭 Y-Sorting）
+  standee_bobo: { key: 'standee_bobo', path: '/assets/papercraft/standees/standee_bobo.webp', fallbackEmoji: '🍡', fallbackColor: '#FFE5EC', status: 'approved', category: 'npc' },
+  standee_mimi: { key: 'standee_mimi', path: '/assets/papercraft/standees/standee_mimi.webp', fallbackEmoji: '🍶', fallbackColor: '#8CD790', status: 'approved', category: 'npc' },
+  standee_sword: { key: 'standee_sword', path: '/assets/papercraft/standees/standee_sword.webp', fallbackEmoji: '⚔️', fallbackColor: '#A8D8EA', status: 'approved', category: 'npc' },
+  standee_landlady: { key: 'standee_landlady', path: '/assets/papercraft/standees/standee_landlady.webp', fallbackEmoji: '🐢', fallbackColor: '#E85D4A', status: 'approved', category: 'npc' },
+  standee_dandan: { key: 'standee_dandan', path: '/assets/papercraft/standees/standee_dandan.webp', fallbackEmoji: '💎', fallbackColor: '#F4B942', status: 'approved', category: 'npc' },
+  standee_danny: { key: 'standee_danny', path: '/assets/papercraft/standees/standee_danny.webp', fallbackEmoji: '🐱', fallbackColor: '#BDE0FE', status: 'approved', category: 'npc' },
 
   // 客人頭像 & 商店 NPC 立牌（8 款 — 顧客接入 v1.9 Papercraft）
   npc_shopkeeper_cat: { key: 'npc_shopkeeper_cat', path: '/assets/npcs/npc_shopkeeper_cat.webp', fallbackEmoji: '🐱', fallbackColor: '#FFF3C4', status: 'approved', category: 'npc' },

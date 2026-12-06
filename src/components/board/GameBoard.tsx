@@ -16,6 +16,7 @@ import {
   LAYOUTS_BY_ID,
   OBSTACLE_GUIDE_BY_ID,
   SPAWNERS_BY_ID,
+  STARTERS_BY_ID,
   TERRAIN_GUIDE_BY_ID,
   getAssetEntry,
   getStageForDay,
@@ -25,7 +26,7 @@ import {
   type InspectableObstacle,
   type InspectableTerrain,
 } from '../../data';
-import type { BoardCell, GridCoord } from '../../types/board';
+import type { BoardCell, BoardSkinId, GridCoord } from '../../types/board';
 import type { CompactLevel } from '../../hooks/useViewportLayout';
 import { BoardItemSvg, VoidDecorSvg } from './BoardItemSvg';
 import { AssetIcon } from '../common/AssetIcon';
@@ -35,6 +36,36 @@ const OBSTACLE_BADGE: Record<string, string> = {
   WEB: '🕸️',
   ICE: '❄️',
   RUBBLE: '🪨',
+};
+
+const BOARD_SKIN_THEMES: Record<
+  BoardSkinId,
+  { outerClass: string; wellClass: string; gridTintClass: string; rivetClass: string }
+> = {
+  skin_boba_king: {
+    outerClass: 'qh-board-well',
+    wellClass: 'bg-[#D9BA95]',
+    gridTintClass: 'bg-[#C8A177]/45',
+    rivetClass: 'bg-[#F4B942]',
+  },
+  skin_dark_alchemy: {
+    outerClass: 'bg-gradient-to-b from-[#555A60] to-[#3B3F45] shadow-[inset_0_2px_4px_rgba(255,248,238,0.18),0_4px_0_#4A3525]',
+    wellClass: 'bg-[#464A50]',
+    gridTintClass: 'bg-[#35383D]/55',
+    rivetClass: 'bg-[#C7A4E0]',
+  },
+  skin_thunder_gambler: {
+    outerClass: 'bg-gradient-to-b from-[#8C5E35] to-[#5E3C20] shadow-[inset_0_2px_4px_rgba(255,248,238,0.2),0_4px_0_#4A3525]',
+    wellClass: 'bg-[#734A28]',
+    gridTintClass: 'bg-[#5A391E]/55',
+    rivetClass: 'bg-[#E85D4A]',
+  },
+  skin_chill_mart: {
+    outerClass: 'bg-gradient-to-b from-[#C7D7BC] to-[#9EB492] shadow-[inset_0_2px_4px_rgba(255,248,238,0.35),0_4px_0_#4A3525]',
+    wellClass: 'bg-[#D8E4CE]',
+    gridTintClass: 'bg-[#B9CBAE]/50',
+    rivetClass: 'bg-[#F4B942]',
+  },
 };
 
 interface DragGhost {
@@ -154,7 +185,13 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const rows = useGameStore((s) => s.rows);
   const cols = useGameStore((s) => s.cols);
   const day = useGameStore((s) => s.day);
+  const starterId = useGameStore((s) => s.starterId);
   const stageScore = useGameStore((s) => s.stageScore);
+
+  const boardSkinId: BoardSkinId = STARTERS_BY_ID[starterId]?.boardSkinId ?? 'skin_boba_king';
+  const boardSkinTheme = BOARD_SKIN_THEMES[boardSkinId];
+  const boardSkinAsset = getAssetEntry(boardSkinId);
+  const hasSkinTile = shouldRenderRealAsset(boardSkinAsset);
   const orders = useGameStore((s) => s.orders);
   const phase = useGameStore((s) => s.phase);
   const inspectedTarget = useGameStore((s) => s.inspectedTarget);
@@ -973,23 +1010,23 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
         )}
 
         <div
-          className={`qh-board-well relative rounded-2xl border-2 border-[#4A3525] ${
+          className={`${boardSkinTheme.outerClass} relative rounded-2xl border-2 border-[#4A3525] ${
             compactLevel >= 1 ? 'p-1.5' : 'p-2.5 lg:p-3'
           } ${boardShake ? 'animate-micro-shake' : ''}`}
         >
-          {/* 四角金色鉚釘 */}
-          <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
-          <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
-          <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
-          <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] bg-[#F4B942]" />
+          {/* 四角金色／主題鉚釘 */}
+          <span aria-hidden="true" className={`absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
+          <span aria-hidden="true" className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
+          <span aria-hidden="true" className={`absolute bottom-1.5 left-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
+          <span aria-hidden="true" className={`absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-[#4A3525] ${boardSkinTheme.rivetClass}`} />
 
           <div
-            className={`rounded-xl border-2 border-[#4A3525] bg-[#D9BA95] shadow-[inset_0_3px_6px_rgba(74,53,37,0.28)] ${
+            className={`rounded-xl border-2 border-[#4A3525] ${boardSkinTheme.wellClass} shadow-[inset_0_3px_6px_rgba(74,53,37,0.28)] ${
               compactLevel >= 1 ? 'p-1' : 'p-1.5 lg:p-2'
             }`}
           >
             <div
-              className={`rounded-lg bg-[#C8A177]/45 ${
+              className={`rounded-lg ${boardSkinTheme.gridTintClass} ${
                 compactLevel >= 1 ? 'p-0.5' : 'p-1'
               }`}
             >
@@ -1014,7 +1051,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   <div
                     key={`${cell.row}-${cell.col}`}
                     style={{ width: cellSize, height: cellSize }}
-                    className="flex items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/35 bg-[#C89B6E]/35 select-none"
+                    className="flex items-center justify-center rounded-lg border-2 border-dashed border-[#4A3525]/25 bg-transparent select-none"
                   >
                     {decor ? <VoidDecorSvg propAssetId={decor.propAssetId} /> : null}
                   </div>
@@ -1068,7 +1105,17 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   onPointerUp={handleCellPointerUp}
                   onPointerCancel={handleCellPointerCancel}
                   onDragStart={(e) => e.preventDefault()}
-                  style={{ width: cellSize, height: cellSize }}
+                  style={{
+                    width: cellSize,
+                    height: cellSize,
+                    ...(cell.terrain === 'NORMAL' && hasSkinTile
+                      ? {
+                          backgroundImage: `url(${boardSkinAsset.path})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }
+                      : {}),
+                  }}
                   className={`qh-tile-25d relative flex select-none touch-none items-center justify-center rounded-xl border-2 ${terrainBg} ${
                     isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
                   } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
