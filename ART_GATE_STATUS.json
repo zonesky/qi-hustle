@@ -1,14 +1,14 @@
 {
   "project": "qi-hustle",
   "version": "1.9.0-papercraft",
-  "currentGate": "GATE_1_PAPERCRAFT_EXPLORE",
-  "batchUnlocked": false,
+  "currentGate": "GATE_3_GOLDEN_LOCK",
+  "batchUnlocked": true,
   "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
-  "approvedByHuman": false,
+  "approvedByHuman": true,
   "previousGolden": {
     "gate": "GATE_3_GOLDEN_LOCK",
     "style": "2D hand-drawn gouache sticker",
     "archivedRefPath": "raw_assets/archive/golden_style_ref_gouache_v1.8.1.png"
   },
-  "notes": "2026-12-06 使用者決定全面改為 pop-up papercraft 紙雕畫風（參考 xikhar/papercraft，MIT）。重開 Art Gate：舊 Gate 3 水粉貼紙 golden ref 已封存；新 golden ref 待使用者從 raw_assets/explore/papercraft/ 探索圖中挑選並人工簽核後，才可改回 batchUnlocked: true。"
+  "notes": "2026-12-06 人工簽核通過：以 A-teashop-afternoon.jpg 鎖定為 raw_assets/golden_style_ref.png（主工藝／光影／色盤錨點），搭配 D-tea-icons-material.jpg 作為平面物件切邊與紙纖維輔助參考；L / K2 僅作版面配置 Wireframe，B2 批次生圖嚴禁附掛 L / K2 / paper-ui.jpg / 舊版水粉圖。"
 }

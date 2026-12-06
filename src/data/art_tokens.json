@@ -2,9 +2,14 @@
   "version": "2.0.0-papercraft",
   "goldenStyleRefPath": "raw_assets/golden_style_ref.png",
   "styleInputRefs": [
-    "raw_assets/style_refs/papercraft/bakery-interior.jpg",
-    "raw_assets/style_refs/papercraft/figure-sheet.jpg",
-    "raw_assets/style_refs/papercraft/spring-gardens.jpg"
+    "raw_assets/golden_style_ref.png",
+    "raw_assets/explore/papercraft/D-tea-icons-material.jpg"
+  ],
+  "forbiddenStyleRefs": [
+    "raw_assets/style_refs/papercraft/paper-ui.jpg",
+    "raw_assets/archive/golden_style_ref_gouache_v1.8.1.png",
+    "raw_assets/explore/papercraft/L-desktop-diorama-orders-v4.jpg",
+    "raw_assets/explore/papercraft/K2-mobile-diorama-orders-v4b.jpg"
   ],
   "styleInputInstruction": "The attached images are style references from one handmade paper world. Make a new image in exactly their visual language. Copy only the craft: thin flat die-cut cards, upright round things as two crossed cards, volumes as folded boxes, the flat printed illustration with its thin dark cut line, the matte fibre ground, the long lens and its one sharp band. Do not copy their scenes, layouts, palettes or subjects, and leave out the small figure in the straw hat.",
   "outlineHex": "#4A3525",
@@ -25,7 +30,7 @@
     "perspective": "diorama: long lens looking down at about 40 degrees, one sharp focus band with gentle tilt-shift blur above and below, the printed ground running past every edge; sprites and sheets: flat frontal scan of die-cut cards"
   },
   "stylePrefix": "Macro photograph of a handmade pop-up papercraft world, matte rigid cardstock, every piece a thin flat die-cut card as thick as a playing card printed with a flat layered illustration, volume only from slotted crossed cards or folded boxes, chunky readable outlines with big countable motifs, thin dark cocoa brown (#4A3525) cut line on every silhouette with a pale highlight on the lit side only, warm xuan-paper cream (#F7EFE2) and light wood (#C89B6E) palette with dark wood (#8C5E35) and vermilion (#E85D4A) and spirit gold (#F4B942) accents, warm top-left lantern light with soft warm-brown shadows, cozy Taiwanese alley tea shop with a playful xianxia twist",
-  "negativePrompt": "sculpted, moulded, clay, foam, felt, plush, rounded toy, thick blocks, glossy CG render, flat vector art, an even white or pale sticker rim around every piece, glow, pure black #000000, sky, horizon, table, room around the model, book or page edge, border, text, letters, logos, watermark, neon cyberpunk",
+  "negativePrompt": "sculpted, moulded, clay, foam, felt, plush, rounded toy, thick blocks, glossy CG render, flat vector art, an even white or pale sticker rim around every piece, high-saturation neon potions, glossy fluorescent colors, glow, pure black #000000, sky, horizon, table, room around the model, book or page edge, border, text, letters, logos, watermark, neon cyberpunk",
   "categoryFraming": {
     "item_icon": "single centered die-cut paper card game item, flat frontal scan, full object inside frame with at least 12% margin on all sides, flat base edge, isolated on flat uniform #FF00FF solid magenta chroma-key background, no cast shadow, no perspective, no glow",
     "character_base": "single full-body die-cut paper puppet character standing front-facing in neutral idle pose, flat frontal scan, full head-to-toe inside frame with at least 10% top and bottom margin, small paper stand tab at the feet, isolated on flat uniform #FF00FF solid magenta chroma-key background, no cast shadow",

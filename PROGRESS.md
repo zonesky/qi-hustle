@@ -8,7 +8,7 @@
 
 - **當前里程碑**：`v1.9 Papercraft 立體紙雕轉向與 99% 還原實機貼圖工程`
 - **主開發分支**：`feat/papercraft-art-direction`（最新基底 commit：`a8ca460`）
-- **Art Gate 狀態**：`ART_GATE_STATUS.json` → `GATE_1_PAPERCRAFT_EXPLORE`（`batchUnlocked: false`、`approvedByHuman: false`）
+- **Art Gate 狀態**：`ART_GATE_STATUS.json` → `GATE_3_GOLDEN_LOCK`（`batchUnlocked: true`、`approvedByHuman: true`，主錨點 `A-teashop-afternoon.jpg` → `raw_assets/golden_style_ref.png`）
 - **核心參考檔**：
   - 美術／HUD 靜態決策：`docs/PAPERCRAFT_MIGRATION_HANDOFF.md`
   - 美術規格：`docs/03_ART_PAPERDOLL.md`（第 6 節）
@@ -31,7 +31,7 @@
 
 ### 類型 A｜概念定案與 Gate 3 簽核（專屬：`ART_GATE_STATUS.json`, `raw_assets/`）
 - [x] **A1 `[Asset]`**：檢視今晚 21:30 產出的 Wave 4 定案概念圖（`K2` 重抽手機版、`L` 桌機版）— 已產出並完成自檢（`K2` 已修正檢視條外移與 `L` 同款純圖示工藝，待人工最終簽核）。
-- [ ] **A2 `[Asset]`**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg`（或選定版本）鎖為 `raw_assets/golden_style_ref.png`。
+- [x] **A2 `[Asset]`**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg` 鎖為 `raw_assets/golden_style_ref.png`。
 
 ### 類型 B｜99% 真實紙雕貼圖包產出與切圖管線（專屬：`tools/asset_pipeline.py`, `raw_assets/`, `public/assets/`）
 - [ ] **B1 `[Feature]`**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）。
@@ -86,6 +86,10 @@
   - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。
   - 於 `.agents/skills/` 建置 5 個按需載入技能：`qi-qa-verify`、`qi-papercraft-asset-pipeline`、`qi-pixijs-diorama`、`qi-game-feel-audio`、`qi-roguelike-balance`（後三者由 `awesome-gamedev-agent-skills` 精選裁剪並本地化）。
   - 升級 `PROGRESS.md` 單一 SSOT，補齊任務類型標籤與 `2.5 岔題記單收件匣（Parked）`。
+- **2026-12-06（Gate 3 鎖定與 Wave 4 定案：`A2`）**：
+  - 人工簽核以 `A-teashop-afternoon.jpg` 鎖定為 `raw_assets/golden_style_ref.png`，更新 `ART_GATE_STATUS.json` 為 `GATE_3_GOLDEN_LOCK`（`batchUnlocked: true`、`approvedByHuman: true`）。
+  - 更新 `src/data/art_tokens.json` 鎖定 `styleInputRefs`（`golden_style_ref.png`＋`D-tea-icons-material.jpg`）、新增 `forbiddenStyleRefs`（禁掛 `L`/`K2`/`paper-ui.jpg`/舊版水粉圖）並強化禁止高飽和螢光色之 `negativePrompt`。
+  - 完成 Wave 4 定案概念圖 `K2`（手機 9:16）與 `L`（桌機 16:9）作為版面結構參考。
 - **2026-12-06（`a8ca460`）**：
   - 評估 `xikhar/papercraft`（MIT）並定案全面轉向立體紙雕畫風；重開 Art Gate（`GATE_1_PAPERCRAFT_EXPLORE`），封存舊版水粉 `golden_style_ref_gouache_v1.8.1.png`。
   - 更新 `src/data/art_tokens.json`（`2.0.0-papercraft`）、`docs/03_ART_PAPERDOLL.md`（第 6 節）、`docs/05_UI_HUD_DESIGN_SYSTEM.md`（第 7 節）。
