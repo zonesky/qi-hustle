@@ -39,6 +39,11 @@ Swarm 平行開發時，**嚴禁跨區修改非自身負責路徑的檔案**。�
 * **Agent D（Diorama, Audio & Sandbox）**：必讀 `docs/03_ART_PAPERDOLL.md`、`docs/04_AUDIO_AUTH_DB.md`（第 1～3 節）、`docs/05_UI_HUD_DESIGN_SYSTEM.md`。
 * **Agent E（Cloud & Co-op）**：必讀 `docs/04_AUDIO_AUTH_DB.md`（第 4～5 節）。
 
+### 1.5 跨 Session 進度看板與併行同步紀律（`PROGRESS.md` SSOT）
+* **開工前必讀**：每次新 Session 開始任何開發、改規格或產圖任務前，**必須先讀取根目錄 `PROGRESS.md`**，確認當前目標、進行中認領表與已知踩坑紀錄。
+* **輕量認領與分區寫入**：動工前於 `PROGRESS.md`「進行中認領表」登記負責任務類型、分支／Worktree 與鎖定路徑，並嚴格遵守 1.3 檔案寫入邊界；多 Session 同時改碼時應搭配 `git worktree` 隔離目錄。
+* **實質修改後必更新**：凡完成實質變更（改碼、改規格、產圖／切圖），**必須更新 `PROGRESS.md`** 之勾選狀態、認領表與踩坑紀錄（純問答／查詢無須強制寫入，避免無意義 diff）。
+
 ---
 
 ## 2. 系統與防重構硬性紅線
