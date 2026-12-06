@@ -30,7 +30,7 @@
 ## 2. 分類待辦清單（Backlog by Task Type）
 
 ### 類型 A｜概念定案與 Gate 3 簽核（專屬：`ART_GATE_STATUS.json`, `raw_assets/`）
-- [x] **A1 `[Asset]`**：檢視今晚 21:30 產出的 Wave 4 定案概念圖（`K` 手機版、`L` 桌機版）— 已產出並完成自檢（雙圖 `PASS`，待人工最終簽核）。
+- [x] **A1 `[Asset]`**：檢視今晚 21:30 產出的 Wave 4 定案概念圖（`K2` 重抽手機版、`L` 桌機版）— 已產出並完成自檢（`K2` 已修正檢視條外移與 `L` 同款純圖示工藝，待人工最終簽核）。
 - [ ] **A2 `[Asset]`**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg`（或選定版本）鎖為 `raw_assets/golden_style_ref.png`。
 
 ### 類型 B｜99% 真實紙雕貼圖包產出與切圖管線（專屬：`tools/asset_pipeline.py`, `raw_assets/`, `public/assets/`）
