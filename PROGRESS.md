@@ -34,13 +34,13 @@
 - [x] **A2 `[Asset]`**：確認後更新 `ART_GATE_STATUS.json`（`batchUnlocked: true`、`approvedByHuman: true`）並將 `A-teashop-afternoon.jpg` 鎖為 `raw_assets/golden_style_ref.png`。
 
 ### 類型 B｜99% 真實紙雕貼圖包產出與切圖管線（專屬：`tools/asset_pipeline.py`, `raw_assets/`, `public/assets/`）
-- [ ] **B1 `[Feature]`**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）。
-- [ ] **B2 `[Asset]`**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill）：
-  1. 全域無縫暖宣紙桌面平鋪貼圖（`paper_desk_tile.webp`）
-  2. UI 零件精靈表（木牌匾、紙膠囊、按鈕底板、`⋯` 折角鈕、5 格法寶木架、朱紅垃圾桶回收箱、空白訂單紙卡底板）
-  3. 4 款盤面 Skin 貼圖包（`starter_boba_king` / `dark_alchemy` / `thunder_gambler` / `chill_mart` 之外框 9-slice、單格內凹卡紙、角落掛件）
-  4. 道具與 Spawner `3×3` 精靈表（純平掃 `#FF00FF`，對齊 Wave 1 `D` 質感）
-  5. 盒庭分層資產（無人物純淨茶舖底圖 ＋ 獨立前景家具切件：櫃檯、紅塑膠凳、丹爐 ＋ 含腳底底座的全身顧客紙雕立牌）
+- [x] **B1 `[Feature]`**：強化 `tools/asset_pipeline.py` 新增 `--no-outline` 參數（紙雕自身已帶 `#4A3525` 細切邊，正式紙雕貼圖不應再疊加 2px 粗貼紙外框）— 已通過 `--self-test`。
+- [ ] **B2 `[Asset]`**：產出並切圖真實紙雕貼圖包（全走 $0 免費生圖＋`rembg`＋Despill，鎖定 `golden_style_ref.png`＋`D-tea-icons-material.jpg`）：
+  1. [x] 全域無縫暖宣紙桌面平鋪貼圖（`public/assets/papercraft/ui/paper_desk_tile.webp`）
+  2. [x] UI 零件精靈表（`ui_day_plaque.webp` / `ui_btn_wardrobe.webp` / `ui_btn_recipe.webp` / `ui_btn_more.webp` / `ui_pill_steps.webp` / `ui_pill_coin.webp` / `ui_recycle_tray.webp` / `ui_order_card_bg.webp` / `ui_stamp_deliver.webp`；5 格法寶木架待補）
+  3. [ ] 4 款盤面 Skin 貼圖包（`starter_boba_king` / `dark_alchemy` / `thunder_gambler` / `chill_mart` 之外框 9-slice、單格內凹卡紙、角落掛件）
+  4. [ ] 道具與 Spawner `3×3` 精靈表（[x] 茶飲 Lv.1~6 ＋ 金雪克杯 ＋ 丹爐 ＋ 雷霆波霸；[ ] 煉丹 Lv.1~6 ＋ 其餘黑暗料理）
+  5. [ ] 盒庭分層資產（無人物純淨茶舖底圖 ＋ 獨立前景家具切件：櫃檯、紅塑膠凳、丹爐 ＋ 含腳底底座的全身顧客紙雕立牌；顧客頭身比例已簽核沿用 `H-customer-portraits-sheet.jpg`）
 
 ### 類型 C｜前端 HUD 與雙端版面重構（專屬：`src/components/hud/*`, `src/App.tsx`, `src/data/assetsManifest.ts`）
 - [ ] **C1 `[Feature]`**：重構 `src/components/hud/TopHud.tsx`：手機 2 列緊湊版＋右上 `⋯` 未來功能紙摺展開抽屜、桌機展開分頁，套用真實紙雕 UI 貼圖底板（保留 `Noto Sans TC >= 12px` 與 `tabular-nums`）。
@@ -86,6 +86,10 @@
   - 依目錄邊界下放建立 `src/engine/AGENTS.md`、`src/components/AGENTS.md`、`tools/AGENTS.md`。
   - 於 `.agents/skills/` 建置 5 個按需載入技能：`qi-qa-verify`、`qi-papercraft-asset-pipeline`、`qi-pixijs-diorama`、`qi-game-feel-audio`、`qi-roguelike-balance`（後三者由 `awesome-gamedev-agent-skills` 精選裁剪並本地化）。
   - 升級 `PROGRESS.md` 單一 SSOT，補齊任務類型標籤與 `2.5 岔題記單收件匣（Parked）`。
+- **2026-12-06（B1 `--no-outline` 與 B2 第一批正式紙雕貼圖）**：
+  - 確認 `H-customer-portraits-sheet.jpg` 角色頭身比例定案（波波 Q 版＋顧客 2.5 頭身對比）。
+  - 於 `tools/asset_pipeline.py` 新增 `--no-outline` 參數與自測斷言，通過 `--self-test`（`ASSET_PIPELINE_SELF_TEST_OK`）。
+  - 鎖定 `golden_style_ref.png`（`A`）＋ `D-tea-icons-material.jpg`（`D`）產出並切圖 **B2 第一批共 19 張透明/無縫 WebP**：`paper_desk_tile.webp`、9 張茶飲與工作台（`tea_1..6` / `spawner_tea` / `spawner_alchemy` / `dark_thunder_boba`）、9 張 UI 零件（木牌匾、衣櫃／圖鑑／`⋯` 按鈕、步數／方孔銅錢膠囊、朱紅回收盤、訂單底卡、朱紅交單章），經 QA 雙色底圖檢視無洋紅殘留與白貼紙邊。
 - **2026-12-06（Gate 3 鎖定與 Wave 4 定案：`A2`）**：
   - 人工簽核以 `A-teashop-afternoon.jpg` 鎖定為 `raw_assets/golden_style_ref.png`，更新 `ART_GATE_STATUS.json` 為 `GATE_3_GOLDEN_LOCK`（`batchUnlocked: true`、`approvedByHuman: true`）。
   - 更新 `src/data/art_tokens.json` 鎖定 `styleInputRefs`（`golden_style_ref.png`＋`D-tea-icons-material.jpg`）、新增 `forbiddenStyleRefs`（禁掛 `L`/`K2`/`paper-ui.jpg`/舊版水粉圖）並強化禁止高飽和螢光色之 `negativePrompt`。
