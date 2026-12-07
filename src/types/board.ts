@@ -7,6 +7,19 @@ export type CellTerrain =
 
 export type CellObstacle = 'NONE' | 'WEB' | 'ICE' | 'RUBBLE';
 
+export type ItemTopping = 'boba' | 'iced' | 'thunder' | 'herbal';
+
+export interface ToppingDefinition {
+  id: ItemTopping;
+  name: string;
+  emoji: string;
+  shortLabel: string;
+  description: string;
+  colorHex: string;
+}
+
+export type SpecialBrewSkillId = 'clear_obstacles' | 'restore_steps' | 'thunder_enchant';
+
 export interface GridCoord {
   row: number;
   col: number;
@@ -20,6 +33,8 @@ export interface BoardCell {
   itemId: string | null;
   isLocked: boolean;
   spiritInfused?: boolean;
+  toppings?: ItemTopping[];
+  terrainCooldown?: number;
 }
 
 export interface VoidDecoration {
@@ -116,6 +131,9 @@ export interface DarkRecipeDefinition {
   resultItemId: string;
   bonusAchievementPoints: number;
   flavorText: string;
+  skillId: SpecialBrewSkillId;
+  skillLabel: string;
+  skillDescription: string;
 }
 
 export type OrderSlotType = 'quick' | 'main' | 'bounty';
@@ -135,6 +153,7 @@ export interface CustomerOrder {
   fulfilled: boolean;
   rushStepsLeft?: number;
   rushMult?: number;
+  preferredTopping?: ItemTopping;
 }
 
 export type StarterId =
@@ -220,7 +239,13 @@ export interface JokerDefinition {
 export interface MergeOrSwapResult {
   success: boolean;
   action: 'NONE' | 'MOVE' | 'MERGE' | 'DARK_MERGE' | 'SWAP';
-  reason?: 'INVALID_CELL' | 'LOCKED_CELL' | 'EMPTY_SOURCE' | 'SAME_CELL' | 'PATH_BLOCKED';
+  reason?:
+    | 'INVALID_CELL'
+    | 'LOCKED_CELL'
+    | 'EMPTY_SOURCE'
+    | 'SAME_CELL'
+    | 'PATH_BLOCKED'
+    | 'NO_FREE_MOVES';
   board: BoardCell[][];
   resultItemId: string | null;
   clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
@@ -230,6 +255,11 @@ export interface MergeOrSwapResult {
   darkRecipe: DarkRecipeDefinition | null;
   path?: GridCoord[];
   spiritInfused?: boolean;
+  mergeGroupSize?: number;
+  grantedToppings?: ItemTopping[];
+  usedFreeMove?: boolean;
+  stepCost?: number;
+  extraResultCoord?: GridCoord | null;
   nextComboCount: number;
   comboMult: number;
   mergeScoreDelta: number;
@@ -257,6 +287,12 @@ export interface ScoreBreakdown {
   terrainMult: number;
   feverMult: number;
   rushMult?: number;
+  toppingMult?: number;
+  preferredToppingMatched?: boolean;
+  preferredToppingMult?: number;
+  toppingBonusSteps?: number;
+  toppingBonusGold?: number;
+  toppingBonusFever?: number;
   productMult: number;
   finalMult?: number;
   finalScore: number;
@@ -324,6 +360,7 @@ export interface ActiveRunSnapshot {
   comboCount?: number;
   stepRefundsThisStage?: number;
   feverFreeSpawnsLeft?: number;
+  freeMovesLeft?: number;
   phase: GamePhase;
   updatedAt: number;
 }

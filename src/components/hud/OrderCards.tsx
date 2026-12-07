@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { ITEMS_BY_ID } from '../../data';
+import { ITEMS_BY_ID, TOPPINGS_BY_ID } from '../../data';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { audioManager } from '../../audio/audioManager';
 import { canFulfillOrder, estimateOrderScore, getItemRecipeStats, type OrderScoreEstimate } from '../../engine';
@@ -272,6 +272,26 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
       ? board[draggingFrom.row]?.[draggingFrom.col]?.itemId ?? null
       : null;
 
+  const hasPreferredToppingOnBoard = (order: CustomerOrder) => {
+    if (!order.preferredTopping) return false;
+    const reqIds = new Set(order.requirements.map((r) => r.itemId));
+    for (const row of board) {
+      for (const cell of row) {
+        if (
+          cell.terrain !== 'VOID' &&
+          !cell.isLocked &&
+          cell.obstacle === 'NONE' &&
+          cell.itemId &&
+          reqIds.has(cell.itemId) &&
+          (cell.toppings ?? []).includes(order.preferredTopping)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   const getOrderDropInfo = (order: CustomerOrder) => {
     const isDragHovered = phase === 'DRAGGING' && dragHoveredOrderId === order.id;
     const needsDraggedItem = Boolean(
@@ -412,6 +432,24 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                           <span>懸賞 +{order.bonusChips}</span>
                         </span>
                       )}
+                      {order.preferredTopping && TOPPINGS_BY_ID[order.preferredTopping] && (() => {
+                        const wishDef = TOPPINGS_BY_ID[order.preferredTopping!];
+                        const wishMatched = hasPreferredToppingOnBoard(order);
+                        return (
+                          <span
+                            className={`qh-tag qh-type-tag rounded-full border border-[#4A3525] tabular-nums ${
+                              wishMatched
+                                ? 'bg-[#DDF5D5] text-[#2F6B3D] ring-1 ring-[#5C8D4A]'
+                                : 'bg-[#FFF3C4] text-[#8C5E35]'
+                            }`}
+                          >
+                            <span>
+                              許願 {wishDef.emoji}
+                              {wishDef.name} ×1.4 +1金
+                            </span>
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1 lg:mt-1 lg:gap-1.5">
                       {order.requirements.map((req) => (
@@ -540,6 +578,24 @@ export function OrderCards({ isLandscape = false, compactLevel = 0 }: OrderCards
                           <span>懸賞+{mobilePrimaryOrder.bonusChips}</span>
                         </span>
                       )}
+                      {mobilePrimaryOrder.preferredTopping && TOPPINGS_BY_ID[mobilePrimaryOrder.preferredTopping] && (() => {
+                        const wishDef = TOPPINGS_BY_ID[mobilePrimaryOrder.preferredTopping!];
+                        const wishMatched = hasPreferredToppingOnBoard(mobilePrimaryOrder);
+                        return (
+                          <span
+                            className={`qh-tag qh-type-tag shrink-0 rounded-full border border-[#4A3525] px-1.5 tabular-nums ${
+                              wishMatched
+                                ? 'bg-[#DDF5D5] text-[#2F6B3D] ring-1 ring-[#5C8D4A]'
+                                : 'bg-[#FFF3C4] text-[#8C5E35]'
+                            }`}
+                          >
+                            <span>
+                              許願 {wishDef.emoji}
+                              {wishDef.name} ×1.4 +1金
+                            </span>
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
                       {mobilePrimaryOrder.requirements.map((req) => (

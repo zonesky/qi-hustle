@@ -37,6 +37,7 @@ import {
   rollShopJokers,
   spreadToxicMist,
   tapSpawner,
+  tickBoardTerrainCooldowns,
   triggerAhongFlipTable,
   mergeOrSwapCells,
 } from '../src/engine';
@@ -216,8 +217,10 @@ function chooseRecycleTarget(
 function tryUnblockCorridorMove(
   board: BoardCell[][],
   prng: PrngState,
-  starterId: StarterId
-): { board: BoardCell[][]; prng: PrngState } | null {
+  starterId: StarterId,
+  freeMovesLeft: number,
+  stepsLeft: number
+): { board: BoardCell[][]; prng: PrngState; usedFreeMove: boolean; stepCost: number } | null {
   const unlocked = getPlayableCells(board).filter(
     (c) => c.obstacle === 'NONE' && !c.isLocked && c.itemId !== null && !SPAWNERS_BY_ID[c.itemId]
   );
@@ -253,9 +256,16 @@ function tryUnblockCorridorMove(
           toCol: emptyCell.col,
           prng,
           starterId,
+          freeMovesLeft,
+          stepsLeft,
         });
         if (res.success && findValidMerges(res.board).length > 0) {
-          return { board: res.board, prng: res.prng };
+          return {
+            board: res.board,
+            prng: res.prng,
+            usedFreeMove: Boolean(res.usedFreeMove),
+            stepCost: res.stepCost ?? 0,
+          };
         }
       }
     }
@@ -273,9 +283,16 @@ function tryUnblockCorridorMove(
         toCol: nbr.col,
         prng,
         starterId,
+        freeMovesLeft,
+        stepsLeft,
       });
       if (res.success && findValidMerges(res.board).length > 0) {
-        return { board: res.board, prng: res.prng };
+        return {
+          board: res.board,
+          prng: res.prng,
+          usedFreeMove: Boolean(res.usedFreeMove),
+          stepCost: res.stepCost ?? 0,
+        };
       }
     }
   }
@@ -349,6 +366,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
     let stepsTaken = 0;
     let safetyIter = 0;
     let rearrangesSinceStep = 0;
+    let freeMovesLeft = 3;
 
     while (safetyIter < 500) {
       safetyIter++;
@@ -418,12 +436,14 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
             orders = res.orders;
             prng = res.prng;
             stageScore += res.breakdown.finalScore;
+            stepsLeft += res.breakdown.toppingBonusSteps ?? 0;
+            shopGold += res.breakdown.toppingBonusGold ?? 0;
             comboCount += getOrderComboIncrement(jokers);
             if (comboCount > maxComboThisStage) maxComboThisStage = comboCount;
             if (isFeverActive) {
               feverActionsLeft = Math.max(0, feverActionsLeft - 1);
             } else {
-              feverCharge = Math.min(100, feverCharge + 20);
+              feverCharge = Math.min(100, feverCharge + 20 + (res.breakdown.toppingBonusFever ?? 0));
             }
             continue;
           }
@@ -444,6 +464,8 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
             jokers,
             stepRefundsThisStage,
             feverActive: isFeverActive,
+            freeMovesLeft,
+            stepsLeft,
           });
           if (res.success) {
             board = res.board;
@@ -464,11 +486,22 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         }
 
         // 2b. If no corridor merge is reachable, try moving a blocker or adjacent swap
-        if (rearrangesSinceStep < 2) {
-          const unblocked = tryUnblockCorridorMove(board, prng, starterId);
+        if (rearrangesSinceStep < 2 && (freeMovesLeft > 0 || stepsLeft > 1)) {
+          const unblocked = tryUnblockCorridorMove(
+            board,
+            prng,
+            starterId,
+            freeMovesLeft,
+            stepsLeft
+          );
           if (unblocked) {
             board = unblocked.board;
             prng = unblocked.prng;
+            if (unblocked.usedFreeMove) {
+              freeMovesLeft = Math.max(0, freeMovesLeft - 1);
+            } else if (unblocked.stepCost > 0) {
+              stepsLeft = Math.max(0, stepsLeft - unblocked.stepCost);
+            }
             rearrangesSinceStep++;
             continue;
           }
@@ -553,8 +586,9 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         break;
       }
 
-      board = tapRes.board;
+      board = tickBoardTerrainCooldowns(tapRes.board);
       stepsLeft = tapRes.stepsLeft;
+      freeMovesLeft = 3;
       prdByproductMisses = tapRes.prdByproductMisses;
       if (useFreeFeverSpawn) {
         feverFreeSpawnsLeft--;

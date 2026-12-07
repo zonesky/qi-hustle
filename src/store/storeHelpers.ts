@@ -219,6 +219,7 @@ export interface GameStoreState {
   overdraftStepsUsed: number;
   comboCount: number;
   stepRefundsThisStage: number;
+  freeMovesLeft: number;
 
   // Phase 2 Long-Term Retention Meta State
   unlockedDifficultyTier: number;
@@ -285,6 +286,7 @@ export interface GameStoreState {
   clearInspection: () => void;
   dropItem: (fromRow: number, fromCol: number, toRow: number, toCol: number) => void;
   recycleItem: (row: number, col: number) => void;
+  drinkSpecialBrew: (row: number, col: number) => boolean;
 
   // Order & Joker Actions
   submitOrder: (orderId: string, preferredCell?: GridCoord | null) => void;
@@ -375,6 +377,7 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       comboCount: state.comboCount,
       stepRefundsThisStage: state.stepRefundsThisStage,
       feverFreeSpawnsLeft: state.feverFreeSpawnsLeft,
+      freeMovesLeft: state.freeMovesLeft,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };

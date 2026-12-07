@@ -1,7 +1,10 @@
 import {
+  ALL_TOPPING_IDS,
+  DARK_RECIPES_BY_RESULT_ID,
   ITEMS_BY_ID,
   JOKERS_BY_ID,
   LAYOUTS,
+  MAX_ITEM_TOPPINGS,
   SPAWNERS_BY_ID,
   STAGES_BY_DAY,
   STARTERS_BY_ID,
@@ -16,13 +19,15 @@ import type {
   CellTerrain,
   DarkRecipeDefinition,
   GridCoord,
+  ItemTopping,
   MergeOrSwapResult,
   PrngState,
   ShopBoosterId,
+  SpecialBrewSkillId,
   StageConfig,
   StarterId,
 } from '../types/board';
-import { nextFloat, pickOne } from './prng';
+import { nextFloat, pickOne, shuffleArray } from './prng';
 import {
   calculateMergeComboScore,
   getComboMultiplier,
@@ -113,7 +118,12 @@ function charToCellSpec(ch: string): {
 }
 
 export function cloneBoard(board: BoardCell[][]): BoardCell[][] {
-  return board.map((row) => row.map((cell) => ({ ...cell })));
+  return board.map((row) =>
+    row.map((cell) => ({
+      ...cell,
+      ...(cell.toppings ? { toppings: [...cell.toppings] } : {}),
+    }))
+  );
 }
 
 /**
@@ -543,8 +553,303 @@ export function canMergeItems(
   return { canMerge: false, resultItemId: null, isDarkCuisine: false, darkRecipe: null };
 }
 
+export interface MergeGroupCluster {
+  itemId: string;
+  size: number;
+  groupKind: '3_TO_1' | '5_TO_2';
+  cells: GridCoord[];
+}
+
+function getConnectedSameItemCluster(
+  board: BoardCell[][],
+  startRow: number,
+  startCol: number,
+  itemId: string
+): GridCoord[] {
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+  const visited = new Set<string>([`${startRow},${startCol}`]);
+  const queue: GridCoord[] = [{ row: startRow, col: startCol }];
+  const cluster: GridCoord[] = [{ row: startRow, col: startCol }];
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const [dr, dc] of dirs) {
+      const nr = cur.row + dr;
+      const nc = cur.col + dc;
+      const key = `${nr},${nc}`;
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || visited.has(key)) continue;
+      const cell = board[nr][nc];
+      if (
+        cell.terrain === 'VOID' ||
+        cell.isLocked ||
+        cell.obstacle !== 'NONE' ||
+        cell.itemId !== itemId
+      ) {
+        continue;
+      }
+      visited.add(key);
+      const coord = { row: nr, col: nc };
+      queue.push(coord);
+      cluster.push(coord);
+    }
+  }
+
+  return cluster;
+}
+
 /**
- * Move, merge, dark-merge, or swap two cells. Costs 0 steps.
+ * Find all 4-directionally connected same-item clusters of size >= 3 (excluding VOID, locked, obstacle, spawners, max-level).
+ */
+export function findMergeGroupClusters(board: BoardCell[][]): MergeGroupCluster[] {
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+  const visited = new Set<string>();
+  const clusters: MergeGroupCluster[] = [];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const key = `${r},${c}`;
+      if (visited.has(key)) continue;
+      const cell = board[r][c];
+      if (
+        !cell ||
+        cell.terrain === 'VOID' ||
+        cell.isLocked ||
+        cell.obstacle !== 'NONE' ||
+        !cell.itemId ||
+        SPAWNERS_BY_ID[cell.itemId] ||
+        !getNextMergeItemId(cell.itemId)
+      ) {
+        visited.add(key);
+        continue;
+      }
+
+      const group = getConnectedSameItemCluster(board, r, c, cell.itemId);
+      for (const coord of group) {
+        visited.add(`${coord.row},${coord.col}`);
+      }
+      if (group.length >= 3) {
+        clusters.push({
+          itemId: cell.itemId,
+          size: group.length,
+          groupKind: group.length >= 5 ? '5_TO_2' : '3_TO_1',
+          cells: group,
+        });
+      }
+    }
+  }
+
+  return clusters;
+}
+
+/**
+ * Decrement terrainCooldown by 1 on all cells where terrainCooldown > 0.
+ */
+export function tickBoardTerrainCooldowns(board: BoardCell[][]): BoardCell[][] {
+  let changed = false;
+  const next = board.map((row) =>
+    row.map((cell) => {
+      const cd = cell.terrainCooldown ?? 0;
+      if (cd <= 0) return cell;
+      changed = true;
+      return {
+        ...cell,
+        ...(cell.toppings ? { toppings: [...cell.toppings] } : {}),
+        terrainCooldown: Math.max(0, cd - 1),
+      };
+    })
+  );
+  return changed ? next : board;
+}
+
+export interface ConsumeSpecialBrewResult {
+  success: boolean;
+  reason?: 'INVALID_CELL' | 'NOT_SPECIAL_BREW';
+  skillId?: SpecialBrewSkillId;
+  recipe?: DarkRecipeDefinition;
+  board: BoardCell[][];
+  clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
+  resetTerrains: GridCoord[];
+  bonusSteps: number;
+  refillFreeMoves: boolean;
+  enchantedCells: GridCoord[];
+  bonusFever: number;
+  prng: PrngState;
+}
+
+/**
+ * Consume a cross-line special brew item on the board to trigger its board skill (0 steps).
+ */
+export function consumeSpecialBrewSkill(params: {
+  board: BoardCell[][];
+  row: number;
+  col: number;
+  prng: PrngState;
+}): ConsumeSpecialBrewResult {
+  const { board, row, col, prng } = params;
+  if (!isValidCoord(board, row, col)) {
+    return {
+      success: false,
+      reason: 'INVALID_CELL',
+      board,
+      clearedObstacles: [],
+      resetTerrains: [],
+      bonusSteps: 0,
+      refillFreeMoves: false,
+      enchantedCells: [],
+      bonusFever: 0,
+      prng,
+    };
+  }
+
+  const cell = board[row][col];
+  if (
+    cell.terrain === 'VOID' ||
+    cell.isLocked ||
+    cell.obstacle !== 'NONE' ||
+    !cell.itemId
+  ) {
+    return {
+      success: false,
+      reason: 'INVALID_CELL',
+      board,
+      clearedObstacles: [],
+      resetTerrains: [],
+      bonusSteps: 0,
+      refillFreeMoves: false,
+      enchantedCells: [],
+      bonusFever: 0,
+      prng,
+    };
+  }
+
+  const recipe = DARK_RECIPES_BY_RESULT_ID[cell.itemId];
+  if (!recipe) {
+    return {
+      success: false,
+      reason: 'NOT_SPECIAL_BREW',
+      board,
+      clearedObstacles: [],
+      resetTerrains: [],
+      bonusSteps: 0,
+      refillFreeMoves: false,
+      enchantedCells: [],
+      bonusFever: 0,
+      prng,
+    };
+  }
+
+  const nextBoard = cloneBoard(board);
+  nextBoard[row][col].itemId = null;
+  nextBoard[row][col].spiritInfused = false;
+  nextBoard[row][col].toppings = undefined;
+
+  const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
+  const resetTerrains: GridCoord[] = [];
+  const enchantedCells: GridCoord[] = [];
+  let bonusSteps = 0;
+  let refillFreeMoves = false;
+  let bonusFever = 0;
+  let currentPrng = prng;
+
+  if (recipe.skillId === 'clear_obstacles') {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = row + dr;
+        const nc = col + dc;
+        if (!isValidCoord(nextBoard, nr, nc)) continue;
+        const target = nextBoard[nr][nc];
+        if (target.terrain === 'VOID') continue;
+        if (target.obstacle !== 'NONE') {
+          clearedObstacles.push({ row: nr, col: nc, obstacle: target.obstacle });
+          target.obstacle = 'NONE';
+          target.isLocked = false;
+        }
+        if ((target.terrainCooldown ?? 0) > 0) {
+          target.terrainCooldown = 0;
+          resetTerrains.push({ row: nr, col: nc });
+        }
+      }
+    }
+  } else if (recipe.skillId === 'restore_steps') {
+    bonusSteps = 2;
+    refillFreeMoves = true;
+  } else if (recipe.skillId === 'thunder_enchant') {
+    bonusFever = 25;
+    const candidates = getNeighbors(nextBoard, row, col).filter(
+      (n) =>
+        n.terrain !== 'VOID' &&
+        !n.isLocked &&
+        n.obstacle === 'NONE' &&
+        n.itemId !== null &&
+        !SPAWNERS_BY_ID[n.itemId] &&
+        !(n.toppings ?? []).includes('thunder') &&
+        (n.toppings?.length ?? 0) < MAX_ITEM_TOPPINGS
+    );
+    if (candidates.length > 0) {
+      const shuffled = shuffleArray(currentPrng, candidates);
+      currentPrng = shuffled.nextPrng;
+      const picked = shuffled.items.slice(0, 2);
+      for (const target of picked) {
+        const existing = nextBoard[target.row][target.col].toppings ?? [];
+        nextBoard[target.row][target.col].toppings = appendUniqueToppings(existing, ['thunder']);
+        enchantedCells.push({ row: target.row, col: target.col });
+      }
+    }
+  }
+
+  return {
+    success: true,
+    skillId: recipe.skillId,
+    recipe,
+    board: nextBoard,
+    clearedObstacles,
+    resetTerrains,
+    bonusSteps,
+    refillFreeMoves,
+    enchantedCells,
+    bonusFever,
+    prng: currentPrng,
+  };
+}
+
+function appendUniqueToppings(
+  base: ItemTopping[],
+  additions: readonly ItemTopping[]
+): ItemTopping[] {
+  const result = [...base];
+  for (const t of additions) {
+    if (result.length >= MAX_ITEM_TOPPINGS) break;
+    if (!result.includes(t)) {
+      result.push(t);
+    }
+  }
+  return result;
+}
+
+function getTerrainTopping(terrain: CellTerrain): ItemTopping | null {
+  switch (terrain) {
+    case 'SPIRIT_VEIN':
+      return 'boba';
+    case 'SCORCHED':
+      return 'thunder';
+    case 'TOXIC_MIST':
+      return 'herbal';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Move, merge, dark-merge, or swap two cells.
+ * Direct merges cost 0 steps; pure move/swap uses freeMovesLeft first, then 1 step.
  */
 export function mergeOrSwapCells(params: {
   board: BoardCell[][];
@@ -558,6 +863,9 @@ export function mergeOrSwapCells(params: {
   jokers?: readonly string[];
   stepRefundsThisStage?: number;
   feverActive?: boolean;
+  freeMovesLeft?: number;
+  stepsLeft?: number;
+  maxOverdraftSteps?: number;
 }): MergeOrSwapResult {
   const {
     board,
@@ -571,6 +879,9 @@ export function mergeOrSwapCells(params: {
     jokers = [],
     stepRefundsThisStage = 0,
     feverActive = false,
+    freeMovesLeft = 3,
+    stepsLeft = 999,
+    maxOverdraftSteps = 0,
   } = params;
   const currentComboMult = getComboMultiplier(comboCount, jokers);
   const comboNoopFields = {
@@ -698,13 +1009,34 @@ export function mergeOrSwapCells(params: {
 
   const nextBoard = cloneBoard(board);
 
-  // Move to empty cell (carries existing spiritInfused, never grants new infusion)
+  // Move to empty cell (carries existing spiritInfused & toppings, never grants new infusion)
   if (!toCell.itemId) {
+    const canFreeMove = freeMovesLeft > 0;
+    if (!canFreeMove && stepsLeft <= -maxOverdraftSteps) {
+      return {
+        success: false,
+        action: 'NONE',
+        reason: 'NO_FREE_MOVES',
+        board,
+        resultItemId: null,
+        clearedObstacles: [],
+        quenchedScorched: false,
+        feverDelta: 0,
+        skippedLevel: false,
+        darkRecipe: null,
+        ...comboNoopFields,
+        prng,
+      };
+    }
+
     const carriedInfused = Boolean(fromCell.spiritInfused);
+    const carriedToppings = fromCell.toppings?.slice(0, MAX_ITEM_TOPPINGS);
     nextBoard[toRow][toCol].itemId = fromCell.itemId;
     nextBoard[toRow][toCol].spiritInfused = carriedInfused;
+    nextBoard[toRow][toCol].toppings = carriedToppings?.length ? [...carriedToppings] : undefined;
     nextBoard[fromRow][fromCol].itemId = null;
     nextBoard[fromRow][fromCol].spiritInfused = false;
+    nextBoard[fromRow][fromCol].toppings = undefined;
     return {
       success: true,
       action: 'MOVE',
@@ -717,6 +1049,8 @@ export function mergeOrSwapCells(params: {
       darkRecipe: null,
       path,
       spiritInfused: carriedInfused,
+      usedFreeMove: canFreeMove,
+      stepCost: canFreeMove ? 0 : 1,
       ...comboNoopFields,
       prng,
     };
@@ -770,29 +1104,137 @@ export function mergeOrSwapCells(params: {
       }
     }
 
+    // Detect 3-to-1 / 5-to-2 same-item cluster
+    let mergeGroupSize = 2;
+    const consumedCoords: GridCoord[] = [
+      { row: fromRow, col: fromCol },
+      { row: toRow, col: toCol },
+    ];
+    let extraResultCoord: GridCoord | null = null;
+
+    if (!mergeCheck.isDarkCuisine && fromCell.itemId === toCell.itemId) {
+      const bfsCluster = getConnectedSameItemCluster(board, toRow, toCol, toCell.itemId);
+      const otherNeighbors = bfsCluster
+        .filter(
+          (c) =>
+            !(c.row === fromRow && c.col === fromCol) &&
+            !(c.row === toRow && c.col === toCol)
+        )
+        .sort((a, b) => {
+          const da = Math.abs(a.row - toRow) + Math.abs(a.col - toCol);
+          const db = Math.abs(b.row - toRow) + Math.abs(b.col - toCol);
+          if (da !== db) return da - db;
+          if (a.row !== b.row) return a.row - b.row;
+          return a.col - b.col;
+        });
+      const totalAvailable = 2 + otherNeighbors.length;
+      if (totalAvailable >= 5) {
+        mergeGroupSize = 5;
+        const extras = otherNeighbors.slice(0, 3);
+        consumedCoords.push(...extras);
+        extraResultCoord = extras[0] ?? { row: fromRow, col: fromCol };
+      } else if (totalAvailable >= 3) {
+        mergeGroupSize = 3;
+        consumedCoords.push(otherNeighbors[0]);
+      }
+    }
+
+    const toTerrainReady = (toCell.terrainCooldown ?? 0) === 0;
+    const consumedInfused = consumedCoords.some((c) => Boolean(board[c.row][c.col].spiritInfused));
     const infused = Boolean(
-      fromCell.spiritInfused ||
-        toCell.spiritInfused ||
-        toCell.terrain === 'SPIRIT_VEIN'
+      consumedInfused || (toCell.terrain === 'SPIRIT_VEIN' && toTerrainReady)
     );
+
+    // Inherit toppings from all consumed cells (deduped, max 2)
+    let inheritedToppings: ItemTopping[] = [];
+    for (const coord of consumedCoords) {
+      const cellToppings = board[coord.row][coord.col].toppings ?? [];
+      inheritedToppings = appendUniqueToppings(inheritedToppings, cellToppings);
+    }
+
+    // Clear all consumed cells first
+    for (const coord of consumedCoords) {
+      nextBoard[coord.row][coord.col].itemId = null;
+      nextBoard[coord.row][coord.col].spiritInfused = false;
+      nextBoard[coord.row][coord.col].toppings = undefined;
+    }
+
+    // Clear orthogonal obstacles around merge target (and extra output if 5-merge-2)
+    const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
+    const clearedCoordKeys = new Set<string>();
+    const obstacleCheckOrigins: GridCoord[] = extraResultCoord
+      ? [{ row: toRow, col: toCol }, extraResultCoord]
+      : [{ row: toRow, col: toCol }];
+
+    for (const origin of obstacleCheckOrigins) {
+      for (const neighbor of getNeighbors(nextBoard, origin.row, origin.col)) {
+        const nKey = `${neighbor.row},${neighbor.col}`;
+        if (neighbor.obstacle !== 'NONE' && !clearedCoordKeys.has(nKey)) {
+          clearedCoordKeys.add(nKey);
+          clearedObstacles.push({
+            row: neighbor.row,
+            col: neighbor.col,
+            obstacle: neighbor.obstacle,
+          });
+          nextBoard[neighbor.row][neighbor.col].obstacle = 'NONE';
+          nextBoard[neighbor.row][neighbor.col].isLocked = false;
+        }
+      }
+    }
+
+    const meltedIce = clearedObstacles.some((o) => o.obstacle === 'ICE');
+    const grantedToppings: ItemTopping[] = [];
+
+    // Primary output toppings
+    let primaryToppings = [...inheritedToppings];
+    if (mergeGroupSize >= 3) {
+      const available = ALL_TOPPING_IDS.filter((t) => !primaryToppings.includes(t));
+      if (available.length > 0) {
+        const picked = pickOne(currentPrng, available);
+        currentPrng = picked.nextPrng;
+        if (picked.item) {
+          primaryToppings = appendUniqueToppings(primaryToppings, [picked.item]);
+          grantedToppings.push(picked.item);
+        }
+      }
+    }
+
+    // Terrain topping & cooldown on target cell
+    const terrainTopping = toTerrainReady ? getTerrainTopping(toCell.terrain) : null;
+    if (terrainTopping) {
+      primaryToppings = appendUniqueToppings(primaryToppings, [terrainTopping]);
+      nextBoard[toRow][toCol].terrainCooldown = 3;
+    }
+    if (meltedIce) {
+      primaryToppings = appendUniqueToppings(primaryToppings, ['iced']);
+    }
 
     nextBoard[toRow][toCol].itemId = finalResultId;
     nextBoard[toRow][toCol].spiritInfused = infused;
-    nextBoard[fromRow][fromCol].itemId = null;
-    nextBoard[fromRow][fromCol].spiritInfused = false;
+    nextBoard[toRow][toCol].toppings = primaryToppings.length > 0 ? primaryToppings : undefined;
 
-    // Clear orthogonal obstacles around merge target (excluding VOID)
-    const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
-    for (const neighbor of getNeighbors(nextBoard, toRow, toCol)) {
-      if (neighbor.obstacle !== 'NONE') {
-        clearedObstacles.push({
-          row: neighbor.row,
-          col: neighbor.col,
-          obstacle: neighbor.obstacle,
-        });
-        nextBoard[neighbor.row][neighbor.col].obstacle = 'NONE';
-        nextBoard[neighbor.row][neighbor.col].isLocked = false;
+    // 5-merge-2 second output
+    let secondaryToppings: ItemTopping[] = [];
+    if (mergeGroupSize === 5 && extraResultCoord) {
+      secondaryToppings = [...inheritedToppings];
+      const available2 = ALL_TOPPING_IDS.filter((t) => !secondaryToppings.includes(t));
+      if (available2.length > 0) {
+        const picked2 = pickOne(currentPrng, available2);
+        currentPrng = picked2.nextPrng;
+        if (picked2.item) {
+          secondaryToppings = appendUniqueToppings(secondaryToppings, [picked2.item]);
+          if (!grantedToppings.includes(picked2.item)) {
+            grantedToppings.push(picked2.item);
+          }
+        }
       }
+      if (meltedIce) {
+        secondaryToppings = appendUniqueToppings(secondaryToppings, ['iced']);
+      }
+      nextBoard[extraResultCoord.row][extraResultCoord.col].itemId = finalResultId;
+      nextBoard[extraResultCoord.row][extraResultCoord.col].spiritInfused = infused;
+      nextBoard[extraResultCoord.row][extraResultCoord.col].toppings =
+        secondaryToppings.length > 0 ? secondaryToppings : undefined;
     }
 
     // Quench SCORCHED terrain if tea item is merged onto it
@@ -801,11 +1243,19 @@ export function mergeOrSwapCells(params: {
     const finalItem = ITEMS_BY_ID[finalResultId];
     if (nextBoard[toRow][toCol].terrain === 'SCORCHED' && finalItem?.line === 'tea') {
       nextBoard[toRow][toCol].terrain = 'NORMAL';
+      nextBoard[toRow][toCol].terrainCooldown = 0;
       quenchedScorched = true;
       if (!feverActive) {
         feverDelta += 15;
       }
     }
+
+    // Thunder topping grants +15% fever charge on merge (outside Fever)
+    if (!feverActive && (primaryToppings.includes('thunder') || secondaryToppings.includes('thunder'))) {
+      feverDelta += 15;
+    }
+
+    const groupMergeMult = mergeGroupSize >= 5 ? 1.6 : mergeGroupSize >= 3 ? 1.35 : 1.0;
 
     // Combo score delta
     const mergeScoreRes = calculateMergeComboScore({
@@ -814,6 +1264,8 @@ export function mergeOrSwapCells(params: {
       spiritInfused: infused,
       feverActive,
       jokers,
+      toppings: primaryToppings,
+      groupMergeMult,
     });
 
     // Combo Joker: combo_spawn_item into adjacent empty playable cell
@@ -838,7 +1290,8 @@ export function mergeOrSwapCells(params: {
           const target = picked.item;
           if (target) {
             nextBoard[target.row][target.col].itemId = rule.spawnItemId;
-            nextBoard[target.row][target.col].spiritInfused = target.terrain === 'SPIRIT_VEIN';
+            nextBoard[target.row][target.col].spiritInfused =
+              target.terrain === 'SPIRIT_VEIN' && (target.terrainCooldown ?? 0) === 0;
             spawnedByproducts.push({
               row: target.row,
               col: target.col,
@@ -877,6 +1330,10 @@ export function mergeOrSwapCells(params: {
       darkRecipe: mergeCheck.darkRecipe,
       path,
       spiritInfused: infused,
+      mergeGroupSize,
+      grantedToppings,
+      extraResultCoord,
+      stepCost: 0,
       nextComboCount,
       comboMult: mergeScoreRes.comboMult,
       mergeScoreDelta: mergeScoreRes.score,
@@ -905,10 +1362,32 @@ export function mergeOrSwapCells(params: {
     };
   }
 
+  const canFreeMove = freeMovesLeft > 0;
+  if (!canFreeMove && stepsLeft <= -maxOverdraftSteps) {
+    return {
+      success: false,
+      action: 'NONE',
+      reason: 'NO_FREE_MOVES',
+      board,
+      resultItemId: null,
+      clearedObstacles: [],
+      quenchedScorched: false,
+      feverDelta: 0,
+      skippedLevel: false,
+      darkRecipe: null,
+      ...comboNoopFields,
+      prng,
+    };
+  }
+
+  const fromToppings = fromCell.toppings?.slice(0, MAX_ITEM_TOPPINGS);
+  const toToppings = toCell.toppings?.slice(0, MAX_ITEM_TOPPINGS);
   nextBoard[toRow][toCol].itemId = fromCell.itemId;
   nextBoard[toRow][toCol].spiritInfused = Boolean(fromCell.spiritInfused);
+  nextBoard[toRow][toCol].toppings = fromToppings?.length ? [...fromToppings] : undefined;
   nextBoard[fromRow][fromCol].itemId = toCell.itemId;
   nextBoard[fromRow][fromCol].spiritInfused = Boolean(toCell.spiritInfused);
+  nextBoard[fromRow][fromCol].toppings = toToppings?.length ? [...toToppings] : undefined;
 
   return {
     success: true,
@@ -921,6 +1400,8 @@ export function mergeOrSwapCells(params: {
     skippedLevel: false,
     darkRecipe: null,
     path,
+    usedFreeMove: canFreeMove,
+    stepCost: canFreeMove ? 0 : 1,
     ...comboNoopFields,
     prng,
   };
@@ -975,6 +1456,7 @@ export function recycleCell(board: BoardCell[][], row: number, col: number): Rec
   const recycledItemId = nextBoard[row][col].itemId;
   nextBoard[row][col].itemId = null;
   nextBoard[row][col].spiritInfused = false;
+  nextBoard[row][col].toppings = undefined;
 
   return {
     success: true,
@@ -1024,8 +1506,12 @@ export function applyGravityDrop(board: BoardCell[][]): BoardCell[][] {
       if (foundRow !== -1) {
         nextBoard[writeRow][c].itemId = nextBoard[foundRow][c].itemId;
         nextBoard[writeRow][c].spiritInfused = Boolean(nextBoard[foundRow][c].spiritInfused);
+        nextBoard[writeRow][c].toppings = nextBoard[foundRow][c].toppings
+          ? [...nextBoard[foundRow][c].toppings!]
+          : undefined;
         nextBoard[foundRow][c].itemId = null;
         nextBoard[foundRow][c].spiritInfused = false;
+        nextBoard[foundRow][c].toppings = undefined;
         writeRow--;
       } else {
         writeRow--;
@@ -1062,6 +1548,7 @@ export function remapItemsToNewLayout(params: {
   const retainedItems: Array<{
     itemId: string;
     spiritInfused: boolean;
+    toppings?: ItemTopping[];
     oldRow: number;
     oldCol: number;
   }> = [];
@@ -1072,6 +1559,7 @@ export function remapItemsToNewLayout(params: {
         retainedItems.push({
           itemId: cell.itemId,
           spiritInfused: Boolean(cell.spiritInfused),
+          ...(cell.toppings?.length ? { toppings: [...cell.toppings] } : {}),
           oldRow: r,
           oldCol: c,
         });
@@ -1093,6 +1581,7 @@ export function remapItemsToNewLayout(params: {
     const dest = empty[0];
     nextBoard[dest.row][dest.col].itemId = item.itemId;
     nextBoard[dest.row][dest.col].spiritInfused = item.spiritInfused;
+    nextBoard[dest.row][dest.col].toppings = item.toppings ? [...item.toppings] : undefined;
   }
 
   return {
@@ -1166,15 +1655,22 @@ export function applyAutoMerge(board: BoardCell[][], maxLevel = 3): AutoMergeRes
       if (!nextId) continue;
 
       const nextBoard = cloneBoard(board);
+      const secondReady =
+        second.terrain === 'SPIRIT_VEIN' && (second.terrainCooldown ?? 0) === 0;
       const infused = Boolean(
-        first.spiritInfused ||
-          second.spiritInfused ||
-          second.terrain === 'SPIRIT_VEIN'
+        first.spiritInfused || second.spiritInfused || secondReady
       );
       nextBoard[first.row][first.col].itemId = null;
       nextBoard[first.row][first.col].spiritInfused = false;
+      nextBoard[first.row][first.col].toppings = undefined;
       nextBoard[second.row][second.col].itemId = nextId;
       nextBoard[second.row][second.col].spiritInfused = infused;
+      if (secondReady) {
+        nextBoard[second.row][second.col].terrainCooldown = 3;
+      }
+      const mergedToppings = appendUniqueToppings(first.toppings ?? [], second.toppings ?? []);
+      nextBoard[second.row][second.col].toppings =
+        mergedToppings.length > 0 ? mergedToppings : undefined;
       const upgradedDef = ITEMS_BY_ID[nextId];
 
       return {

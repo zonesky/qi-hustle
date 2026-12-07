@@ -9,6 +9,7 @@ import {
   FEVER_CONFIG,
   applyAutoMerge,
   applyThunderStrike,
+  consumeSpecialBrewSkill,
   getOverdraftConfig,
   mergeOrSwapCells,
   moveGoblin,
@@ -16,6 +17,7 @@ import {
   resolveSpawnerTapCombo,
   spreadToxicMist,
   tapSpawner,
+  tickBoardTerrainCooldowns,
   tickOrderRushTimers,
 } from '../../engine';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
@@ -45,7 +47,7 @@ function runStepTickMechanics(
   day: number,
   starterId: StarterId
 ): StepTickResult {
-  let currentBoard = board;
+  let currentBoard = tickBoardTerrainCooldowns(board);
   let currentPrng = prng;
   let bonusScore = 0;
   const discoveredIds: Array<string | null | undefined> = [];
@@ -131,6 +133,7 @@ export type BoardSlice = Pick<
   | 'clearInspection'
   | 'dropItem'
   | 'recycleItem'
+  | 'drinkSpecialBrew'
   | 'activateFever'
   | 'tickFever'
   | 'endFever'
@@ -284,6 +287,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         feverFreeSpawnsLeft: isFreeFeverSpawn
           ? Math.max(0, state.feverFreeSpawnsLeft - 1)
           : state.feverFreeSpawnsLeft,
+        freeMovesLeft: 3,
         overdraftStepsUsed: res.usedOverdraft
           ? state.overdraftStepsUsed + 1
           : state.overdraftStepsUsed,
@@ -332,6 +336,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     const state = get();
     if (state.phase !== 'DRAGGING' && state.phase !== 'IDLE') return;
 
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
     const res = mergeOrSwapCells({
       board: state.board,
       fromRow,
@@ -344,6 +349,9 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       jokers: state.jokers,
       stepRefundsThisStage: state.stepRefundsThisStage,
       feverActive: state.feverRemainingMs > 0,
+      freeMovesLeft: state.freeMovesLeft,
+      stepsLeft: state.stepsLeft,
+      maxOverdraftSteps,
     });
 
     if (!res.success) {
@@ -354,7 +362,9 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         lastActionToast:
           res.reason === 'PATH_BLOCKED'
             ? '通道受阻！請經由空格移動或先移開阻擋道具'
-            : state.lastActionToast,
+            : res.reason === 'NO_FREE_MOVES'
+              ? '免費整理與步數已用盡！請合成或交付訂單'
+              : state.lastActionToast,
       });
       writeAtomicSnapshot(get());
       get().flushPendingQueue();
@@ -381,11 +391,20 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       audioManager.playSfx('sfx_web_break');
     }
 
-    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+    const moveStepCost = res.stepCost ?? 0;
+    const nextStepsLeft = state.stepsLeft + res.stepRefunded - moveStepCost;
+    const nextFreeMovesLeft = res.usedFreeMove
+      ? Math.max(0, state.freeMovesLeft - 1)
+      : state.freeMovesLeft;
+    const nextOverdraftUsed =
+      moveStepCost > 0 && nextStepsLeft < 0
+        ? state.overdraftStepsUsed + 1
+        : state.overdraftStepsUsed;
+
     const sl = applySoftlockCheck(
       res.board,
       state.orders,
-      state.stepsLeft,
+      nextStepsLeft,
       state.flipTableUsed,
       maxOverdraftSteps
     );
@@ -393,31 +412,43 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     const mergeBadge =
       res.stepRefunded > 0
         ? `退 +${res.stepRefunded} 步!`
-        : res.skippedLevel
-          ? '跳兩階!'
-          : res.spawnedByproducts.length > 0
-            ? '送靈材!'
-            : undefined;
+        : (res.mergeGroupSize ?? 2) >= 5
+          ? '5合2!'
+          : (res.mergeGroupSize ?? 2) >= 3
+            ? '3合1!'
+            : res.skippedLevel
+              ? '跳兩階!'
+              : res.spawnedByproducts.length > 0
+                ? '送靈材!'
+                : undefined;
 
     const toast =
       sl.toast ??
       (res.stepRefunded > 0
         ? `🔥 ${res.nextComboCount} 連擊！阿宏便當退還 +${res.stepRefunded} 步`
-        : res.darkRecipe
-          ? `黑暗料理誕生：${res.darkRecipe.name}！`
-          : res.spiritInfused && isMergeAction
-            ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
-            : res.skippedLevel
-              ? '手搖霸主發威！跳升兩階！'
-              : res.clearedObstacles.length > 0
-                ? '碰撞破除障礙！'
-                : null);
+        : (res.mergeGroupSize ?? 2) >= 5
+          ? '✨ 5合2 群組暴擊！產出 2 件並各獲詞條！'
+          : (res.mergeGroupSize ?? 2) >= 3
+            ? '🫧 3合1 群組強化！獲得新詞條！'
+            : res.darkRecipe
+              ? `黑暗料理誕生：${res.darkRecipe.name}！`
+              : res.spiritInfused && isMergeAction
+                ? '✨ 聚靈充能！成品獲得 ×1.5 靈氣'
+                : res.skippedLevel
+                  ? '手搖霸主發威！跳升兩階！'
+                  : res.clearedObstacles.length > 0
+                    ? '碰撞破除障礙！'
+                    : moveStepCost > 0
+                      ? '整理次數用盡，移動消耗 1 步'
+                      : null);
 
     set({
       board: sl.board,
       prngState: res.prng,
       stageScore: state.stageScore + res.mergeScoreDelta,
-      stepsLeft: state.stepsLeft + res.stepRefunded,
+      stepsLeft: nextStepsLeft,
+      freeMovesLeft: nextFreeMovesLeft,
+      overdraftStepsUsed: nextOverdraftUsed,
       comboCount: res.nextComboCount,
       stepRefundsThisStage: state.stepRefundsThisStage + res.stepRefunded,
       feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
@@ -505,6 +536,74 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
 
     writeAtomicSnapshot(get());
     get().flushPendingQueue();
+  },
+
+  drinkSpecialBrew: (row, col) => {
+    const state = get();
+    if (state.phase !== 'IDLE') return false;
+    const res = consumeSpecialBrewSkill({
+      board: state.board,
+      row,
+      col,
+      prng: state.prngState,
+    });
+    if (!res.success || !res.recipe) return false;
+
+    if (res.skillId === 'thunder_enchant') {
+      audioManager.playSfx('sfx_thunder_zap');
+    } else {
+      audioManager.playSfx('sfx_joker_trigger');
+    }
+
+    const nextStepsLeft = state.stepsLeft + res.bonusSteps;
+    const nextFreeMovesLeft = res.refillFreeMoves ? 3 : state.freeMovesLeft;
+    const nextFeverCharge =
+      state.feverRemainingMs > 0
+        ? state.feverCharge
+        : Math.min(100, state.feverCharge + res.bonusFever);
+
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+    const sl = applySoftlockCheck(
+      res.board,
+      state.orders,
+      nextStepsLeft,
+      state.flipTableUsed,
+      maxOverdraftSteps
+    );
+
+    const skillToast =
+      res.skillId === 'clear_obstacles'
+        ? `🍵 ${res.recipe.skillLabel}！破除 ${res.clearedObstacles.length} 障礙、重置 ${res.resetTerrains.length} 地形`
+        : res.skillId === 'restore_steps'
+          ? `🍵 ${res.recipe.skillLabel}！+${res.bonusSteps} 步並補滿 3 次整理`
+          : `🍵 ${res.recipe.skillLabel}！為 ${res.enchantedCells.length} 件道具附魔 ⚡ 並 +25% 狂熱`;
+
+    set({
+      board: sl.board,
+      prngState: res.prng,
+      stepsLeft: nextStepsLeft,
+      freeMovesLeft: nextFreeMovesLeft,
+      feverCharge: nextFeverCharge,
+      flipTableUsed: sl.flipTableUsed,
+      softlockWarning: sl.softlockWarning,
+      inspectedTarget: null,
+      draggingFrom: null,
+      dragHoveredOrderId: null,
+      highlightedSpawnerId: null,
+      lastActionToast: sl.toast ?? skillToast,
+      phase: 'IDLE',
+    });
+
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
+      return true;
+    }
+
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+    return true;
   },
 
   activateFever: () => {

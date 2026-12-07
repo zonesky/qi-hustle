@@ -26,18 +26,34 @@ export const DAY_GUIDES: GuideEntry[] = [
     day: 1,
     category: 'system',
     icon: '🧭',
-    title: '空格通道路線',
-    description: '拖曳須沿空格連通，相鄰 1 格可互換',
+    title: '空格通道路線與免費整理',
+    description: '每輪有 3 次免費純移動／互換（點工作台重置），超過每移 1 次扣 1 步；直接疊放合成永遠 0 步',
+  },
+  {
+    id: 'system_group_merge',
+    day: 1,
+    category: 'system',
+    icon: '🫧',
+    title: '3合1 / 5合2 群組合成',
+    description: '相鄰同階連通達 3 格或 5 格時疊放自動吸附：3合1 賦予 1 詞條且 ×1.35、5合2 產 2 件並 ×1.6',
   },
 
   // Day 2
+  {
+    id: 'system_toppings',
+    day: 2,
+    category: 'system',
+    icon: '🧊',
+    title: '客製加料詞條與許願',
+    description: '單件上限 2 詞條且向上合成繼承；符合顧客許願詞條可享 ×1.4 靈石＋1 金，不卡死普通交單',
+  },
   {
     id: 'terrain_spirit_vein',
     day: 2,
     category: 'terrain',
     icon: '✨',
     title: '聚靈脈格',
-    description: '在此格上現場合成，成品永久獲得 ×1.5',
+    description: '在此格合成可充能 ×1.5 並沾染 🫧 珍珠，觸發後進入 3 步冷卻',
   },
   {
     id: 'obstacle_rubble',
@@ -103,9 +119,9 @@ export const DAY_GUIDES: GuideEntry[] = [
     id: 'system_dark_cuisine',
     day: 4,
     category: 'system',
-    icon: '💀',
-    title: '黑暗料理',
-    description: '茶飲與煉丹跨產線合成解鎖秘方',
+    icon: '🍹',
+    title: '跨產線特調雙模式',
+    description: '茶飲與煉丹跨產線合成特調：可交單賺靈石，亦可雙擊或點檢視按鈕喝掉發動盤面技能',
   },
 
   // Day 5

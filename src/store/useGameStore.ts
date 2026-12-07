@@ -81,6 +81,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   overdraftStepsUsed: 0,
   comboCount: 0,
   stepRefundsThisStage: 0,
+  freeMovesLeft: 3,
 
   unlockedDifficultyTier: initMeta.unlockedDifficultyTier,
   selectedDifficultyTier: initMeta.selectedDifficultyTier,
