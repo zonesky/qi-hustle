@@ -76,6 +76,9 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-08（`feat/group-merge-interactive-selection`：兩段式 `3合1 / 5合2` 點選選格與確認模式）**：
+  - 於 `src/engine/board.ts`、`src/store/*` 與 `src/components/board/GameBoard.tsx` 實作：點擊 `✨ 3合1` / `✨ 5合2` 後進入明確選取模式（壓暗無關格、已選格標示 `★1` 產出落點與 `✓2..5`、同群組未選格標示虛線框 `+選`），可自由點擊增減替換要消耗的格子，並在固定高度狀態列點擊「確認合成」或「取消」。
+
 - **2026-12-08（`feat/group-merge-preview-and-dual-choice`：精準預覽群組消耗格＋5 格以上提供 `5合2` / `3合1` 雙選擇）**：
   - 於 `src/engine/board.ts` 抽共用 `selectMergeGroupConsumedCells`，讓 `findMergeGroupClusters`（`consumedCells3` / `consumedCells5`）與 `triggerMergeGroupCluster`（新增 `requestedMode?: '3_TO_1' | '5_TO_2'`）100% 同步。
   - 於 `src/store/*` 與 `src/components/board/GameBoard.tsx` 實作：僅高亮實際會被消耗的 3 格或 5 格；相鄰達 5 格以上時於代表格並排顯示 `✨ 5合2` 與 `✨ 3合1` 雙按鈕，懸停即時切換預覽該模式會消耗的格子。

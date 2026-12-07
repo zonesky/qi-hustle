@@ -296,9 +296,11 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const [activeMergeFx, setActiveMergeFx] = useState<typeof lastMergeFx>(null);
   const [boardShake, setBoardShake] = useState(false);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
-  const [hoveredClusterAction, setHoveredClusterAction] = useState<{
-    anchorKey: string;
+  const [groupSelection, setGroupSelection] = useState<{
     mode: '3_TO_1' | '5_TO_2';
+    itemId: string;
+    candidateKeys: string[];
+    selectedCoords: GridCoord[];
   } | null>(null);
 
   // Clean up all per-cell juice timers on unmount
@@ -524,6 +526,31 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
     if (phase !== 'IDLE') {
       clearInspection();
+      return;
+    }
+
+    if (groupSelection) {
+      e.preventDefault();
+      const tapKey = `${cell.row},${cell.col}`;
+      if (!groupSelection.candidateKeys.includes(tapKey)) {
+        setGroupSelection(null);
+        return;
+      }
+      const targetCount = groupSelection.mode === '5_TO_2' ? 5 : 3;
+      const existingIdx = groupSelection.selectedCoords.findIndex(
+        (c) => c.row === cell.row && c.col === cell.col
+      );
+      if (existingIdx >= 0) {
+        setGroupSelection({
+          ...groupSelection,
+          selectedCoords: groupSelection.selectedCoords.filter((_, i) => i !== existingIdx),
+        });
+      } else if (groupSelection.selectedCoords.length < targetCount) {
+        setGroupSelection({
+          ...groupSelection,
+          selectedCoords: [...groupSelection.selectedCoords, { row: cell.row, col: cell.col }],
+        });
+      }
       return;
     }
 
@@ -757,22 +784,32 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       ? DARK_RECIPES_BY_RESULT_ID[inspectedTarget.itemId] ?? null
       : null;
 
+  useEffect(() => {
+    setGroupSelection(null);
+  }, [board, phase, canGroupMerge]);
+
   const mergeGroupMap = useMemo(() => {
     const map = new Map<
       string,
-      { isFive: boolean; isAnchor: boolean; canChooseFive: boolean; willConsume: boolean }
+      {
+        isFive: boolean;
+        isAnchor: boolean;
+        canChooseFive: boolean;
+        willConsume: boolean;
+        itemId: string;
+        candidateKeys: string[];
+        consumedCells3: GridCoord[];
+        consumedCells5: GridCoord[];
+      }
     >();
     if (!canGroupMerge) return map;
     const clusters = findMergeGroupClusters(board);
     for (const cluster of clusters) {
       const anchorKey = `${cluster.anchor.row},${cluster.anchor.col}`;
-      const activeMode =
-        hoveredClusterAction?.anchorKey === anchorKey
-          ? hoveredClusterAction.mode
-          : cluster.groupKind;
-      const isFive = activeMode === '5_TO_2' && cluster.size >= 5;
+      const isFive = cluster.groupKind === '5_TO_2' && cluster.size >= 5;
       const consumedList = isFive ? cluster.consumedCells5 : cluster.consumedCells3;
       const consumedSet = new Set(consumedList.map((c) => `${c.row},${c.col}`));
+      const candidateKeys = cluster.cells.map((c) => `${c.row},${c.col}`);
       for (const coord of cluster.cells) {
         const key = `${coord.row},${coord.col}`;
         const isAnchor = key === anchorKey;
@@ -783,11 +820,15 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
           isAnchor,
           canChooseFive: cluster.size >= 5,
           willConsume,
+          itemId: cluster.itemId,
+          candidateKeys,
+          consumedCells3: cluster.consumedCells3,
+          consumedCells5: cluster.consumedCells5,
         });
       }
     }
     return map;
-  }, [board, canGroupMerge, hoveredClusterAction]);
+  }, [board, canGroupMerge]);
 
   const inspectedCell = inspectedTarget
     ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
@@ -982,14 +1023,56 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-start gap-1.5 overflow-hidden lg:gap-2">
-      {/* 單一固定高度狀態提示 ＋ 連擊整合條 */}
+      {/* 單一固定高度狀態提示 ＋ 連擊整合條（或群組選格確認列） */}
       <div
         className={`flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] px-2.5 shadow-[0_2px_0_#C8AD8D,0_4px_0_#4A3525] lg:h-9 lg:px-3 ${
-          lastActionToast && !inspectedTarget ? 'bg-[#FFF3C4]' : 'bg-[#FFF9EE]'
+          groupSelection
+            ? 'bg-[#FFF3C4]'
+            : lastActionToast && !inspectedTarget
+              ? 'bg-[#FFF3C4]'
+              : 'bg-[#FFF9EE]'
         }`}
       >
         <div className="min-w-0 flex-1">
-          {inspectedDef && inspectedStats && inspectedTarget ? (
+          {groupSelection ? (
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-xs font-black text-[#4A3525] tabular-nums lg:text-sm">
+                {groupSelection.mode === '5_TO_2' ? '✨ 5合2' : '✨ 3合1'}{' '}
+                {groupSelection.selectedCoords.length}/
+                {groupSelection.mode === '5_TO_2' ? 5 : 3}（★產出，點格改選）
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={
+                    groupSelection.selectedCoords.length !==
+                    (groupSelection.mode === '5_TO_2' ? 5 : 3)
+                  }
+                  onClick={() => {
+                    const first = groupSelection.selectedCoords[0];
+                    if (!first) return;
+                    triggerGroupMerge(
+                      first.row,
+                      first.col,
+                      groupSelection.mode,
+                      groupSelection.selectedCoords
+                    );
+                    setGroupSelection(null);
+                  }}
+                  className="qh-sticker-press cursor-pointer rounded-md border border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  確認合成
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGroupSelection(null)}
+                  className="qh-sticker-press cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-xs font-black leading-none text-[#6E4726]"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          ) : inspectedDef && inspectedStats && inspectedTarget ? (
             <div className="qh-type-hud-md flex min-w-0 items-center gap-1.5 truncate">
               <BoardItemSvg assetKey={inspectedDef.assetKey} className="h-5 w-5 shrink-0" />
               <span className="font-black text-[#4A3525]">
@@ -1307,6 +1390,15 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   const terrainCooldown =
                     cell.terrain !== 'NORMAL' ? (cell.terrainCooldown ?? 0) : 0;
                   const mergeGroupInfo = mergeGroupMap.get(cellKey);
+                  const isInGroupSelection = Boolean(groupSelection);
+                  const selectionIndex = groupSelection
+                    ? groupSelection.selectedCoords.findIndex(
+                        (c) => c.row === cell.row && c.col === cell.col
+                      )
+                    : -1;
+                  const isSelectionCandidate = groupSelection
+                    ? groupSelection.candidateKeys.includes(cellKey)
+                    : false;
                   const isSpecialBrewCell = Boolean(
                     cell.itemId && DARK_RECIPES_BY_RESULT_ID[cell.itemId]
                   );
@@ -1380,9 +1472,19 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                       className={`relative flex select-none touch-none items-center justify-center ${terrainCellClass} ${
                         terrainCooldown > 0 ? 'grayscale opacity-75' : ''
                       } ${
+                        isInGroupSelection && !isSelectionCandidate ? 'opacity-40' : ''
+                      } ${
                         isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
                       } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
-                        isBlockedHover
+                        isInGroupSelection
+                          ? selectionIndex >= 0
+                            ? groupSelection?.mode === '5_TO_2'
+                              ? 'ring-3 ring-[#E85D4A] bg-[#FFF3C4]/45'
+                              : 'ring-3 ring-[#2F6B3D] bg-[#E8F5E9]/45'
+                            : isSelectionCandidate
+                              ? 'outline-2 outline-dashed outline-[#4A3525] bg-[#FFF8EE]/35 cursor-pointer'
+                              : ''
+                          : isBlockedHover
                           ? 'ring-2 ring-[#E85D4A]'
                           : isTapSelectedSource
                             ? 'ring-2 ring-[#E85D4A] scale-[1.03]'
@@ -1606,49 +1708,77 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     </div>
                   )}
 
-                  {/* 3合1 / 5合2 群組確認按鈕（浮於 anchor 格上方；5 格以上同時提供 5合2 與 3合1 選擇） */}
-                  {mergeGroupInfo?.isAnchor && cell.itemId && !isBeingDragged && phase === 'IDLE' && (
-                    <div
-                      className={`absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 ${
-                        cell.row === 0 ? 'top-0.5' : '-top-3'
+                  {/* 選取模式徽章（★1/★2 產出格、✓ 消耗格、+選 候選格） */}
+                  {isInGroupSelection && selectionIndex >= 0 && (
+                    <span
+                      className={`pointer-events-none absolute -top-1.5 -right-1.5 z-30 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#4A3525] px-1 text-xs font-black leading-none shadow-sm ${
+                        selectionIndex === 0 || (groupSelection?.mode === '5_TO_2' && selectionIndex === 1)
+                          ? 'bg-[#F4B942] text-[#4A3525]'
+                          : groupSelection?.mode === '5_TO_2'
+                            ? 'bg-[#E85D4A] text-[#FFF8EE]'
+                            : 'bg-[#2F6B3D] text-[#FFF8EE]'
                       }`}
                     >
-                      {mergeGroupInfo.canChooseFive && (
+                      {selectionIndex === 0
+                        ? '★1'
+                        : groupSelection?.mode === '5_TO_2' && selectionIndex === 1
+                          ? '★2'
+                          : `✓${selectionIndex + 1}`}
+                    </span>
+                  )}
+                  {isInGroupSelection && selectionIndex < 0 && isSelectionCandidate && (
+                    <span className="pointer-events-none absolute -top-1.5 -right-1.5 z-30 flex h-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#FFF8EE] px-1 text-xs font-black leading-none text-[#4A3525] shadow-sm">
+                      +選
+                    </span>
+                  )}
+
+                  {/* 3合1 / 5合2 群組選取按鈕（浮於 anchor 格上方；5 格以上同時提供 5合2 與 3合1 選擇） */}
+                  {!groupSelection &&
+                    mergeGroupInfo?.isAnchor &&
+                    cell.itemId &&
+                    !isBeingDragged &&
+                    phase === 'IDLE' && (
+                      <div
+                        className={`absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 ${
+                          cell.row === 0 ? 'top-0.5' : '-top-3'
+                        }`}
+                      >
+                        {mergeGroupInfo.canChooseFive && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setGroupSelection({
+                                mode: '5_TO_2',
+                                itemId: mergeGroupInfo.itemId,
+                                candidateKeys: mergeGroupInfo.candidateKeys,
+                                selectedCoords: mergeGroupInfo.consumedCells5,
+                              });
+                            }}
+                            className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#D94D3B]"
+                          >
+                            ✨ 5合2
+                          </button>
+                        )}
                         <button
                           type="button"
                           onPointerDown={(e) => e.stopPropagation()}
-                          onMouseEnter={() =>
-                            setHoveredClusterAction({ anchorKey: cellKey, mode: '5_TO_2' })
-                          }
-                          onMouseLeave={() => setHoveredClusterAction(null)}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setHoveredClusterAction(null);
-                            triggerGroupMerge(cell.row, cell.col, '5_TO_2');
+                            setGroupSelection({
+                              mode: '3_TO_1',
+                              itemId: mergeGroupInfo.itemId,
+                              candidateKeys: mergeGroupInfo.candidateKeys,
+                              selectedCoords: mergeGroupInfo.consumedCells3,
+                            });
                           }}
-                          className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#D94D3B]"
+                          className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#255731]"
                         >
-                          ✨ 5合2
+                          ✨ 3合1
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onMouseEnter={() =>
-                          setHoveredClusterAction({ anchorKey: cellKey, mode: '3_TO_1' })
-                        }
-                        onMouseLeave={() => setHoveredClusterAction(null)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setHoveredClusterAction(null);
-                          triggerGroupMerge(cell.row, cell.col, '3_TO_1');
-                        }}
-                        className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#255731]"
-                      >
-                        ✨ 3合1
-                      </button>
-                    </div>
-                  )}
+                      </div>
+                    )}
 
                   {/* 通道受阻徽章 */}
                   {isBlockedHover && (

@@ -312,7 +312,12 @@ export interface GameStoreState {
   tapCell: (row: number, col: number) => void;
   clearInspection: () => void;
   dropItem: (fromRow: number, fromCol: number, toRow: number, toCol: number) => void;
-  triggerGroupMerge: (row: number, col: number, mode?: '3_TO_1' | '5_TO_2') => void;
+  triggerGroupMerge: (
+    row: number,
+    col: number,
+    mode?: '3_TO_1' | '5_TO_2',
+    selectedCoords?: readonly GridCoord[]
+  ) => void;
   recycleItem: (row: number, col: number) => void;
   drinkSpecialBrew: (row: number, col: number) => boolean;
 
