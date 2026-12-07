@@ -112,6 +112,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         overdraftStepsUsed: snap.overdraftStepsUsed ?? 0,
         comboCount: snap.comboCount ?? 0,
         stepRefundsThisStage: snap.stepRefundsThisStage ?? 0,
+        feverRemainingMs: 0,
+        feverFreeSpawnsLeft: snap.feverFreeSpawnsLeft ?? 0,
         lastMergeFx: null,
       });
     } catch {
@@ -194,6 +196,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       orders: ord.orders,
       recipeLevels: { tea: 1, alchemy: 1 },
       feverCharge: 0,
+      feverRemainingMs: 0,
+      feverFreeSpawnsLeft: 0,
       stepTickCount: 0,
       flipTableUsed: false,
       prdByproductMisses: 0,

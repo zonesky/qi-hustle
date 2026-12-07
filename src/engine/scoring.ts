@@ -12,19 +12,29 @@ import type {
 import { countEmptyPlayableCells } from './board';
 import { nextFloat } from './prng';
 
+export const FEVER_CONFIG = {
+  durationMs: 8000,
+  maxFreeSpawns: 8,
+  scoreMult: 1.5,
+} as const;
+
 export const COMBO_SCORING_CONFIG = {
-  /** Base multiplier added per combo step after 1-combo (1.0 -> 1.5 -> 2.0 ...) */
-  baseStepMult: 0.5,
+  /** Tier 1 combo step multiplier for combos 1..tier1MaxCombo */
+  tier1StepMult: 0.35,
+  /** Maximum combo count in tier 1 */
+  tier1MaxCombo: 5,
+  /** Tier 2 combo step multiplier for combos > tier1MaxCombo */
+  tier2StepMult: 0.15,
   /** Maximum combo multiplier cap to prevent runaway exponential chains */
-  maxComboMult: 10.0,
+  maxComboMult: 6.0,
   /** Fraction of result item's baseScore awarded directly on merge */
-  mergeBaseScoreFactor: 0.16,
+  mergeBaseScoreFactor: 0.12,
   /** Multiplier applied when merged item is spirit-infused */
   spiritInfusedMult: 1.5,
   /** Multiplier applied when Fever mode is active during merge */
-  feverMergeMult: 2.0,
+  feverMergeMult: FEVER_CONFIG.scoreMult,
   /** Scaling factor for how much comboMult boosts order delivery postMult */
-  orderComboScale: 0.15,
+  orderComboScale: 0.25,
 } as const;
 
 export function getNextComboCount(
@@ -56,7 +66,12 @@ export function getComboMultiplier(
       extraStepMult += rule.extraStepMult;
     }
   }
-  const raw = 1 + Math.max(0, comboCount - 1) * (COMBO_SCORING_CONFIG.baseStepMult + extraStepMult);
+  const tier1Steps = Math.min(Math.max(0, comboCount - 1), COMBO_SCORING_CONFIG.tier1MaxCombo - 1);
+  const tier2Steps = Math.max(0, comboCount - COMBO_SCORING_CONFIG.tier1MaxCombo);
+  const raw =
+    1 +
+    tier1Steps * (COMBO_SCORING_CONFIG.tier1StepMult + extraStepMult) +
+    tier2Steps * (COMBO_SCORING_CONFIG.tier2StepMult + extraStepMult);
   return Number(Math.min(COMBO_SCORING_CONFIG.maxComboMult, raw).toFixed(2));
 }
 
@@ -349,7 +364,7 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     });
   }
 
-  const feverMult = isFeverActive ? 2.0 : 1.0;
+  const feverMult = isFeverActive ? FEVER_CONFIG.scoreMult : 1.0;
   const rushMult =
     order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
       ? order.rushMult
@@ -540,7 +555,7 @@ export function estimateOrderScore(
     }
   }
 
-  const feverMult = isFeverActive ? 2.0 : 1.0;
+  const feverMult = isFeverActive ? FEVER_CONFIG.scoreMult : 1.0;
   const rushMult =
     order.rushMult && order.rushMult > 1 && (order.rushStepsLeft ?? 0) > 0
       ? order.rushMult
@@ -643,10 +658,13 @@ export function calculateStageSettleGold(params: {
   overdraftStepsUsed?: number;
   overdraftPenaltyPerStep?: number;
   overdraftInterestFlat?: number;
+  stageScore?: number;
+  targetScore?: number;
 }): {
   basePay: number;
   stepsBonus: number;
   interest: number;
+  overTargetBonus: number;
   overdraftPenalty: number;
   overdraftInterest: number;
   totalEarned: number;
@@ -655,14 +673,22 @@ export function calculateStageSettleGold(params: {
   const basePay = params.basePay ?? 5;
   const stepsBonus = Math.max(0, Math.floor(params.stepsLeft / 3));
   const interest = Math.min(5, Math.max(0, Math.floor(params.currentGold / 5)));
+  const stageScore = params.stageScore ?? 0;
+  const targetScore = params.targetScore ?? 0;
+  const overTargetBonus =
+    targetScore > 0 && stageScore > targetScore
+      ? Math.min(5, Math.floor(((stageScore - targetScore) / targetScore) / 0.25))
+      : 0;
   const used = Math.max(0, params.overdraftStepsUsed ?? 0);
   const overdraftPenalty = used > 0 ? used * (params.overdraftPenaltyPerStep ?? 0) : 0;
   const overdraftInterest = used > 0 ? (params.overdraftInterestFlat ?? 0) : 0;
-  const totalEarned = basePay + stepsBonus + interest - overdraftPenalty - overdraftInterest;
+  const totalEarned =
+    basePay + stepsBonus + interest + overTargetBonus - overdraftPenalty - overdraftInterest;
   return {
     basePay,
     stepsBonus,
     interest,
+    overTargetBonus,
     overdraftPenalty,
     overdraftInterest,
     totalEarned,

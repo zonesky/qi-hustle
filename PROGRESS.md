@@ -70,10 +70,16 @@
 | 編號 | 任務類型 | 發現來源 | 簡述與影響範圍 | 狀態 |
 |---|---|---|---|---|
 | `P1` | `[Asset]` | 2026-12-07 盤點 | 補齊 `src/data/assetsManifest.ts` 剩餘 28 張紙雕 Placeholder（`starter_*` ×4、`booster_*`/`shop_slot_unlock` ×3、`joker_loan_shark_abacus` ×1、`void_*` ×4、`guide_*` ×4、`bubble_*` ×6、`char_*_base` ×5、`outfit_bobo_nightmarket` ×1）。因 `image-generator` 配額耗盡（HTTP 429，預計 2026-12-09 02:18 +08:00 重置），待重置後以 4 張精靈表批次補齊。 | `OPEN` |
+| `P2` | `[Feature]` | 2026-12-07 盤點 | 核心合成玩法深化（擴充超越 1+1 線性合成的變化性，如茶底＋配料調飲／多階配方樹／空間連鎖）。 | `OPEN` |
 
 ---
 
 ## 3. 已完成紀錄（Completed）
+
+- **2026-12-07（`feat/fever-free-spawn-and-balance`：重構 Fever 免步保連機制、收斂靈石連擊曲線與新增超額業績分紅）**：
+  - 於 `src/engine/scoring.ts`、`src/engine/board.ts`、`src/engine/index.ts` 與 `src/types/board.ts` 匯出 `FEVER_CONFIG = { durationMs: 8000, maxFreeSpawns: 8, scoreMult: 1.5 }`，調整 `COMBO_SCORING_CONFIG` 為分段遞減連擊倍率（1–5 連 `+0.35`、6 連起 `+0.15`、封頂 `6.0x`）、`mergeBaseScoreFactor = 0.12`、`orderComboScale = 0.25`、`feverMergeMult = 1.5` 與交單 `feverMult = 1.5`；`tapSpawner` 支援 `freeSpawn?: boolean`（免檢透支且不扣步），`mergeOrSwapCells` 於 Fever 期間 `feverDelta = 0`；`calculateStageSettleGold` 新增 `overTargetBonus`（每超額 25% +1 金、上限 +5 金）。
+  - 於 `src/store/*` 正交化 Fever 狀態（維持 `phase: 'IDLE'` 不鎖盤面、新增 `feverFreeSpawnsLeft` 與 `tickFever`、移除 `feverTapCell` 直接升級道具行為、前 8 次點工作台免步保連並播 `sfx_shaker_shake`、Fever 期間交單不充能、`checkImmediateSettlement` 於仍有免步與空格時不提前判負、Debug `fever` 跳轉同步）。
+  - 同步更新 `GameBoard.tsx`、`TopHud.tsx`、`App.tsx`、`StageSettleModal.tsx`（顯示超額業績分紅明細）、`guides.ts`、`qiGameBridge.ts`（新增 Fever 免步無自充能與超額分紅上限自檢）與 `tools/balance_sim.ts`（4000 局模擬：Softlock `0.0%`、Day 1–3 `100.0%`、Day 5 `100.0%`、Day 7 `28.5%`、`comboMergeScoreShare: 10.3%`、`KPI CHECK PASSED!`）。
 
 - **2026-12-07（`feat/debug-section-jump-rule`：訂立 Debug 快速跳轉開發規範並補齊全區段一鍵跳轉）**：
   - 新增 `src/types/debug.ts` 與宣告式註冊表 `src/components/debug/debugJumpRegistry.ts`，涵蓋流程（`title`、`starter_select`、`stage_settle_win`、`stage_settle_lose`、`shop`）、玩法（`day_1`、`day_7_boss`、`endless`、`fever`）與功能頁（`gacha`、`recipe_book`、`day_guide`、`art_sandbox`）共 13 個跳轉目標。

@@ -2,14 +2,13 @@ import {
   ITEMS_BY_ID,
   SPAWNERS_BY_ID,
   STARTERS_BY_ID,
-  getNextMergeItemId,
   getStageForDay,
   getTuning,
 } from '../../data';
 import {
+  FEVER_CONFIG,
   applyAutoMerge,
   applyThunderStrike,
-  cloneBoard,
   getOverdraftConfig,
   mergeOrSwapCells,
   moveGoblin,
@@ -133,7 +132,7 @@ export type BoardSlice = Pick<
   | 'dropItem'
   | 'recycleItem'
   | 'activateFever'
-  | 'feverTapCell'
+  | 'tickFever'
   | 'endFever'
 >;
 
@@ -194,6 +193,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     const spawner = SPAWNERS_BY_ID[cell.itemId];
     if (spawner) {
       const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+      const isFreeFeverSpawn = state.feverRemainingMs > 0 && state.feverFreeSpawnsLeft > 0;
       const res = tapSpawner({
         board: state.board,
         row,
@@ -203,6 +203,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         prdByproductMisses: state.prdByproductMisses,
         starterId: state.starterId,
         maxOverdraftSteps,
+        freeSpawn: isFreeFeverSpawn,
       });
 
       if (!res.success) {
@@ -219,7 +220,14 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         return;
       }
 
-      audioManager.playSfx('sfx_item_pickup');
+      if (isFreeFeverSpawn) {
+        audioManager.playSfx('sfx_shaker_shake', { comboStep: 2 });
+        if (state.hapticsEnabled) {
+          audioManager.triggerHaptic(getTuning().hapticPulseMs);
+        }
+      } else {
+        audioManager.playSfx('sfx_item_pickup');
+      }
       const nextTick = state.stepTickCount + 1;
       const tickRes = runStepTickMechanics(
         res.board,
@@ -228,13 +236,16 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         state.day,
         state.starterId
       );
-      const comboTapRes = resolveSpawnerTapCombo({
-        currentCombo: state.comboCount,
-        jokers: state.jokers,
-        prng: tickRes.prng,
-      });
-      const comboToast =
-        state.comboCount > 0 && comboTapRes.preserved
+      const comboTapRes = isFreeFeverSpawn
+        ? { nextComboCount: state.comboCount, preserved: state.comboCount > 0, prng: tickRes.prng }
+        : resolveSpawnerTapCombo({
+            currentCombo: state.comboCount,
+            jokers: state.jokers,
+            prng: tickRes.prng,
+          });
+      const comboToast = isFreeFeverSpawn
+        ? `狂熱免步保連！剩 ${state.feverFreeSpawnsLeft - 1} 次`
+        : state.comboCount > 0 && comboTapRes.preserved
           ? `保連成功！維持 ${comboTapRes.nextComboCount} 連擊`
           : null;
       const nextOrders = tickOrderRushTimers(state.orders);
@@ -270,6 +281,9 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
         stepTickCount: nextTick,
         stageScore: nextStageScore,
         comboCount: comboTapRes.nextComboCount,
+        feverFreeSpawnsLeft: isFreeFeverSpawn
+          ? Math.max(0, state.feverFreeSpawnsLeft - 1)
+          : state.feverFreeSpawnsLeft,
         overdraftStepsUsed: res.usedOverdraft
           ? state.overdraftStepsUsed + 1
           : state.overdraftStepsUsed,
@@ -495,47 +509,40 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
 
   activateFever: () => {
     const state = get();
-    if (state.phase !== 'IDLE' || state.feverCharge < 100) return;
+    if (state.phase !== 'IDLE' || state.feverCharge < 100 || state.feverRemainingMs > 0) return;
     audioManager.playBgm('bgm_fever_shaker', 300);
     set({
-      phase: 'FEVER_ACTIVE',
       feverCharge: 0,
-      feverRemainingMs: 8000,
+      feverRemainingMs: FEVER_CONFIG.durationMs,
+      feverFreeSpawnsLeft: FEVER_CONFIG.maxFreeSpawns,
     });
   },
 
-  feverTapCell: (row, col) => {
+  tickFever: (deltaMs) => {
     const state = get();
-    if (state.phase !== 'FEVER_ACTIVE') return;
-    const cell = state.board[row]?.[col];
-    if (!cell || cell.terrain === 'VOID' || !cell.itemId || cell.isLocked) return;
-    const nextId = getNextMergeItemId(cell.itemId);
-    if (!nextId) return;
-    const nextBoard = cloneBoard(state.board);
-    nextBoard[row][col].itemId = nextId;
-    audioManager.playSfx('sfx_shaker_shake', { comboStep: 2 });
-    if (state.hapticsEnabled) {
-      audioManager.triggerHaptic(getTuning().hapticPulseMs);
+    if (state.feverRemainingMs <= 0) return;
+    const nextMs = Math.max(0, state.feverRemainingMs - deltaMs);
+    if (nextMs <= 0) {
+      get().endFever();
+      return;
     }
-    set({
-      board: nextBoard,
-      stageScore: state.stageScore + 25,
-      discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [nextId]),
-    });
+    set({ feverRemainingMs: nextMs });
   },
 
   endFever: () => {
     const state = get();
-    if (state.phase !== 'FEVER_ACTIVE') return;
+    if (state.feverRemainingMs <= 0) return;
     audioManager.playBgm(resolveStageBgm(state.day), 400);
-    set({ phase: 'IDLE', feverRemainingMs: 0 });
-    const settlePatch = checkImmediateSettlement(get());
-    if (settlePatch) {
-      set(settlePatch);
+    set({ feverRemainingMs: 0, feverFreeSpawnsLeft: 0 });
+    if (get().phase === 'IDLE') {
+      const settlePatch = checkImmediateSettlement(get());
+      if (settlePatch) {
+        set(settlePatch);
+        writeAtomicSnapshot(get());
+        return;
+      }
       writeAtomicSnapshot(get());
-      return;
+      get().flushPendingQueue();
     }
-    writeAtomicSnapshot(get());
-    get().flushPendingQueue();
   },
 });

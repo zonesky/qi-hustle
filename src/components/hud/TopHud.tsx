@@ -3,7 +3,11 @@ import { motion } from 'framer-motion';
 import { useGameStore } from '../../store/useGameStore';
 import { getStageForDay } from '../../data';
 import { getAssetEntry } from '../../data/assetsManifest';
-import { canFulfillOrder, estimateOrderScore } from '../../engine';
+import {
+  FEVER_CONFIG,
+  canFulfillOrder,
+  estimateOrderScore,
+} from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import { AssetIcon } from '../common/AssetIcon';
 import type { CompactLevel } from '../../hooks/useViewportLayout';
@@ -30,7 +34,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const phase = useGameStore((s) => s.phase);
   const unlockedUiFeatures = useGameStore((s) => s.unlockedUiFeatures);
   const activateFever = useGameStore((s) => s.activateFever);
-  const endFever = useGameStore((s) => s.endFever);
+  const tickFever = useGameStore((s) => s.tickFever);
   const resolvingBreakdown = useGameStore((s) => s.resolvingBreakdown);
   const lastScoreBreakdown = useGameStore((s) => s.lastScoreBreakdown);
   const scoreAnimStage = useGameStore((s) => s.scoreAnimStage);
@@ -45,6 +49,7 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const recipeLevels = useGameStore((s) => s.recipeLevels);
   const starterId = useGameStore((s) => s.starterId);
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
+  const feverFreeSpawnsLeft = useGameStore((s) => s.feverFreeSpawnsLeft);
   const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
   const setShowGachaDressing = useGameStore((s) => s.setShowGachaDressing);
   const gachaTickets = useGameStore((s) => s.gachaTickets);
@@ -174,13 +179,17 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
     animKey = `last-${lastScoreBreakdown.finalScore}-${chipsDisplay}-${multDisplay}`;
   }
 
+  const isFeverActive = feverRemainingMs > 0;
   useEffect(() => {
-    if (phase !== 'FEVER_ACTIVE') return;
-    const t = window.setTimeout(() => {
-      endFever();
-    }, 8000);
-    return () => window.clearTimeout(t);
-  }, [phase, endFever]);
+    if (!isFeverActive) return;
+    if (phase === 'STAGE_SETTLE' || phase === 'SHOP_PHASE' || phase === 'TITLE_LOCKED') {
+      return;
+    }
+    const t = window.setInterval(() => {
+      tickFever(100);
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [isFeverActive, phase, tickFever]);
 
   const isTight = compactLevel >= 1;
   const dayPlaquePath = getAssetEntry('ui_day_plaque').path;
@@ -313,21 +322,33 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         {showFever && (
           <button
             type="button"
-            disabled={feverCharge < 100 || phase !== 'IDLE'}
+            disabled={feverCharge < 100 || phase !== 'IDLE' || isFeverActive}
             onClick={() => {
               audioManager.playSfx('sfx_shaker_shake');
               activateFever();
             }}
-            title={feverCharge >= 100 ? '點擊開啟搖搖杯狂熱！' : `雪克能量 ${feverCharge}%`}
+            title={
+              isFeverActive
+                ? '狂熱倒數中（免步保連 ＋ 全業績 ×1.5）'
+                : feverCharge >= 100
+                  ? '點擊開啟搖搖杯狂熱！'
+                  : `雪克能量 ${feverCharge}%`
+            }
             className={`relative flex h-9 min-w-[84px] flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#4A3525] bg-[#6E4A2E] pr-2.5 pl-7 shadow-[inset_0_2px_4px_rgba(74,53,37,0.45),0_3px_0_#4A3525,0_5px_6px_rgba(74,53,37,0.2)] transition-transform active:scale-95 disabled:cursor-default lg:h-10 lg:pl-9 ${
-              feverCharge >= 100 && phase === 'IDLE' ? 'animate-hint-pulse' : ''
+              feverCharge >= 100 && phase === 'IDLE' && !isFeverActive ? 'animate-hint-pulse' : ''
             }`}
           >
             <div
-              className={`absolute inset-y-0 left-0 transition-all duration-300 ${
-                phase === 'FEVER_ACTIVE' ? 'bg-[#E85D4A]' : 'bg-[#E9B949]'
+              className={`absolute inset-y-0 left-0 transition-all duration-100 ${
+                isFeverActive ? 'bg-[#E85D4A]' : 'bg-[#E9B949]'
               }`}
-              style={{ width: `${Math.min(100, feverCharge)}%` }}
+              style={{
+                width: `${
+                  isFeverActive
+                    ? Math.min(100, (feverRemainingMs / FEVER_CONFIG.durationMs) * 100)
+                    : Math.min(100, feverCharge)
+                }%`,
+              }}
             />
             <AssetIcon
               assetKey="spawner_tea"
@@ -335,11 +356,17 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
             />
             <span
               className={`qh-type-hud-md relative z-10 leading-none font-black tabular-nums ${
-                feverCharge >= 55 ? 'text-[#4A3525]' : 'text-[#FFF8EE]'
+                isFeverActive
+                  ? 'text-[#FFF8EE]'
+                  : feverCharge >= 55
+                    ? 'text-[#4A3525]'
+                    : 'text-[#FFF8EE]'
               }`}
             >
-              {phase === 'FEVER_ACTIVE'
-                ? '狂熱!'
+              {isFeverActive
+                ? feverFreeSpawnsLeft > 0
+                  ? `狂熱 ${(feverRemainingMs / 1000).toFixed(1)}s · 免步 ${feverFreeSpawnsLeft}`
+                  : `狂熱 ×1.5 · ${(feverRemainingMs / 1000).toFixed(1)}s`
                 : feverCharge >= 100
                   ? '開搖!'
                   : `${feverCharge}%`}

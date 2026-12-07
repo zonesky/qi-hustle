@@ -251,6 +251,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const comboCount = useGameStore((s) => s.comboCount);
   const jokers = useGameStore((s) => s.jokers);
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
+  const feverFreeSpawnsLeft = useGameStore((s) => s.feverFreeSpawnsLeft);
   const lastMergeFx = useGameStore((s) => s.lastMergeFx);
 
   const startDragging = useGameStore((s) => s.startDragging);
@@ -263,7 +264,6 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
   const setDragHoveredOrderId = useGameStore((s) => s.setDragHoveredOrderId);
   const setActionToast = useGameStore((s) => s.setActionToast);
-  const feverTapCell = useGameStore((s) => s.feverTapCell);
   const setHintPair = useGameStore((s) => s.setHintPair);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -362,12 +362,13 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   }, [lastScoreBreakdown]);
 
   // Micro-shake on Fever activation
+  const isFeverActive = feverRemainingMs > 0;
   useEffect(() => {
-    if (phase !== 'FEVER_ACTIVE') return;
+    if (!isFeverActive) return;
     setBoardShake(true);
     const t = window.setTimeout(() => setBoardShake(false), 240);
     return () => window.clearTimeout(t);
-  }, [phase]);
+  }, [isFeverActive]);
 
   useEffect(() => {
     return subscribeTuning((next) => {
@@ -498,12 +499,6 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     if (cell.terrain === 'VOID') return;
 
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-    if (phase === 'FEVER_ACTIVE') {
-      e.preventDefault();
-      feverTapCell(cell.row, cell.col);
-      return;
-    }
 
     if (phase === 'RESOLVING_MERGE') {
       e.preventDefault();
@@ -1015,6 +1010,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             >
               ✕
             </button>
+          ) : isFeverActive && feverFreeSpawnsLeft > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] tabular-nums">
+              免步剩 {feverFreeSpawnsLeft} 次
+            </span>
           ) : comboCount >= 1 ? (
             <div
               key={comboCount}
@@ -1368,18 +1367,25 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     </span>
                   )}
 
-                  {/* 工作台斷連 / 保連警示角標（2連擊以上顯示） */}
-                  {spawner && comboCount >= 2 && day1CoachStep !== 'spawn' && !isBeingDragged && (
-                    <span
-                      className={`pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] px-1.5 py-0.5 text-xs font-black leading-none shadow-sm tabular-nums ${
-                        preserveChancePct > 0
-                          ? 'bg-[#E8F4DC] text-[#2F6B3D]'
-                          : 'bg-[#E85D4A] text-[#FFF8EE]'
-                      }`}
-                    >
-                      {preserveChancePct > 0 ? `保連${preserveChancePct}%` : '斷連'}
-                    </span>
-                  )}
+                  {/* 工作台狂熱免步 / 斷連 / 保連警示角標 */}
+                  {spawner &&
+                    day1CoachStep !== 'spawn' &&
+                    !isBeingDragged &&
+                    (isFeverActive && feverFreeSpawnsLeft > 0 ? (
+                      <span className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-sm tabular-nums">
+                        免步剩 {feverFreeSpawnsLeft} 次
+                      </span>
+                    ) : comboCount >= 2 ? (
+                      <span
+                        className={`pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] px-1.5 py-0.5 text-xs font-black leading-none shadow-sm tabular-nums ${
+                          preserveChancePct > 0
+                            ? 'bg-[#E8F4DC] text-[#2F6B3D]'
+                            : 'bg-[#E85D4A] text-[#FFF8EE]'
+                        }`}
+                      >
+                        {preserveChancePct > 0 ? `保連${preserveChancePct}%` : '斷連'}
+                      </span>
+                    ) : null)}
 
                   {/* 拖曳懸停可合成預覽角標 */}
                   {(() => {

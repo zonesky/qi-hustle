@@ -49,6 +49,8 @@ export function App() {
     compactLevel === 2 ? (dioramaOverride === null ? true : !dioramaOverride) : false;
 
   const phase = useGameStore((s) => s.phase);
+  const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
+  const isFeverActive = feverRemainingMs > 0;
   const day = useGameStore((s) => s.day);
   const showGachaDressing = useGameStore((s) => s.showGachaDressing);
   const activeEpisode = useGameStore((s) => s.activeEpisode);
@@ -82,14 +84,14 @@ export function App() {
     if (!audioReady && !audioManager.isUnlocked()) return;
     if (showGachaDressing) {
       audioManager.playBgm('bgm_gacha', 400);
-    } else if (phase === 'FEVER_ACTIVE') {
+    } else if (isFeverActive) {
       audioManager.playBgm('bgm_fever_shaker', 300);
     } else if (phase === 'TITLE_LOCKED') {
       audioManager.playBgm('bgm_title', 600);
     } else {
       audioManager.playBgm(resolveStageBgm(day), 600);
     }
-  }, [audioReady, phase, day, showGachaDressing]);
+  }, [audioReady, phase, isFeverActive, day, showGachaDressing]);
 
   // Duck BGM during stage settlement
   useEffect(() => {
@@ -106,7 +108,7 @@ export function App() {
       : null;
 
   const dioramaExpression: ExpressionId =
-    phase === 'FEVER_ACTIVE'
+    isFeverActive
       ? 'rage_shake'
       : activeLine?.expression ?? 'deadpan';
 

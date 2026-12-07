@@ -8,9 +8,11 @@ import {
   type TuningPresetName,
 } from '../../data';
 import {
+  calculateStageSettleGold,
   createPrng,
   mergeOrSwapCells,
   resolveSpawnerTapCombo,
+  tapSpawner,
 } from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
@@ -428,6 +430,96 @@ export function installQiGameBridge(): () => void {
         name: 'debug_jump_registry_valid',
         passed: uniqueJumpIds.size === jumpIds.length && hasAllRequiredJumps,
         detail: `count=${jumpIds.length}, unique=${uniqueJumpIds.size}, hasRequired=${hasAllRequiredJumps}`,
+      });
+
+      const feverTapBoard: BoardCell[][] = [
+        [
+          {
+            row: 0,
+            col: 0,
+            terrain: 'NORMAL',
+            obstacle: 'NONE',
+            itemId: 'spawner_tea',
+            isLocked: false,
+            spiritInfused: false,
+          },
+          {
+            row: 0,
+            col: 1,
+            terrain: 'NORMAL',
+            obstacle: 'NONE',
+            itemId: null,
+            isLocked: false,
+            spiritInfused: false,
+          },
+          {
+            row: 0,
+            col: 2,
+            terrain: 'NORMAL',
+            obstacle: 'NONE',
+            itemId: 'tea_1',
+            isLocked: false,
+            spiritInfused: false,
+          },
+        ],
+      ];
+      const freeSpawnRes = tapSpawner({
+        board: feverTapBoard,
+        row: 0,
+        col: 0,
+        stepsLeft: 0,
+        prng: testPrng,
+        prdByproductMisses: 0,
+        starterId: 'starter_boba_king',
+        freeSpawn: true,
+      });
+      const feverMergeRes = mergeOrSwapCells({
+        board: testBoard,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        comboCount: 3,
+        jokers: [],
+        feverActive: true,
+      });
+      checks.push({
+        name: 'fever_free_spawn_and_no_self_charge',
+        passed:
+          freeSpawnRes.success &&
+          freeSpawnRes.stepsLeft === 0 &&
+          freeSpawnRes.board[0][2].itemId === 'tea_1' &&
+          feverMergeRes.feverDelta === 0,
+        detail: `ok=${freeSpawnRes.success}, steps=${freeSpawnRes.stepsLeft}, item=${freeSpawnRes.board[0][2].itemId}, feverDelta=${feverMergeRes.feverDelta}`,
+      });
+
+      const bonus0 = calculateStageSettleGold({
+        currentGold: 0,
+        stepsLeft: 0,
+        stageScore: 1000,
+        targetScore: 1000,
+      });
+      const bonus1 = calculateStageSettleGold({
+        currentGold: 0,
+        stepsLeft: 0,
+        stageScore: 1250,
+        targetScore: 1000,
+      });
+      const bonusCap = calculateStageSettleGold({
+        currentGold: 0,
+        stepsLeft: 0,
+        stageScore: 3000,
+        targetScore: 1000,
+      });
+      checks.push({
+        name: 'stage_settle_over_target_bonus',
+        passed:
+          bonus0.overTargetBonus === 0 &&
+          bonus1.overTargetBonus === 1 &&
+          bonusCap.overTargetBonus === 5,
+        detail: `b0=${bonus0.overTargetBonus}, b1=${bonus1.overTargetBonus}, bCap=${bonusCap.overTargetBonus}`,
       });
 
       return {
