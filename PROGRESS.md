@@ -75,6 +75,10 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-07（`polish/clean-sfx-and-cozy-bgm`：消除 SFX 削波破音並重編 16 小節耐聽主 BGM）**：
+  - 於 `tools/audio_pipeline.py` 移除 `tanh` 非線性削波改為純線性峰值保護（`peak_limit=0.84`），調整目標響度為 SFX `-14 dBFS` / BGM `-17 dBFS`，並移除 `ui_click`、`item_pickup`、`item_drop`、`merge_pop`、`ice_crack`、`web_break` 與 Karplus 撥弦的刺耳高頻白噪音。
+  - 將 `bgm_shop_day` 重編為 **16 小節（86 BPM、約 44.6 秒無縫循環）** A–A'–B–C 四段式編曲，加入溫潤 Rhodes 電鋼琴和弦、留白竹笛與稀疏古箏點綴；全部 52 筆音檔重新匯出（`2.4M`），通過 `--self-test`。
+
 - **2026-12-07（`polish/papercraft-warm-audio-synth`：升級 `$0` 音色為台味手作紙雕立體聲暖音）**：
   - 於 `tools/audio_pipeline.py` 新增立體聲暖木早期反射（`add_warm_room_stereo`）、Karplus-Strong 撥弦合成（`synth_karplus_plucked`）與紙卡翻摺摩擦質感（`synth_paper_rustle`）。
   - 通過 `--self-test`（`AUDIO_PIPELINE_SELF_TEST_OK`）並重新匯出全部 52 筆 `.webm`/`.mp3`（共 `1,483.5 KB`，`1.6M`）。

@@ -18,8 +18,8 @@ import numpy as np
 from pydub import AudioSegment
 
 SAMPLE_RATE = 48000
-BGM_TARGET_DBFS = -16.0
-SFX_TARGET_DBFS = -10.0
+BGM_TARGET_DBFS = -17.0
+SFX_TARGET_DBFS = -14.0
 
 BGM_IDS: Tuple[str, ...] = (
     "bgm_title",
@@ -83,23 +83,17 @@ def measure_dbfs(samples: np.ndarray) -> float:
 def normalize_dbfs(
     samples: np.ndarray,
     target_dbfs: float,
-    peak_limit: float = 0.92,
+    peak_limit: float = 0.84,
 ) -> np.ndarray:
-    """RMS-normalize signal to target_dbfs with soft-knee peak limiting."""
+    """RMS-normalize signal with pure linear peak limiting (zero clipping distortion)."""
     arr = samples.astype(np.float64, copy=True)
     current_db = measure_dbfs(arr)
     gain = 10.0 ** ((target_dbfs - current_db) / 20.0)
-    arr *= gain
-
     max_abs = float(np.max(np.abs(arr)))
-    if max_abs > peak_limit:
-        # Soft saturation above 0.75 * peak_limit to avoid harsh digital clipping
-        thresh = 0.75 * peak_limit
-        over = np.abs(arr) > thresh
-        sign = np.sign(arr[over])
-        excess = (np.abs(arr[over]) - thresh) / max(peak_limit - thresh, 1e-6)
-        arr[over] = sign * (thresh + (peak_limit - thresh) * np.tanh(excess))
-    return np.clip(arr, -0.98, 0.98).astype(np.float32)
+    if max_abs > 1e-9 and max_abs * gain > peak_limit:
+        gain = peak_limit / max_abs
+    arr *= gain
+    return np.clip(arr, -peak_limit, peak_limit).astype(np.float32)
 
 
 def numpy_to_audio_segment(samples: np.ndarray, sr: int = SAMPLE_RATE) -> AudioSegment:
@@ -231,13 +225,14 @@ def synth_karplus_plucked(
     damping: float = 0.995,
     seed: int = 13,
 ) -> np.ndarray:
-    """Karplus-Strong plucked string with warm wooden body resonance."""
+    """Karplus-Strong plucked string with warm smoothed excitation (zero harsh grit)."""
     n = max(1, int(dur * sr))
     period = max(2, int(round(sr / max(freq, 40.0))))
     rng = _rng(seed)
-    # Softened noise burst for warm nylon/silk string pluck
     exc = rng.normal(0.0, 1.0, period)
-    exc = np.convolve(exc, np.array([0.25, 0.5, 0.25]), mode="same")
+    kernel = np.array([0.25, 0.5, 0.25])
+    for _ in range(5):
+        exc = np.convolve(exc, kernel, mode="same")
     ring = exc.copy()
     out = np.zeros(n, dtype=np.float64)
     idx = 0
@@ -248,19 +243,22 @@ def synth_karplus_plucked(
         ring[idx] = damping * 0.5 * (val + ring[nxt])
         idx = nxt
     t = np.arange(n, dtype=np.float64) / sr
-    env = np.minimum(t / 0.003, 1.0) * np.exp(-t / max(dur * 0.72, 0.08))
+    env = np.minimum(t / 0.005, 1.0) * np.exp(-t / max(dur * 0.72, 0.08))
     return (out * env).astype(np.float64)
 
 
-def synth_paper_rustle(dur: float = 0.06, sr: int = SAMPLE_RATE, seed: int = 23) -> np.ndarray:
-    """Crisp cardstock flick / paper fold texture for papercraft UI."""
+def synth_rhodes_chord(freq: float, dur: float, sr: int = SAMPLE_RATE) -> np.ndarray:
+    """Warm, mellow Rhodes electric piano tone for cozy lo-fi chords."""
     n = max(1, int(dur * sr))
     t = np.arange(n, dtype=np.float64) / sr
-    noise = _rng(seed).normal(0.0, 1.0, n)
-    hp = np.diff(noise, prepend=noise[0])
-    bp = np.convolve(hp, np.array([0.2, 0.6, 0.2]), mode="same")
-    env = np.sin(np.pi * np.clip(t / max(dur, 1e-4), 0.0, 1.0)) ** 1.3
-    return (bp * env * 0.45).astype(np.float64)
+    env = (1.0 - np.exp(-t / 0.018)) * np.exp(-t / max(dur * 0.65, 0.25))
+    bell_atk = np.exp(-t / 0.045)
+    sig = (
+        0.74 * np.sin(2.0 * np.pi * freq * t)
+        + 0.16 * np.sin(2.0 * np.pi * 2.0 * freq * t) * np.exp(-t / 0.35)
+        + 0.06 * np.sin(2.0 * np.pi * 4.0 * freq * t) * bell_atk
+    )
+    return (sig * env * 0.45).astype(np.float64)
 
 
 def synth_guzheng(freq: float, dur: float, sr: int = SAMPLE_RATE, bright: float = 0.6) -> np.ndarray:
@@ -363,20 +361,20 @@ def synth_snare(dur: float = 0.11, sr: int = SAMPLE_RATE, seed: int = 7) -> np.n
     n = int(dur * sr)
     t = np.arange(n, dtype=np.float64) / sr
     noise = _rng(seed).normal(0.0, 1.0, n)
-    # Simple 1-pole highpass-ish diff for crispness
-    hp = np.diff(noise, prepend=noise[0])
-    body = np.sin(2.0 * np.pi * 185.0 * t) * np.exp(-t / 0.025)
-    return (hp * np.exp(-t / 0.032) * 0.42 + body * 0.35).astype(np.float64)
+    # Soft band-limited brush instead of harsh high-pass hiss
+    lp = np.convolve(noise, np.ones(12) / 12.0, mode="same")
+    body = np.sin(2.0 * np.pi * 175.0 * t) * np.exp(-t / 0.028)
+    return (lp * np.exp(-t / 0.036) * 0.28 + body * 0.34).astype(np.float64)
 
 
 def synth_shaker(dur: float = 0.065, sr: int = SAMPLE_RATE, seed: int = 11) -> np.ndarray:
     n = int(dur * sr)
     t = np.arange(n, dtype=np.float64) / sr
     noise = _rng(seed).normal(0.0, 1.0, n)
-    hp = np.diff(noise, prepend=noise[0])
-    hp = np.diff(hp, prepend=hp[0])
-    env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 1.2
-    return (hp * env * 0.22).astype(np.float64)
+    soft = np.convolve(noise, np.ones(8) / 8.0, mode="same")
+    soft = soft - np.convolve(soft, np.ones(24) / 24.0, mode="same")
+    env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 1.4
+    return (soft * env * 0.16).astype(np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -422,39 +420,103 @@ def build_bgm_title() -> np.ndarray:
 
 
 def build_bgm_shop_day() -> np.ndarray:
-    """95 BPM, Taiwanese alley cozy lo-fi + light guzheng plucks."""
-    bpm = 95.0
+    """86 BPM, 16-bar (~44.6s) cozy Taiwanese tea-shop lo-fi (A - A' - B - C)."""
+    bpm = 86.0
     beat = 60.0 / bpm
-    bars = 4
+    bars = 16
     total_beats = bars * 4
     buf = np.zeros(int(total_beats * beat * SAMPLE_RATE), dtype=np.float64)
 
-    # Warm pad chords (Fmaj7 -> G6 -> Em7 -> Am7 feel in pentatonic)
-    pad_roots = [53, 55, 52, 57]
-    for bar_i, midi_r in enumerate(pad_roots):
-        pos = int(bar_i * 4 * beat * SAMPLE_RATE)
-        _place_wrapped(buf, pos, 0.38 * synth_warm_pad(midi_to_hz(midi_r), 3.9 * beat))
-        _place_wrapped(buf, pos, 0.26 * synth_warm_pad(midi_to_hz(midi_r + 7), 3.9 * beat))
-        _place_wrapped(buf, pos, 0.42 * synth_bass(midi_to_hz(midi_r - 12), 1.9 * beat))
-        _place_wrapped(buf, int((bar_i * 4 + 2.5) * beat * SAMPLE_RATE), 0.32 * synth_bass(midi_to_hz(midi_r - 5), 1.2 * beat))
+    # 16-bar chord progression (MIDI root + chord intervals):
+    # A (1-4):  Fmaj7 -> G6 -> Em7 -> Am7
+    # A'(5-8):  Fmaj7 -> G6 -> Em7 -> Am7
+    # B (9-12): Dm7 -> G7 -> Cmaj7 -> A7sus4
+    # C (13-16): Fmaj7 -> Em7 -> Dm7 -> G9
+    progression = [
+        # A
+        (53, (0, 7, 11, 16)),
+        (55, (0, 7, 9, 16)),
+        (52, (0, 7, 10, 15)),
+        (57, (0, 7, 10, 15)),
+        # A'
+        (53, (0, 7, 11, 16)),
+        (55, (0, 7, 9, 16)),
+        (52, (0, 7, 10, 15)),
+        (57, (0, 7, 10, 15)),
+        # B
+        (50, (0, 7, 10, 15)),
+        (55, (0, 7, 10, 16)),
+        (48, (0, 7, 11, 16)),
+        (57, (0, 5, 10, 14)),
+        # C
+        (53, (0, 7, 11, 16)),
+        (52, (0, 7, 10, 15)),
+        (50, (0, 7, 10, 15)),
+        (55, (0, 7, 10, 14)),
+    ]
 
-    # Cozy lo-fi kick / snare / shaker groove
-    for b in range(total_beats):
-        pos = int(b * beat * SAMPLE_RATE)
-        if b % 4 in (0, 2):
-            _place_wrapped(buf, pos, 0.45 * synth_kick(0.18))
-        if b % 4 in (1, 3):
-            _place_wrapped(buf, pos, 0.26 * synth_snare(0.10, seed=b + 1))
-        _place_wrapped(buf, int((b + 0.5) * beat * SAMPLE_RATE), 0.22 * synth_shaker(0.06, seed=b + 30))
+    for bar_i, (root_midi, intervals) in enumerate(progression):
+        bar_start = bar_i * 4.0
+        pos0 = int(bar_start * beat * SAMPLE_RATE)
+        # Warm Rhodes comping on beat 1 and gentle re-strike on beat 3.5
+        for iv in intervals:
+            _place_wrapped(buf, pos0, 0.24 * synth_rhodes_chord(midi_to_hz(root_midi + iv), 2.8 * beat))
+        pos_sync = int((bar_start + 2.5) * beat * SAMPLE_RATE)
+        for iv in intervals[:3]:
+            _place_wrapped(buf, pos_sync, 0.14 * synth_rhodes_chord(midi_to_hz(root_midi + iv), 1.4 * beat))
 
-    # Light guzheng arpeggio motif
-    plucks = [0, 2, 4, 5, 4, 2, 1, 2, 3, 5, 7, 5, 4, 2, 1, 0]
-    for i, deg in enumerate(plucks):
-        b_pos = i * 1.0 + (0.25 if i % 2 == 1 else 0.0)
+        # Warm laid-back bass
+        _place_wrapped(buf, pos0, 0.36 * synth_bass(midi_to_hz(root_midi - 12), 1.8 * beat))
+        _place_wrapped(
+            buf,
+            int((bar_start + 2.5) * beat * SAMPLE_RATE),
+            0.26 * synth_bass(midi_to_hz(root_midi - 5), 1.2 * beat),
+        )
+
+        # Gentle, non-fatiguing lo-fi pulse (soft kick + subtle brush, plenty of air)
+        _place_wrapped(buf, pos0, 0.34 * synth_kick(0.18))
+        _place_wrapped(buf, int((bar_start + 2.0) * beat * SAMPLE_RATE), 0.24 * synth_kick(0.16))
+        _place_wrapped(buf, int((bar_start + 1.0) * beat * SAMPLE_RATE), 0.14 * synth_snare(0.09, seed=bar_i + 10))
+        _place_wrapped(buf, int((bar_start + 3.0) * beat * SAMPLE_RATE), 0.14 * synth_snare(0.09, seed=bar_i + 40))
+
+    # Sparse, lyrical melody with generous breathing space across 16 bars
+    flute_phrases = [
+        # A' (bars 5-8): gentle bamboo flute response
+        (16.0, 4, 1.5), (17.5, 5, 0.5), (18.0, 4, 1.5),
+        (20.0, 2, 1.5), (21.5, 4, 0.5), (22.0, 2, 1.5),
+        (24.0, 1, 1.5), (25.5, 2, 0.5), (26.0, 4, 1.5),
+        (28.0, 5, 2.0), (30.5, 4, 1.0),
+        # C (bars 13-16): warm resolving sigh
+        (48.0, 5, 1.5), (49.5, 4, 0.5), (50.0, 2, 1.8),
+        (52.0, 4, 1.5), (53.5, 2, 0.5), (54.0, 1, 1.8),
+        (56.0, 2, 1.5), (57.5, 1, 0.5), (58.0, 0, 2.5),
+        (61.5, 2, 1.0), (62.5, 4, 1.0),
+    ]
+    for b_pos, deg, dur_b in flute_phrases:
         _place_wrapped(
             buf,
             int(b_pos * beat * SAMPLE_RATE),
-            0.38 * synth_guzheng(penta_hz(deg, 64), 0.65, bright=0.55),
+            0.28 * synth_bamboo_flute(penta_hz(deg, 72), dur_b * beat * 0.9, seed=int(b_pos) + 7),
+        )
+
+    # Light guzheng conversational ornaments in A (bars 1-4) and B (bars 9-12)
+    guzheng_notes = [
+        # A
+        (0.5, 2), (2.0, 4), (3.5, 5),
+        (4.5, 4), (6.0, 2), (7.5, 1),
+        (8.5, 2), (10.0, 4), (11.5, 5),
+        (12.5, 7), (14.5, 5),
+        # B (brighter lift)
+        (32.5, 4), (33.5, 5), (34.5, 7),
+        (36.5, 5), (37.5, 7), (38.5, 9),
+        (40.5, 7), (42.0, 5), (43.5, 4),
+        (44.5, 5), (46.0, 4), (47.0, 2),
+    ]
+    for b_pos, deg in guzheng_notes:
+        _place_wrapped(
+            buf,
+            int(b_pos * beat * SAMPLE_RATE),
+            0.22 * synth_guzheng(penta_hz(deg, 64), 0.75, bright=0.45),
         )
 
     return normalize_dbfs(buf, BGM_TARGET_DBFS)
@@ -590,49 +652,47 @@ def build_sfx_shutter_open() -> np.ndarray:
 
 
 def build_sfx_ui_click() -> np.ndarray:
-    """溫潤木頭＋紙卡輕彈點擊聲: warm woodblock tap + cardstock flick."""
-    wood = synth_woodblock(720.0, 0.065) + 0.35 * synth_woodblock(400.0, 0.065)
-    paper = synth_paper_rustle(0.045, seed=31)
-    n = max(len(wood), len(paper))
-    sig = np.pad(wood, (0, n - len(wood))) + 0.45 * np.pad(paper, (0, n - len(paper)))
+    """溫潤木琴輕點聲: clean rounded wooden marimba tap (zero noise)."""
+    dur = 0.058
+    n = int(dur * SAMPLE_RATE)
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    env = (1.0 - np.exp(-t / 0.002)) * np.exp(-t / 0.015)
+    sig = (0.82 * np.sin(2.0 * np.pi * 680.0 * t) + 0.18 * np.sin(2.0 * np.pi * 1360.0 * t)) * env
     return normalize_dbfs(sig, SFX_TARGET_DBFS)
 
 
 def build_sfx_item_pickup() -> np.ndarray:
-    """紙卡輕掀＋微氣泡吸起聲: cardstock lift + light upward bubble chirp."""
-    dur = 0.095
+    """輕柔氣泡吸起聲: smooth upward water-drop chirp (zero noise)."""
+    dur = 0.09
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
-    freq = 360.0 + 520.0 * (t / dur) ** 0.8
+    freq = 390.0 + 420.0 * (t / dur) ** 0.85
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
-    env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.032)
-    paper = synth_paper_rustle(0.065, seed=41)
-    sig = np.sin(phase) * env + 0.4 * np.pad(paper, (0, n - len(paper)))
-    return normalize_dbfs(sig, SFX_TARGET_DBFS)
+    env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.03)
+    return normalize_dbfs(np.sin(phase) * env, SFX_TARGET_DBFS)
 
 
 def build_sfx_item_drop() -> np.ndarray:
-    """紙卡放回木盤悶敲聲: soft wooden thud + cardstock settle."""
-    dur = 0.11
+    """放回木盤圓潤悶敲聲: soft rounded wooden thud (zero noise)."""
+    dur = 0.10
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
-    freq = 240.0 * np.exp(-t / 0.03) + 110.0
+    freq = 220.0 * np.exp(-t / 0.028) + 115.0
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
-    env = np.exp(-t / 0.025)
-    paper = synth_paper_rustle(0.055, seed=51)
-    sig = np.sin(phase) * env + 0.35 * synth_woodblock(460.0, dur) + 0.3 * np.pad(paper, (0, n - len(paper)))
-    return normalize_dbfs(sig, SFX_TARGET_DBFS)
+    env = (1.0 - np.exp(-t / 0.003)) * np.exp(-t / 0.025)
+    return normalize_dbfs(np.sin(phase) * env + 0.22 * synth_woodblock(440.0, dur), SFX_TARGET_DBFS)
 
 
 def build_sfx_merge_pop() -> np.ndarray:
-    """合併成功「啵！」(支援動態升調): warm wooden bubble pop + plucked chime."""
-    dur = 0.19
+    """合併成功「啵！」(支援動態升調): crystal-clear bubble pop + warm chime."""
+    dur = 0.20
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
-    freq = 420.0 + 640.0 * (1.0 - np.exp(-t / 0.03))
+    freq = 440.0 + 580.0 * (1.0 - np.exp(-t / 0.028))
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
-    pop = np.sin(phase) * np.exp(-t / 0.045)
-    chime = synth_bell(1046.5, dur) * 0.38 + synth_guzheng(1046.5, dur, bright=0.7) * 0.32
+    pop_env = (1.0 - np.exp(-t / 0.003)) * np.exp(-t / 0.042)
+    pop = np.sin(phase) * pop_env
+    chime = synth_bell(1046.5, dur) * 0.42
     return normalize_dbfs(pop + chime, SFX_TARGET_DBFS)
 
 
@@ -661,26 +721,24 @@ def build_sfx_dark_recipe() -> np.ndarray:
 
 
 def build_sfx_web_break() -> np.ndarray:
-    """蜘蛛網撕裂聲: crisp filtered noise rip."""
-    dur = 0.22
+    """蜘蛛網輕脆彈開聲: soft band-limited brush snap + light pluck."""
+    dur = 0.20
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
     noise = _rng(202).normal(0.0, 1.0, n)
-    hp = np.diff(noise, prepend=noise[0])
-    env = np.exp(-t / 0.055) * (0.6 + 0.4 * np.sin(2.0 * np.pi * 32.0 * t))
-    return normalize_dbfs(hp * env, SFX_TARGET_DBFS)
+    smooth = np.convolve(noise, np.ones(16) / 16.0, mode="same")
+    env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.05)
+    pluck = 0.4 * synth_woodblock(640.0, dur)
+    return normalize_dbfs(smooth * env * 0.65 + pluck, SFX_TARGET_DBFS)
 
 
 def build_sfx_ice_crack() -> np.ndarray:
-    """冰封格敲碎聲: crystalline crack + high glass chime."""
+    """冰封格清脆敲碎聲: pure crystalline bell crack (zero harsh static)."""
     dur = 0.26
-    n = int(dur * SAMPLE_RATE)
-    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
-    noise = np.diff(_rng(303).normal(0.0, 1.0, n), prepend=0.0) * np.exp(-t / 0.025)
-    c1 = synth_bell(2349.3, 0.20)
-    c2 = synth_bell(3136.0, 0.16)
-    buf = noise * 0.55 + np.pad(c1, (0, n - len(c1))) * 0.5
-    _place_linear(buf, int(0.03 * SAMPLE_RATE), c2 * 0.45)
+    buf = np.zeros(int(dur * SAMPLE_RATE), dtype=np.float64)
+    _place_linear(buf, 0, 0.45 * synth_woodblock(1480.0, 0.07))
+    _place_linear(buf, 0, 0.65 * synth_bell(2349.3, 0.22))
+    _place_linear(buf, int(0.03 * SAMPLE_RATE), 0.55 * synth_bell(3136.0, 0.18))
     return normalize_dbfs(buf, SFX_TARGET_DBFS)
 
 
@@ -844,9 +902,12 @@ def run_self_test() -> None:
         tmp_dir = Path(tmp)
         mono = build_sfx_store_chime()
         clip = normalize_dbfs(add_warm_room_stereo(mono, width_ms=16.0, wet=0.22, is_loop=False), SFX_TARGET_DBFS)
+        peak = float(np.max(np.abs(clip)))
+        if peak > 0.86:
+            raise AssertionError(f"Expected peak <= 0.86 (no clipping), got {peak:.3f}")
         db = measure_dbfs(clip)
-        if abs(db - SFX_TARGET_DBFS) > 2.0:
-            raise AssertionError(f"Expected ~{SFX_TARGET_DBFS} dBFS, got {db:.2f} dBFS")
+        if db > SFX_TARGET_DBFS + 2.0 or db < SFX_TARGET_DBFS - 10.0:
+            raise AssertionError(f"Unexpected loudness {db:.2f} dBFS")
 
         webm_p, mp3_p = export_dual_format(clip, tmp_dir, "self_test_clip", is_bgm=False)
         if not webm_p.exists() or webm_p.stat().st_size <= 0:
