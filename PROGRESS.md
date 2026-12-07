@@ -76,6 +76,9 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-08（`fix/board-resize-on-drag`：修復拖曳材料時實戰小教練條卸載導致盤面跳動變大）**：
+  - 於 `src/components/board/GameBoard.tsx` 將 `activeCoachMission` 顯示條件從 `phase === 'IDLE'` 放寬為所有盤面遊玩階段（`IDLE` / `DRAGGING` / `RESOLVING_MERGE` / `ENV_TICK` / `FEVER_ACTIVE`），消除拖曳與合併期間 `containerRef` 高度變化觸發的盤面縮放跳動，通過 `qa:ui`、`build` 與 `qa:playtest`。
+
 - **2026-12-08（`feat/group-merge-confirm-and-daily-coach`：分離 `2合1` 與 `3合1 / 5合2` 確認按鈕＋Day 1–4 漸進式解鎖與實戰小教練條）**：
   - 於 `src/types/board.ts`、`src/data/stages.ts` 與 `src/data/guides.ts` 新增 `group_merge_3_5`、`toppings_system`、`special_brew_skills` 功能旗標，調整 Day 1–4 漸進式解鎖順序與 `DAY_GUIDES`（含 `visualFormula` 步驟公式），並新增 `DAY_COACH_MISSIONS` 實戰任務。
   - 於 `src/engine/board.ts` 與 `src/engine/index.ts` 將 `mergeOrSwapCells` 改為精準 `2合1`（含 `allowToppings` 門檻），新增 `triggerMergeGroupCluster` 專責 `3合1` / `5合2` 群組大合成，並於 `findMergeGroupClusters` 計算 `anchor` 格位。

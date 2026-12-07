@@ -939,7 +939,13 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   }, [day, stageScore, phase, board, orders]);
 
   const activeCoachMission = useMemo(() => {
-    if (phase !== 'IDLE' || coachDismissedForRun || coachCompletedDays.includes(day)) {
+    const isBoardPlayPhase =
+      phase === 'IDLE' ||
+      phase === 'DRAGGING' ||
+      phase === 'RESOLVING_MERGE' ||
+      phase === 'ENV_TICK' ||
+      phase === 'FEVER_ACTIVE';
+    if (!isBoardPlayPhase || coachDismissedForRun || coachCompletedDays.includes(day)) {
       return null;
     }
     const mission = DAY_COACH_MISSIONS[day];
