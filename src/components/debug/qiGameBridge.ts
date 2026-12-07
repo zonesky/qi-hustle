@@ -9,10 +9,12 @@ import {
 } from '../../data';
 import {
   calculateStageSettleGold,
+  consumeSpecialBrewSkill,
   createPrng,
   mergeOrSwapCells,
   resolveSpawnerTapCombo,
   tapSpawner,
+  tickBoardTerrainCooldowns,
 } from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
@@ -520,6 +522,150 @@ export function installQiGameBridge(): () => void {
           bonus1.overTargetBonus === 1 &&
           bonusCap.overTargetBonus === 5,
         detail: `b0=${bonus0.overTargetBonus}, b1=${bonus1.overTargetBonus}, bCap=${bonusCap.overTargetBonus}`,
+      });
+
+      // P2-1: 3-merge-1 topping grant & 5-merge-2 dual output
+      const makeEmptyGrid = (rows = 3, cols = 5): BoardCell[][] =>
+        Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: cols }, (_, c) => ({
+            row: r,
+            col: c,
+            terrain: 'NORMAL' as const,
+            obstacle: 'NONE' as const,
+            itemId: null,
+            isLocked: false,
+          }))
+        );
+
+      const g3 = makeEmptyGrid(3, 3);
+      g3[0][0].itemId = 'tea_1';
+      g3[0][1].itemId = 'tea_1';
+      g3[0][2].itemId = 'tea_1';
+      const merge3Res = mergeOrSwapCells({
+        board: g3,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+      });
+      const g5 = makeEmptyGrid(3, 5);
+      for (let c = 0; c < 5; c++) g5[0][c].itemId = 'tea_1';
+      const merge5Res = mergeOrSwapCells({
+        board: g5,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 2,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+      });
+      const merge5Outputs = merge5Res.board[0].filter((c) => c.itemId !== null).length;
+      checks.push({
+        name: 'p2_group_merge_toppings',
+        passed:
+          merge3Res.success &&
+          merge3Res.mergeGroupSize === 3 &&
+          (merge3Res.board[0][1].toppings?.length ?? 0) >= 1 &&
+          merge5Res.success &&
+          merge5Res.mergeGroupSize === 5 &&
+          merge5Outputs === 2,
+        detail: `m3Size=${merge3Res.mergeGroupSize}, m3Toppings=${merge3Res.board[0][1].toppings?.length ?? 0}, m5Outputs=${merge5Outputs}`,
+      });
+
+      // P2-2: Special terrain cooldown = 3 & tickBoardTerrainCooldowns decrement
+      const gTerrain = makeEmptyGrid(2, 2);
+      gTerrain[0][0].itemId = 'tea_1';
+      gTerrain[0][1].itemId = 'tea_1';
+      gTerrain[0][1].terrain = 'SPIRIT_VEIN';
+      const terrainMerge = mergeOrSwapCells({
+        board: gTerrain,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+      });
+      const cdAfterMerge = terrainMerge.board[0][1].terrainCooldown ?? 0;
+      const tickedBoard = tickBoardTerrainCooldowns(terrainMerge.board);
+      const cdAfterTick = tickedBoard[0][1].terrainCooldown ?? 0;
+      checks.push({
+        name: 'p2_terrain_cooldown_tick',
+        passed: cdAfterMerge === 3 && cdAfterTick === 2,
+        detail: `afterMerge=${cdAfterMerge}, afterTick=${cdAfterTick}`,
+      });
+
+      // P2-3: Free moves (3) exhausted -> stepCost = 1
+      const gMove = makeEmptyGrid(2, 2);
+      gMove[0][0].itemId = 'tea_1';
+      const freeMoveRes = mergeOrSwapCells({
+        board: gMove,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        freeMovesLeft: 3,
+        stepsLeft: 5,
+      });
+      const paidMoveRes = mergeOrSwapCells({
+        board: gMove,
+        fromRow: 0,
+        fromCol: 0,
+        toRow: 0,
+        toCol: 1,
+        prng: testPrng,
+        starterId: 'starter_boba_king',
+        freeMovesLeft: 0,
+        stepsLeft: 5,
+      });
+      checks.push({
+        name: 'p2_free_moves_limit',
+        passed:
+          freeMoveRes.success &&
+          freeMoveRes.usedFreeMove === true &&
+          freeMoveRes.stepCost === 0 &&
+          paidMoveRes.success &&
+          paidMoveRes.usedFreeMove === false &&
+          paidMoveRes.stepCost === 1,
+        detail: `freeCost=${freeMoveRes.stepCost}, paidCost=${paidMoveRes.stepCost}`,
+      });
+
+      // P2-4: Special brew 3 skills (clear_obstacles, restore_steps, thunder_enchant)
+      const gBrew = makeEmptyGrid(3, 3);
+      gBrew[1][1].itemId = 'dark_scalp_tea';
+      gBrew[0][0].obstacle = 'ICE';
+      gBrew[0][0].isLocked = true;
+      gBrew[0][1].terrain = 'SPIRIT_VEIN';
+      gBrew[0][1].terrainCooldown = 2;
+      const skill1 = consumeSpecialBrewSkill({ board: gBrew, row: 1, col: 1, prng: testPrng });
+
+      const gBrew2 = makeEmptyGrid(2, 2);
+      gBrew2[0][0].itemId = 'dark_stinky_elixir';
+      const skill2 = consumeSpecialBrewSkill({ board: gBrew2, row: 0, col: 0, prng: testPrng });
+
+      const gBrew3 = makeEmptyGrid(3, 3);
+      gBrew3[1][1].itemId = 'dark_thunder_boba';
+      gBrew3[0][1].itemId = 'tea_1';
+      gBrew3[2][1].itemId = 'alchemy_1';
+      const skill3 = consumeSpecialBrewSkill({ board: gBrew3, row: 1, col: 1, prng: testPrng });
+
+      checks.push({
+        name: 'p2_special_brew_skills',
+        passed:
+          skill1.success &&
+          skill1.clearedObstacles.length === 1 &&
+          skill1.resetTerrains.length === 1 &&
+          skill2.success &&
+          skill2.bonusSteps === 2 &&
+          skill2.refillFreeMoves &&
+          skill3.success &&
+          skill3.bonusFever === 25 &&
+          skill3.enchantedCells.length === 2,
+        detail: `s1Obs=${skill1.clearedObstacles.length}, s2Steps=${skill2.bonusSteps}, s3Enchant=${skill3.enchantedCells.length}`,
       });
 
       return {

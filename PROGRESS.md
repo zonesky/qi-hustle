@@ -70,11 +70,16 @@
 | 編號 | 任務類型 | 發現來源 | 簡述與影響範圍 | 狀態 |
 |---|---|---|---|---|
 | `P1` | `[Asset]` | 2026-12-07 盤點 | 補齊 `src/data/assetsManifest.ts` 剩餘 28 張紙雕 Placeholder（`starter_*` ×4、`booster_*`/`shop_slot_unlock` ×3、`joker_loan_shark_abacus` ×1、`void_*` ×4、`guide_*` ×4、`bubble_*` ×6、`char_*_base` ×5、`outfit_bobo_nightmarket` ×1）。因 `image-generator` 配額耗盡（HTTP 429，預計 2026-12-09 02:18 +08:00 重置），待重置後以 4 張精靈表批次補齊。 | `OPEN` |
-| `P2` | `[Feature]` | 2026-12-07 盤點 | 核心合成玩法深化（擴充超越 1+1 線性合成的變化性，如茶底＋配料調飲／多階配方樹／空間連鎖）。 | `OPEN` |
+| `P2` | `[Feature]` | 2026-12-07 盤點 | 核心合成玩法深化（擴充超越 1+1 線性合成的變化性，如茶底＋配料調飲／多階配方樹／空間連鎖）。 | `DONE` |
 
 ---
 
 ## 3. 已完成紀錄（Completed）
+
+- **2026-12-08（`P2` 核心合成玩法深化：`3合1/5合2`、加料詞條與許願、雙模式特調、地形冷卻與免費整理次數）**：
+  - 於 `src/types/board.ts`、`src/data/toppings.ts`、`src/data/recipes.ts`、`src/data/guides.ts` 新增 `ItemTopping`（`boba`/`iced`/`thunder`/`herbal`）、`SpecialBrewSkillId`（`clear_obstacles`/`restore_steps`/`thunder_enchant`）、`terrainCooldown`、`freeMovesLeft` 與詞條計分欄位。
+  - 於 `src/engine/board.ts`、`src/engine/scoring.ts`、`src/engine/orders.ts` 實作 `findMergeGroupClusters`（3合1 賦予詞條 `×1.35` / 5合2 雙產出 `×1.6`）、單件上限 2 詞條向上繼承與地形／融冰沾染、特殊地形 3 步冷卻與 `tickBoardTerrainCooldowns` 遞減、`consumeSpecialBrewSkill` 3 種盤面技能、Day >= 2 訂單 45% 許願詞條（`×1.4 +1金`）以及免費整理 3 次後改扣 1 步。
+  - 於 `src/store/*`、`GameBoard.tsx`、`OrderCards.tsx`、`qiGameBridge.ts` 與 `tools/balance_sim.ts` 完成狀態持久化、詞條徽章／冷卻角標／3合5合高亮／`整理 {freeMovesLeft}/3`／`🍹 喝掉發動技能` 按鈕與雙擊發動，並通過 `qa:ui`（0 violations）、`build`、`balance_sim`（4000 runs `KPI CHECK PASSED!`）與 `qa:playtest`（15 項自檢與 5 組 UI Audit 全過）。
 
 - **2026-12-07（`feat/fever-free-spawn-and-balance`：重構 Fever 免步保連機制、收斂靈石連擊曲線與新增超額業績分紅）**：
   - 於 `src/engine/scoring.ts`、`src/engine/board.ts`、`src/engine/index.ts` 與 `src/types/board.ts` 匯出 `FEVER_CONFIG = { durationMs: 8000, maxFreeSpawns: 8, scoreMult: 1.5 }`，調整 `COMBO_SCORING_CONFIG` 為分段遞減連擊倍率（1–5 連 `+0.35`、6 連起 `+0.15`、封頂 `6.0x`）、`mergeBaseScoreFactor = 0.12`、`orderComboScale = 0.25`、`feverMergeMult = 1.5` 與交單 `feverMult = 1.5`；`tapSpawner` 支援 `freeSpawn?: boolean`（免檢透支且不扣步），`mergeOrSwapCells` 於 Fever 期間 `feverDelta = 0`；`calculateStageSettleGold` 新增 `overTargetBonus`（每超額 25% +1 金、上限 +5 金）。

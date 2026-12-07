@@ -148,6 +148,14 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       get().flushPendingQueue();
     };
 
+    const bonusSteps = breakdown.toppingBonusSteps ?? 0;
+    const bonusGold = breakdown.toppingBonusGold ?? 0;
+    const bonusFever = breakdown.toppingBonusFever ?? 0;
+    const nextFeverCharge =
+      state.feverRemainingMs > 0
+        ? state.feverCharge
+        : Math.min(100, state.feverCharge + 20 + bonusFever);
+
     if (breakdown.jokerSteps.length === 0) {
       set({
         board: res.board,
@@ -155,11 +163,10 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         prngState: res.prng,
         teaBrickCharges: nextTeaBrickCharges,
         comboCount: nextComboCount,
+        stepsLeft: state.stepsLeft + bonusSteps,
+        shopGold: state.shopGold + bonusGold,
         stageScore: state.stageScore + breakdown.finalScore,
-        feverCharge:
-          state.feverRemainingMs > 0
-            ? state.feverCharge
-            : Math.min(100, state.feverCharge + 20),
+        feverCharge: nextFeverCharge,
         resolvingBreakdown: null,
         lastScoreBreakdown: breakdown,
         pendingStageScoreDelta: 0,
@@ -184,10 +191,9 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       prngState: res.prng,
       teaBrickCharges: nextTeaBrickCharges,
       comboCount: nextComboCount,
-      feverCharge:
-        state.feverRemainingMs > 0
-          ? state.feverCharge
-          : Math.min(100, state.feverCharge + 20),
+      stepsLeft: state.stepsLeft + bonusSteps,
+      shopGold: state.shopGold + bonusGold,
+      feverCharge: nextFeverCharge,
       resolvingBreakdown: breakdown,
       lastScoreBreakdown: null,
       pendingStageScoreDelta: breakdown.finalScore,
@@ -460,6 +466,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       stepRefundsThisStage: 0,
       feverRemainingMs: 0,
       feverFreeSpawnsLeft: 0,
+      freeMovesLeft: 3,
       lastMergeFx: null,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,

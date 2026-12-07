@@ -2,6 +2,7 @@ export * from './assetsManifest';
 export * from './artTokens';
 export * from './audioManifest';
 export * from './items';
+export * from './toppings';
 export * from './recipes';
 export * from './starters';
 export * from './jokers';

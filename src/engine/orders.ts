@@ -1,9 +1,10 @@
-import { ITEMS, ITEMS_BY_ID, JOKERS, SPAWNERS_BY_ID } from '../data';
+import { ALL_TOPPING_IDS, ITEMS, ITEMS_BY_ID, JOKERS, SPAWNERS_BY_ID } from '../data';
 import type {
   BoardCell,
   CustomerOrder,
   GridCoord,
   ItemLine,
+  ItemTopping,
   JokerDefinition,
   OrderRequirement,
   OrderSlotType,
@@ -135,6 +136,17 @@ export function generateOrderForSlot(params: {
     }
   }
 
+  let preferredTopping: ItemTopping | undefined;
+  if (day >= 2) {
+    const { value: wishRoll, nextPrng: pWish } = nextFloat(currentPrng);
+    currentPrng = pWish;
+    if (wishRoll < 0.45) {
+      const pickedWish = pickOne(currentPrng, ALL_TOPPING_IDS);
+      currentPrng = pickedWish.nextPrng;
+      preferredTopping = pickedWish.item;
+    }
+  }
+
   return {
     order: {
       id: `order_d${day}_${slotType}_${currentPrng.calls}_${orderIndex}`,
@@ -145,6 +157,7 @@ export function generateOrderForSlot(params: {
       bonusChips,
       fulfilled: false,
       ...(rushStepsLeft !== undefined ? { rushStepsLeft, rushMult } : {}),
+      ...(preferredTopping !== undefined ? { preferredTopping } : {}),
     },
     nextPrng: currentPrng,
   };
@@ -201,17 +214,29 @@ export function generateOrdersForStage(params: {
 /**
  * Compute the terrain/infusion multiplier of a single board cell for value-based auto-pick.
  */
-export function getCellValueMultiplier(cell: BoardCell): number {
+export function getCellValueMultiplier(
+  cell: BoardCell,
+  preferredTopping?: ItemTopping
+): number {
   let mult = 1.0;
-  if (cell.spiritInfused) {
+  const terrainReady = (cell.terrainCooldown ?? 0) === 0;
+  if (cell.spiritInfused && terrainReady) {
     mult *= 1.5;
   }
   if (
+    terrainReady &&
     cell.terrain === 'TOXIC_MIST' &&
     cell.itemId &&
     ITEMS_BY_ID[cell.itemId]?.line === 'dark_cuisine'
   ) {
     mult *= 3.0;
+  }
+  const toppings = cell.toppings ?? [];
+  if (toppings.includes('boba')) {
+    mult *= 1.35;
+  }
+  if (preferredTopping && toppings.includes(preferredTopping)) {
+    mult *= 1.4;
   }
   return mult;
 }
@@ -274,7 +299,9 @@ export function canFulfillOrder(
         return !usedCoords.has(key) && cell.itemId === req.itemId;
       })
       .sort((a, b) => {
-        const diff = getCellValueMultiplier(b) - getCellValueMultiplier(a);
+        const diff =
+          getCellValueMultiplier(b, order.preferredTopping) -
+          getCellValueMultiplier(a, order.preferredTopping);
         if (diff !== 0) return diff;
         if (a.row !== b.row) return a.row - b.row;
         return a.col - b.col;
@@ -361,8 +388,18 @@ export function fulfillOrder(params: {
 
   const nextBoard = cloneBoard(params.board);
   for (const cell of check.matchedCells) {
-    nextBoard[cell.row][cell.col].itemId = null;
-    nextBoard[cell.row][cell.col].spiritInfused = false;
+    const target = nextBoard[cell.row][cell.col];
+    const terrainTriggered =
+      (target.terrainCooldown ?? 0) === 0 &&
+      ((target.terrain === 'SPIRIT_VEIN' && Boolean(target.spiritInfused)) ||
+        (target.terrain === 'TOXIC_MIST' &&
+          Boolean(target.itemId && ITEMS_BY_ID[target.itemId]?.line === 'dark_cuisine')));
+    if (terrainTriggered) {
+      target.terrainCooldown = 3;
+    }
+    target.itemId = null;
+    target.spiritInfused = false;
+    target.toppings = undefined;
   }
 
   const replacement = generateOrderForSlot({

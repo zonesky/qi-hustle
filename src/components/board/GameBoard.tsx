@@ -5,12 +5,14 @@ import {
   canFulfillOrder,
   canMergeItems,
   findCorridorPath,
+  findMergeGroupClusters,
   getComboMultiplier,
   getItemRecipeStats,
   getNextComboCount,
 } from '../../engine';
 import { audioManager } from '../../audio/audioManager';
 import {
+  DARK_RECIPES_BY_RESULT_ID,
   ITEMS_BY_ID,
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
@@ -18,6 +20,7 @@ import {
   SPAWNERS_BY_ID,
   STARTERS_BY_ID,
   TERRAIN_GUIDE_BY_ID,
+  TOPPINGS_BY_ID,
   getAssetEntry,
   getStageForDay,
   getTuning,
@@ -252,6 +255,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const jokers = useGameStore((s) => s.jokers);
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
   const feverFreeSpawnsLeft = useGameStore((s) => s.feverFreeSpawnsLeft);
+  const freeMovesLeft = useGameStore((s) => s.freeMovesLeft);
   const lastMergeFx = useGameStore((s) => s.lastMergeFx);
 
   const startDragging = useGameStore((s) => s.startDragging);
@@ -260,6 +264,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const clearInspection = useGameStore((s) => s.clearInspection);
   const dropItem = useGameStore((s) => s.dropItem);
   const recycleItem = useGameStore((s) => s.recycleItem);
+  const drinkSpecialBrew = useGameStore((s) => s.drinkSpecialBrew);
   const submitOrder = useGameStore((s) => s.submitOrder);
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
   const setDragHoveredOrderId = useGameStore((s) => s.setDragHoveredOrderId);
@@ -732,6 +737,24 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     dropItem(start.row, start.col, start.row, start.col);
   };
 
+  const inspectedSpecialRecipe =
+    inspectedTarget && inspectedTarget.itemId
+      ? DARK_RECIPES_BY_RESULT_ID[inspectedTarget.itemId] ?? null
+      : null;
+
+  const mergeGroupMap = useMemo(() => {
+    const map = new Map<string, { label: string; isFive: boolean }>();
+    const clusters = findMergeGroupClusters(board);
+    for (const cluster of clusters) {
+      const label = cluster.groupKind === '5_TO_2' ? '5合2' : '3合';
+      const isFive = cluster.groupKind === '5_TO_2';
+      for (const coord of cluster.cells) {
+        map.set(`${coord.row},${coord.col}`, { label, isFive });
+      }
+    }
+    return map;
+  }, [board]);
+
   const inspectedCell = inspectedTarget
     ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
     : null;
@@ -959,6 +982,22 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     <span>聚靈充能（交單 ×1.5）</span>
                   </span>
                 )}
+                {inspectedCell?.toppings && inspectedCell.toppings.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[#6E4726]">
+                    <span>·</span>
+                    {inspectedCell.toppings.map((tId) => (
+                      <span key={tId}>
+                        {TOPPINGS_BY_ID[tId]?.emoji}
+                        {TOPPINGS_BY_ID[tId]?.name}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {inspectedSpecialRecipe && (
+                  <span className="inline-flex items-center gap-1 text-[#5B2A86]">
+                    <span>· 技能：{inspectedSpecialRecipe.skillDescription}</span>
+                  </span>
+                )}
               </span>
             </div>
           ) : inspectedEmptyGuide && inspectedTarget ? (
@@ -995,13 +1034,25 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
 
         <div className="flex shrink-0 items-center gap-1.5">
           {inspectedDef && inspectedStats && inspectedTarget ? (
-            <button
-              type="button"
-              onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
-              className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
-            >
-              回收 +1金
-            </button>
+            <>
+              {inspectedSpecialRecipe && (
+                <button
+                  type="button"
+                  onClick={() => drinkSpecialBrew(inspectedTarget.row, inspectedTarget.col)}
+                  title={inspectedSpecialRecipe.skillDescription}
+                  className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#6C4675] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
+                >
+                  🍹 喝掉發動技能
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => recycleItem(inspectedTarget.row, inspectedTarget.col)}
+                className="qh-sticker-press qh-type-tag inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 leading-none text-[#FFF8EE] lg:px-3 lg:py-1"
+              >
+                回收 +1金
+              </button>
+            </>
           ) : inspectedEmptyGuide && inspectedTarget ? (
             <button
               type="button"
@@ -1010,28 +1061,35 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
             >
               ✕
             </button>
-          ) : isFeverActive && feverFreeSpawnsLeft > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] tabular-nums">
-              免步剩 {feverFreeSpawnsLeft} 次
-            </span>
-          ) : comboCount >= 1 ? (
-            <div
-              key={comboCount}
-              className="animate-tile-squash inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525] tabular-nums"
-            >
-              <span className="inline-flex items-center gap-1 leading-none">
-                <ScorchedPaperEmblem />
-                <span>{comboCount}連</span>
+          ) : (
+            <>
+              <span className="qh-type-tag inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 font-black leading-none text-[#4A3525] tabular-nums">
+                整理 {freeMovesLeft}/3
               </span>
-              <span className="rounded-full bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE]">
-                ×{currentComboMult.toFixed(1)}
-              </span>
-            </div>
-          ) : layout?.name ? (
-            <span className="qh-tag qh-type-tag hidden rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] sm:inline-flex">
-              {layout.name}
-            </span>
-          ) : null}
+              {isFeverActive && feverFreeSpawnsLeft > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] tabular-nums">
+                  免步剩 {feverFreeSpawnsLeft} 次
+                </span>
+              ) : comboCount >= 1 ? (
+                <div
+                  key={comboCount}
+                  className="animate-tile-squash inline-flex items-center gap-1 rounded-full border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525] tabular-nums"
+                >
+                  <span className="inline-flex items-center gap-1 leading-none">
+                    <ScorchedPaperEmblem />
+                    <span>{comboCount}連</span>
+                  </span>
+                  <span className="rounded-full bg-[#E85D4A] px-1.5 py-0.5 text-xs font-black leading-none text-[#FFF8EE]">
+                    ×{currentComboMult.toFixed(1)}
+                  </span>
+                </div>
+              ) : layout?.name ? (
+                <span className="qh-tag qh-type-tag hidden rounded-md border border-[#4A3525] bg-[#FFF3C4]/90 text-[#4A3525] sm:inline-flex">
+                  {layout.name}
+                </span>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
 
@@ -1171,6 +1229,12 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   const isTapSelectedSource =
                     inspectedMovableSource?.row === cell.row &&
                     inspectedMovableSource?.col === cell.col;
+                  const terrainCooldown =
+                    cell.terrain !== 'NORMAL' ? (cell.terrainCooldown ?? 0) : 0;
+                  const mergeGroupInfo = mergeGroupMap.get(cellKey);
+                  const isSpecialBrewCell = Boolean(
+                    cell.itemId && DARK_RECIPES_BY_RESULT_ID[cell.itemId]
+                  );
 
                   const useNormalCellTex = cell.terrain === 'NORMAL' && hasRealCellTex;
                   const terrainAssetKey =
@@ -1210,6 +1274,11 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                       onPointerMove={handleCellPointerMove}
                       onPointerUp={handleCellPointerUp}
                       onPointerCancel={handleCellPointerCancel}
+                      onDoubleClick={() => {
+                        if (isSpecialBrewCell) {
+                          drinkSpecialBrew(cell.row, cell.col);
+                        }
+                      }}
                       onDragStart={(e) => e.preventDefault()}
                       style={{
                         width: cellSize,
@@ -1234,6 +1303,8 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                             : {}),
                       }}
                       className={`relative flex select-none touch-none items-center justify-center ${terrainCellClass} ${
+                        terrainCooldown > 0 ? 'grayscale opacity-75' : ''
+                      } ${
                         isHinted || isHighlightedSpawner ? 'animate-hint-pulse' : ''
                       } ${isHighlightedSpawner ? 'ring-2 ring-[#E85D4A]' : ''} ${
                         isBlockedHover
@@ -1244,7 +1315,11 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                               ? 'ring-2 ring-[#F4B942]'
                               : isTapMoveTarget
                                 ? 'ring-2 ring-[#2F6B3D]/55'
-                                : ''
+                                : mergeGroupInfo
+                                  ? mergeGroupInfo.isFive
+                                    ? 'ring-2 ring-[#E85D4A]/80 shadow-[0_0_8px_rgba(232,93,74,0.45)]'
+                                    : 'ring-2 ring-[#5C8D4A]/75 shadow-[0_0_6px_rgba(92,141,74,0.4)]'
+                                  : ''
                       }`}
                     >
                   {/* 地形角標（紙雕色塊標籤） */}
@@ -1261,6 +1336,14 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                   {cell.terrain === 'SCORCHED' && (
                     <span className="pointer-events-none absolute top-0.5 left-0.5 inline-flex items-center justify-center rounded border border-[#4A3525]/75 bg-[#FFF3C4]/85 p-0.5">
                       <ScorchedPaperEmblem />
+                    </span>
+                  )}
+                  {terrainCooldown > 0 && (
+                    <span
+                      title={`地形冷卻剩 ${terrainCooldown} 步`}
+                      className="qh-type-tag pointer-events-none absolute bottom-0.5 left-0.5 z-10 rounded border border-[#4A3525] bg-[#E5DDD2]/95 px-1 py-0 font-black leading-none text-[#4A3525] tabular-nums"
+                    >
+                      冷{terrainCooldown}
                     </span>
                   )}
 
@@ -1430,6 +1513,32 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                       className="qh-type-tag pointer-events-none absolute -top-1 -right-1 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#F4B942] shadow-sm"
                     >
                       ✨
+                    </span>
+                  )}
+
+                  {/* 詞條迷你徽章（最多 2 個，左上角） */}
+                  {cell.toppings && cell.toppings.length > 0 && cell.itemId && !isBeingDragged && (
+                    <div className="pointer-events-none absolute -top-1 -left-1 z-10 flex items-center gap-0.5">
+                      {cell.toppings.slice(0, 2).map((tId) => (
+                        <span
+                          key={tId}
+                          title={TOPPINGS_BY_ID[tId]?.description}
+                          className="qh-type-tag flex h-5 min-w-5 items-center justify-center rounded-full border border-[#4A3525] bg-[#FFF8EE] px-0.5 leading-none shadow-sm"
+                        >
+                          {TOPPINGS_BY_ID[tId]?.emoji}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 3合/5合2 群組預覽角標 */}
+                  {mergeGroupInfo && cell.itemId && !isBeingDragged && (
+                    <span
+                      className={`qh-type-tag pointer-events-none absolute bottom-0.5 left-0.5 z-10 rounded border border-[#4A3525] px-1 py-0 font-black leading-none text-[#FFF8EE] ${
+                        mergeGroupInfo.isFive ? 'bg-[#E85D4A]' : 'bg-[#5C8D4A]'
+                      }`}
+                    >
+                      {mergeGroupInfo.label}
                     </span>
                   )}
 

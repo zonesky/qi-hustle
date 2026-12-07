@@ -113,7 +113,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
         comboCount: snap.comboCount ?? 0,
         stepRefundsThisStage: snap.stepRefundsThisStage ?? 0,
         feverRemainingMs: 0,
-        feverFreeSpawnsLeft: snap.feverFreeSpawnsLeft ?? 0,
+        feverFreeSpawnsLeft: 0,
+        freeMovesLeft: snap.freeMovesLeft ?? 3,
         lastMergeFx: null,
       });
     } catch {
@@ -198,6 +199,7 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       feverCharge: 0,
       feverRemainingMs: 0,
       feverFreeSpawnsLeft: 0,
+      freeMovesLeft: 3,
       stepTickCount: 0,
       flipTableUsed: false,
       prdByproductMisses: 0,

@@ -3,6 +3,7 @@ import type {
   BoardCell,
   CustomerOrder,
   ItemDefinition,
+  ItemTopping,
   JokerCondition,
   JokerTriggerStep,
   PrngState,
@@ -81,6 +82,8 @@ export function calculateMergeComboScore(params: {
   spiritInfused?: boolean;
   feverActive?: boolean;
   jokers?: readonly string[];
+  toppings?: readonly ItemTopping[];
+  groupMergeMult?: number;
 }): { score: number; comboMult: number } {
   const {
     resultItemId,
@@ -88,6 +91,8 @@ export function calculateMergeComboScore(params: {
     spiritInfused = false,
     feverActive = false,
     jokers = [],
+    toppings = [],
+    groupMergeMult = 1.0,
   } = params;
   const comboMult = getComboMultiplier(comboCount, jokers);
   const item = ITEMS_BY_ID[resultItemId];
@@ -103,13 +108,16 @@ export function calculateMergeComboScore(params: {
 
   const infusedMult = spiritInfused ? COMBO_SCORING_CONFIG.spiritInfusedMult : 1.0;
   const feverMult = feverActive ? COMBO_SCORING_CONFIG.feverMergeMult : 1.0;
+  const bobaMult = toppings.includes('boba') ? 1.35 : 1.0;
   const raw =
     item.baseScore *
     COMBO_SCORING_CONFIG.mergeBaseScoreFactor *
     comboMult *
     infusedMult *
     feverMult *
-    boostFactor;
+    boostFactor *
+    bobaMult *
+    groupMergeMult;
   const score = Number.isFinite(raw) ? Math.max(1, Math.round(raw)) : 0;
   return { score, comboMult };
 }
@@ -292,18 +300,46 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
   const baseChips = teaBrickActive ? Math.round(rawBaseChips * 1.5) : rawBaseChips;
   const baseMult = Math.max(1, 1 + recipeBonusMult);
 
-  // Terrain & Starter multipliers
+  // Terrain & Starter multipliers & Toppings
   let terrainMult = 1.0;
+  let toppingMult = 1.0;
+  let toppingBonusSteps = 0;
+  let toppingBonusGold = 0;
+  let toppingBonusFever = 0;
+
   for (const cell of matchedCells) {
-    if (cell.spiritInfused) {
+    const terrainReady = (cell.terrainCooldown ?? 0) === 0;
+    if (cell.spiritInfused && terrainReady) {
       terrainMult *= 1.5;
     }
-    if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
+    if (terrainReady && cell.terrain === 'TOXIC_MIST' && cell.itemId) {
       const def = ITEMS_BY_ID[cell.itemId];
       if (def?.line === 'dark_cuisine') {
         terrainMult *= 3.0;
       }
     }
+    const cellToppings = cell.toppings ?? [];
+    if (cellToppings.includes('boba')) {
+      toppingMult *= 1.35;
+    }
+    if (cellToppings.includes('iced')) {
+      toppingBonusSteps += 1;
+    }
+    if (cellToppings.includes('thunder')) {
+      toppingBonusFever += 15;
+    }
+    if (cellToppings.includes('herbal')) {
+      toppingBonusGold += 1;
+    }
+  }
+
+  const preferredToppingMatched = Boolean(
+    order.preferredTopping &&
+      matchedCells.some((c) => (c.toppings ?? []).includes(order.preferredTopping!))
+  );
+  const preferredToppingMult = preferredToppingMatched ? 1.4 : 1.0;
+  if (preferredToppingMatched) {
+    toppingBonusGold += 1;
   }
 
   const starter = STARTERS_BY_ID[starterId];
@@ -374,7 +410,13 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
     1 + Math.max(0, comboMult - 1) * COMBO_SCORING_CONFIG.orderComboScale
   );
   const postMult =
-    terrainMult * feverMult * rushMult * coopResonanceMult * effectiveComboMult;
+    terrainMult *
+    feverMult *
+    rushMult *
+    coopResonanceMult *
+    effectiveComboMult *
+    toppingMult *
+    preferredToppingMult;
   const productMult = postMult * jokerMulMult;
   const finalMult = Number((currentMult * postMult).toFixed(2));
   const rawFinal = (baseChips + addedChips) * currentMult * postMult;
@@ -389,6 +431,11 @@ export function calculateOrderScore(params: CalculateScoreParams): CalculateScor
       terrainMult: Number(terrainMult.toFixed(2)),
       feverMult,
       ...(rushMult > 1 ? { rushMult } : {}),
+      ...(toppingMult > 1 ? { toppingMult: Number(toppingMult.toFixed(2)) } : {}),
+      ...(preferredToppingMatched ? { preferredToppingMatched, preferredToppingMult } : {}),
+      ...(toppingBonusSteps > 0 ? { toppingBonusSteps } : {}),
+      ...(toppingBonusGold > 0 ? { toppingBonusGold } : {}),
+      ...(toppingBonusFever > 0 ? { toppingBonusFever } : {}),
       productMult: Number(productMult.toFixed(2)),
       finalMult,
       finalScore,
@@ -426,6 +473,12 @@ export interface OrderScoreEstimate {
   rushMult: number;
   terrainMult: number;
   feverMult: number;
+  toppingMult: number;
+  preferredToppingMatched: boolean;
+  preferredToppingMult: number;
+  toppingBonusSteps: number;
+  toppingBonusGold: number;
+  toppingBonusFever: number;
 }
 
 /**
@@ -468,16 +521,44 @@ export function estimateOrderScore(
   const baseMult = Math.max(1, 1 + recipeBonusMult);
 
   let cellTerrainMult = 1.0;
+  let toppingMult = 1.0;
+  let toppingBonusSteps = 0;
+  let toppingBonusGold = 0;
+  let toppingBonusFever = 0;
+
   for (const cell of matchedCells) {
-    if (cell.spiritInfused) {
+    const terrainReady = (cell.terrainCooldown ?? 0) === 0;
+    if (cell.spiritInfused && terrainReady) {
       cellTerrainMult *= 1.5;
     }
-    if (cell.terrain === 'TOXIC_MIST' && cell.itemId) {
+    if (terrainReady && cell.terrain === 'TOXIC_MIST' && cell.itemId) {
       const def = ITEMS_BY_ID[cell.itemId];
       if (def?.line === 'dark_cuisine') {
         cellTerrainMult *= 3.0;
       }
     }
+    const cellToppings = cell.toppings ?? [];
+    if (cellToppings.includes('boba')) {
+      toppingMult *= 1.35;
+    }
+    if (cellToppings.includes('iced')) {
+      toppingBonusSteps += 1;
+    }
+    if (cellToppings.includes('thunder')) {
+      toppingBonusFever += 15;
+    }
+    if (cellToppings.includes('herbal')) {
+      toppingBonusGold += 1;
+    }
+  }
+
+  const preferredToppingMatched = Boolean(
+    order.preferredTopping &&
+      matchedCells.some((c) => (c.toppings ?? []).includes(order.preferredTopping!))
+  );
+  const preferredToppingMult = preferredToppingMatched ? 1.4 : 1.0;
+  if (preferredToppingMatched) {
+    toppingBonusGold += 1;
   }
 
   const starter = STARTERS_BY_ID[starterId];
@@ -566,7 +647,13 @@ export function estimateOrderScore(
     1 + Math.max(0, comboMult - 1) * COMBO_SCORING_CONFIG.orderComboScale
   );
   const postMult =
-    terrainMult * feverMult * rushMult * coopResonanceMult * effectiveComboMult;
+    terrainMult *
+    feverMult *
+    rushMult *
+    coopResonanceMult *
+    effectiveComboMult *
+    toppingMult *
+    preferredToppingMult;
 
   const minChips = Math.round(baseChips + minAddedChips);
   const maxChips = Math.round(baseChips + maxAddedChips);
@@ -601,6 +688,12 @@ export function estimateOrderScore(
     rushMult,
     terrainMult: Number(terrainMult.toFixed(2)),
     feverMult,
+    toppingMult: Number(toppingMult.toFixed(2)),
+    preferredToppingMatched,
+    preferredToppingMult,
+    toppingBonusSteps,
+    toppingBonusGold,
+    toppingBonusFever,
   };
 }
 
