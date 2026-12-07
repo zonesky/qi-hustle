@@ -16,6 +16,7 @@ import type {
 } from '../types/board';
 import type { StoryEpisode } from '../types/narrative';
 import type { CharacterLoadout, CosmeticItem, CosmeticSlot } from '../types/cosmetics';
+import type { DebugJumpTargetId } from '../types/debug';
 import {
   DEFAULT_LOADOUTS,
   EPISODES_BY_ID,
@@ -325,6 +326,7 @@ export interface GameStoreState {
 
   // Debug Actions (used by DebugDrawer)
   debugJumpDay: (day: number) => void;
+  debugJumpSection: (targetId: DebugJumpTargetId) => boolean;
   debugSpawnItem: (itemId: string) => void;
   debugSetObstacle: (row: number, col: number, obstacle: CellObstacle) => void;
   debugAddJoker: (jokerId: string) => void;

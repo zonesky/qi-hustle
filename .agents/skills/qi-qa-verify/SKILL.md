@@ -46,6 +46,10 @@ description: >-
    - Inspect `qa_output/playtest_contact_sheet.png` via `read_file` to verify visual layout.
    - If visual issues are found, apply **at most 1 polish pass** per milestone and re-run `npm run qa:playtest`.
 
+6. **Debug Jump Registry & Reachability** (Required when adding a new phase, mode, modal, or verifiable section)
+   - Verify the new section is registered in `src/components/debug/debugJumpRegistry.ts` (`DEBUG_JUMP_TARGETS`) and handled by `debugJumpSection` in `src/store/slices/debugSlice.ts`.
+   - Confirm `window.__qiGame.runSelfTests()` passes `debug_jump_registry_valid`, and that the section is reachable via `DebugDrawer`, `window.__qiGame.sendAction('jumpSection', '<id>')`, and `?debug=1&jump=<id>`.
+
 ## Automation vs Human Sign-Off Boundary
 - Automated QA validates logic, console cleanliness, snapshot persistence, and layout bounds only.
 - Touch feel, audio taste, and art aesthetics still require explicit human sign-off.

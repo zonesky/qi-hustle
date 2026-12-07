@@ -1,0 +1,23 @@
+export type DebugJumpCategory = 'flow' | 'gameplay' | 'feature';
+
+export type DebugJumpTargetId =
+  | 'title'
+  | 'starter_select'
+  | 'stage_settle_win'
+  | 'stage_settle_lose'
+  | 'shop'
+  | 'day_1'
+  | 'day_7_boss'
+  | 'endless'
+  | 'fever'
+  | 'gacha'
+  | 'recipe_book'
+  | 'day_guide'
+  | 'art_sandbox';
+
+export interface DebugJumpTarget {
+  id: DebugJumpTargetId;
+  label: string;
+  category: DebugJumpCategory;
+  description: string;
+}

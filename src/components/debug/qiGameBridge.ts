@@ -14,6 +14,8 @@ import {
 } from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
+import type { DebugJumpCategory, DebugJumpTargetId } from '../../types/debug';
+import { DEBUG_JUMP_TARGETS, isDebugJumpTargetId } from './debugJumpRegistry';
 
 export interface QiGameSelfTestCheck {
   name: string;
@@ -58,6 +60,11 @@ export interface QiGameBridge {
     domNodes: number;
   };
   sendAction: (action: string, payload?: unknown) => { ok: boolean; detail?: string };
+  getJumpTargets: () => Array<{
+    id: DebugJumpTargetId;
+    label: string;
+    category: DebugJumpCategory;
+  }>;
   runSelfTests: () => QiGameSelfTestResult;
   tuning: {
     get: () => TuningConfig;
@@ -230,10 +237,32 @@ export function installQiGameBridge(): () => void {
           s.dismissDayGuide();
           return { ok: true };
         }
+        case 'jumpSection': {
+          const rawTarget =
+            typeof payload === 'string'
+              ? payload
+              : payload && typeof payload === 'object' && 'target' in payload
+                ? (payload as { target?: unknown }).target
+                : undefined;
+          if (typeof rawTarget !== 'string' || !isDebugJumpTargetId(rawTarget)) {
+            return {
+              ok: false,
+              detail: `unknown jump target: ${String(rawTarget)}`,
+            };
+          }
+          const ok = s.debugJumpSection(rawTarget);
+          return {
+            ok,
+            detail: ok ? `jumped to ${rawTarget}` : `failed to jump to ${rawTarget}`,
+          };
+        }
         default:
           return { ok: false, detail: `unknown action: ${action}` };
       }
     },
+
+    getJumpTargets: () =>
+      DEBUG_JUMP_TARGETS.map(({ id, label, category }) => ({ id, label, category })),
 
     runSelfTests: () => {
       const s = useGameStore.getState();
@@ -383,6 +412,22 @@ export function installQiGameBridge(): () => void {
         name: 'combo_step_refund_cap',
         passed: refundOk.stepRefunded === 1 && refundCapped.stepRefunded === 0,
         detail: `refundOk=${refundOk.stepRefunded}, refundCapped=${refundCapped.stepRefunded}`,
+      });
+
+      const jumpIds = DEBUG_JUMP_TARGETS.map((t) => t.id);
+      const uniqueJumpIds = new Set(jumpIds);
+      const requiredJumpIds: DebugJumpTargetId[] = [
+        'shop',
+        'endless',
+        'gacha',
+        'stage_settle_win',
+        'fever',
+      ];
+      const hasAllRequiredJumps = requiredJumpIds.every((id) => uniqueJumpIds.has(id));
+      checks.push({
+        name: 'debug_jump_registry_valid',
+        passed: uniqueJumpIds.size === jumpIds.length && hasAllRequiredJumps,
+        detail: `count=${jumpIds.length}, unique=${uniqueJumpIds.size}, hasRequired=${hasAllRequiredJumps}`,
       });
 
       return {

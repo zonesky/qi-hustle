@@ -29,3 +29,4 @@
    - 所有圖片路徑一律經由 `src/data/assetsManifest.ts` 讀取，採單筆 `status: 'placeholder' | 'approved'` 控管，僅渲染已簽核資產，載入失敗自動退回灰盒佔位。
    - 獨立素體紙娃娃：每位角色各自擁有 `baseBodyAsset`（禁共用公版人形）；`outfit` 採角色專屬並啟用 `replacesBaseBody: true`，其餘 6 槽透過 `AnchorTransform` 全角色通用。
    - `DebugDrawer` 與 `window.__qiGame` 僅在 `import.meta.env.DEV` 或 `?debug=1` 載入，正式版須可 Tree-Shaking 移除。
+   - **Debug 快速跳轉雙軌同步**：新增任何 `GamePhase`、模式或獨立彈窗／功能頁時，必須同步於 `src/types/debug.ts`、`src/components/debug/debugJumpRegistry.ts`（`DEBUG_JUMP_TARGETS`）與 `src/store/slices/debugSlice.ts`（`debugJumpSection`）註冊跳轉目標，確保 `DebugDrawer` 分類按鈕、`window.__qiGame.sendAction('jumpSection', '<id>')` 與 `?debug=1&jump=<id>` 一致直達且自動補齊可測試狀態（以 `Math.max` 保留較高現有資源、點擊跳轉後收合抽屜）。
