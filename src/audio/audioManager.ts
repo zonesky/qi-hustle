@@ -53,6 +53,7 @@ class AudioManager {
   private initialized = false;
   private currentBgmId: BgmId | null = null;
   private bgmHowls = new Map<BgmId, Howl>();
+  private bgmStopTimers = new Map<BgmId, number>();
   private sfxHowls = new Map<SfxId, Howl>();
   private ducked = false;
 
@@ -108,7 +109,26 @@ class AudioManager {
       }
     }
     this.unlocked = true;
+    this.preloadAllSfx();
     return this.unlocked;
+  }
+
+  private preloadAllSfx(): void {
+    if (AUDIO_MANIFEST.useSynthFallback) return;
+    (Object.keys(AUDIO_MANIFEST.sfx) as SfxId[]).forEach((id) => {
+      if (this.sfxHowls.has(id)) return;
+      const meta = AUDIO_MANIFEST.sfx[id];
+      const howl = new Howl({
+        src: meta.src,
+        loop: false,
+        preload: true,
+        volume: this.settings.sfxVolume * meta.volume,
+        onloaderror: () => {
+          // Graceful fallback handled in playSfx
+        },
+      });
+      this.sfxHowls.set(id, howl);
+    });
   }
 
   isUnlocked(): boolean {
@@ -138,6 +158,12 @@ class AudioManager {
     const prevId = this.currentBgmId;
     this.currentBgmId = id;
 
+    const pendingStop = this.bgmStopTimers.get(id);
+    if (pendingStop !== undefined) {
+      window.clearTimeout(pendingStop);
+      this.bgmStopTimers.delete(id);
+    }
+
     if (AUDIO_MANIFEST.useSynthFallback) {
       // Zero-asset greybox mode: track active BGM state without fetching missing files
       return;
@@ -147,9 +173,11 @@ class AudioManager {
       const prevHowl = this.bgmHowls.get(prevId);
       if (prevHowl) {
         prevHowl.fade(prevHowl.volume(), 0, fadeMs);
-        setTimeout(() => {
+        const timerId = window.setTimeout(() => {
+          this.bgmStopTimers.delete(prevId);
           if (this.currentBgmId !== prevId) prevHowl.stop();
         }, fadeMs + 20);
+        this.bgmStopTimers.set(prevId, timerId);
       }
     }
 
@@ -174,11 +202,16 @@ class AudioManager {
 
   stopBgm(fadeMs = 400): void {
     if (!this.currentBgmId) return;
-    const howl = this.bgmHowls.get(this.currentBgmId);
+    const stopId = this.currentBgmId;
+    const howl = this.bgmHowls.get(stopId);
     this.currentBgmId = null;
     if (howl) {
       howl.fade(howl.volume(), 0, fadeMs);
-      setTimeout(() => howl.stop(), fadeMs + 20);
+      const timerId = window.setTimeout(() => {
+        this.bgmStopTimers.delete(stopId);
+        if (this.currentBgmId !== stopId) howl.stop();
+      }, fadeMs + 20);
+      this.bgmStopTimers.set(stopId, timerId);
     }
   }
 
@@ -268,6 +301,12 @@ class AudioManager {
       howl.volume(this.computeBgmTargetVolume(this.currentBgmId));
     }
   }
+}
+
+export function resolveStageBgm(day: number, isEndless = day > 7): BgmId {
+  if (isEndless) return 'bgm_night_endless';
+  if (day === 7) return 'bgm_boss_day7';
+  return 'bgm_shop_day';
 }
 
 export const audioManager = new AudioManager();

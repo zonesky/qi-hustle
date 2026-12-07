@@ -18,7 +18,7 @@ import { RecipeBookModal } from './components/modals/RecipeBookModal';
 import { DayGuideModal } from './components/modals/DayGuideModal';
 import { GachaDressingModal } from './components/modals/GachaDressingModal';
 import { AssetIcon } from './components/common/AssetIcon';
-import { audioManager } from './audio/audioManager';
+import { audioManager, resolveStageBgm } from './audio/audioManager';
 import type { ExpressionId } from './types/narrative';
 
 const IS_DEBUG_ENABLED =
@@ -49,6 +49,8 @@ export function App() {
     compactLevel === 2 ? (dioramaOverride === null ? true : !dioramaOverride) : false;
 
   const phase = useGameStore((s) => s.phase);
+  const day = useGameStore((s) => s.day);
+  const showGachaDressing = useGameStore((s) => s.showGachaDressing);
   const activeEpisode = useGameStore((s) => s.activeEpisode);
   const dialogueLineIndex = useGameStore((s) => s.dialogueLineIndex);
   const hydrateFromStorage = useGameStore((s) => s.hydrateFromStorage);
@@ -56,6 +58,7 @@ export function App() {
   const shopRenovations = useGameStore((s) => s.shopRenovations);
   const streetEventsTriggeredToday = useGameStore((s) => s.streetEventsTriggeredToday);
   const triggerStreetEventReward = useGameStore((s) => s.triggerStreetEventReward);
+  const [audioReady, setAudioReady] = useState(() => audioManager.isUnlocked());
 
   useEffect(() => {
     hydrateFromStorage();
@@ -68,11 +71,30 @@ export function App() {
   useEffect(() => {
     const unlockOnFirstPointer = () => {
       audioManager.init();
-      audioManager.unlock();
+      void audioManager.unlock().then(() => setAudioReady(true));
     };
     window.addEventListener('pointerdown', unlockOnFirstPointer, { once: true });
     return () => window.removeEventListener('pointerdown', unlockOnFirstPointer);
   }, []);
+
+  // Reactive BGM routing across title, stage, boss, endless, fever, and gacha
+  useEffect(() => {
+    if (!audioReady && !audioManager.isUnlocked()) return;
+    if (showGachaDressing) {
+      audioManager.playBgm('bgm_gacha', 400);
+    } else if (phase === 'FEVER_ACTIVE') {
+      audioManager.playBgm('bgm_fever_shaker', 300);
+    } else if (phase === 'TITLE_LOCKED') {
+      audioManager.playBgm('bgm_title', 600);
+    } else {
+      audioManager.playBgm(resolveStageBgm(day), 600);
+    }
+  }, [audioReady, phase, day, showGachaDressing]);
+
+  // Duck BGM during stage settlement
+  useEffect(() => {
+    audioManager.duckBgm(phase === 'STAGE_SETTLE');
+  }, [phase]);
 
   if (pathname === '/art-sandbox') {
     return <ArtSandboxPage />;

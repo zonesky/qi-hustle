@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { CHARACTERS_BY_ID, getAssetEntry, shouldRenderRealAsset } from '../../data';
 import { audioManager } from '../../audio/audioManager';
@@ -21,6 +21,28 @@ export function DialogueModal() {
   const advanceDialogue = useGameStore((s) => s.advanceDialogue);
   const skipDialogue = useGameStore((s) => s.skipDialogue);
   const [failedAssets, setFailedAssets] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (phase !== 'DIALOGUE_LOCK' || !activeEpisode) return;
+    const currentLine = activeEpisode.lines[lineIndex];
+    if (!currentLine) return;
+
+    if (currentLine.speakerId === 'danny' && currentLine.expression === 'sparkle') {
+      audioManager.playSfx('sfx_char_meow');
+    } else if (currentLine.expression === 'petrified') {
+      audioManager.playSfx('sfx_char_petrify');
+    } else if (
+      currentLine.expression === 'crying' ||
+      currentLine.expression === 'rage_shake'
+    ) {
+      audioManager.playSfx('sfx_char_gasp');
+    } else if (
+      currentLine.expression === 'sparkle' ||
+      currentLine.expression === 'blush_drunk'
+    ) {
+      audioManager.playSfx('sfx_char_pop');
+    }
+  }, [phase, activeEpisode, lineIndex]);
 
   if (phase !== 'DIALOGUE_LOCK' || !activeEpisode) return null;
 

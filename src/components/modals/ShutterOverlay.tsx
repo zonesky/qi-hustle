@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
-import { audioManager } from '../../audio/audioManager';
+import { audioManager, resolveStageBgm } from '../../audio/audioManager';
 import { getAssetEntry, shouldRenderRealAsset } from '../../data/assetsManifest';
 import { AssetIcon } from '../common/AssetIcon';
 
@@ -27,6 +27,7 @@ function PaperLantern({ className = '' }: { className?: string }) {
 
 export function ShutterOverlay() {
   const phase = useGameStore((s) => s.phase);
+  const day = useGameStore((s) => s.day);
   const unlockShutter = useGameStore((s) => s.unlockShutter);
   const [lifting, setLifting] = useState(false);
   const [bgError, setBgError] = useState(false);
@@ -44,7 +45,7 @@ export function ShutterOverlay() {
     audioManager.playSfx('sfx_shutter_open');
     window.setTimeout(() => {
       audioManager.playSfx('sfx_store_chime');
-      audioManager.playBgm('bgm_shop_day', 600);
+      audioManager.playBgm(resolveStageBgm(day), 600);
       unlockShutter();
     }, 950);
   };

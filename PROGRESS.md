@@ -75,6 +75,12 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-07（`feat/audio-system-wiring-and-settings`：音效系統全曲/全 SFX 接線、預載、競態修復與聲音設定面板）**：
+  - 於 `src/audio/audioManager.ts` 新增 `bgmStopTimers` 修正快速切曲誤停 Bug，於 `unlock()` 預載全部 20 筆 SFX 消除首次退回合成音突變，並匯出 `resolveStageBgm`。
+  - 於 `src/App.tsx`、`src/components/modals/ShutterOverlay.tsx` 與 `src/store/slices/boardSlice.ts` 接入全 6 首 BGM（`bgm_title`、`bgm_shop_day`、`bgm_boss_day7`、`bgm_night_endless`、`bgm_fever_shaker`、`bgm_gacha`）與結算 `duckBgm`。
+  - 於 `src/store/slices/boardSlice.ts` 與 `src/components/modals/DialogueModal.tsx` 補齊 `sfx_ice_crack`、`sfx_web_break`、`sfx_shaker_shake` 與 4 種角色表情語氣音。
+  - 於 `src/components/hud/TopHud.tsx` 右上 `⋯` 抽屜實作靜音、BGM／SFX 音量滑桿與同步 `useGameStore` 的觸覺震動開關。
+
 - **2026-12-07（`fix/diorama-board-framing`：清理盒庭殘留灰盒疊層與盤面／道具雙層外框）**：
   - 於 `src/components/diorama/TeaShopDiorama.tsx` 將 PixiJS 灰盒假櫃台、`CharacterRigContainer` 雪人佔位、頂部 SVG 燈籠牌匾與底部名牌木條限定僅在 `!useRealBg` 回退模式顯示，並微調波波與來客立牌於 `alley_bg_empty.webp` 的站位比例。
   - 於 `src/components/board/GameBoard.tsx` 與 `src/data/assetsManifest.ts` 將 4 款 `512×512` 實圖紙雕托盤（`skin_*.webp`）作為主盤面整體外框底，並裁切 `160×160` 對應內層紋理（`skin_*_cell.webp`）作為內格凹槽貼圖，搭配無框浮貼實圖道具與無框拖曳浮層；並依實測托盤斜壁寬度以 `TRAY_BEZEL_RATIO = 0.122` 比例定錨，確保所有網格精準落於托盤內凹平面內。

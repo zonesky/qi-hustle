@@ -20,7 +20,7 @@ import {
   tickOrderRushTimers,
 } from '../../engine';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
-import { audioManager } from '../../audio/audioManager';
+import { audioManager, resolveStageBgm } from '../../audio/audioManager';
 import {
   type GameSliceCreator,
   type GameStoreState,
@@ -360,6 +360,13 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       audioManager.playSfx('sfx_item_drop');
     }
 
+    if (res.clearedObstacles.some((o) => o.obstacle === 'ICE')) {
+      audioManager.playSfx('sfx_ice_crack');
+    }
+    if (res.clearedObstacles.some((o) => o.obstacle === 'WEB')) {
+      audioManager.playSfx('sfx_web_break');
+    }
+
     const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
     const sl = applySoftlockCheck(
       res.board,
@@ -506,7 +513,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (!nextId) return;
     const nextBoard = cloneBoard(state.board);
     nextBoard[row][col].itemId = nextId;
-    audioManager.playSfx('sfx_merge_pop', { comboStep: 2 });
+    audioManager.playSfx('sfx_shaker_shake', { comboStep: 2 });
     if (state.hapticsEnabled) {
       audioManager.triggerHaptic(getTuning().hapticPulseMs);
     }
@@ -520,7 +527,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
   endFever: () => {
     const state = get();
     if (state.phase !== 'FEVER_ACTIVE') return;
-    audioManager.playBgm('bgm_shop_day', 400);
+    audioManager.playBgm(resolveStageBgm(state.day), 400);
     set({ phase: 'IDLE', feverRemainingMs: 0 });
     const settlePatch = checkImmediateSettlement(get());
     if (settlePatch) {

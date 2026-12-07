@@ -48,8 +48,11 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
   const setShowRecipeBook = useGameStore((s) => s.setShowRecipeBook);
   const setShowGachaDressing = useGameStore((s) => s.setShowGachaDressing);
   const gachaTickets = useGameStore((s) => s.gachaTickets);
+  const hapticsEnabled = useGameStore((s) => s.hapticsEnabled);
+  const setHapticsEnabled = useGameStore((s) => s.setHapticsEnabled);
   const [showGoldInfo, setShowGoldInfo] = useState(false);
   const [showMoreDrawer, setShowMoreDrawer] = useState(false);
+  const [audioSettings, setAudioSettings] = useState(() => audioManager.getSettings());
 
   const stage = getStageForDay(day);
   const isEndless = day > 7 || Boolean(stage.isEndless);
@@ -389,16 +392,110 @@ export function TopHud({ isLandscape = false, compactLevel = 0 }: TopHudProps) {
         </div>
       )}
 
-      {/* ⋯ 未來功能擴充抽屜 */}
+      {/* ⋯ 聲音與震動設定抽屜 */}
       {showMoreDrawer && (
         <div
           role="dialog"
-          aria-label="更多功能"
-          onClick={() => setShowMoreDrawer(false)}
-          className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-56 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-2.5 text-left text-xs font-bold leading-snug text-[#4A3525]"
+          aria-label="聲音與設定"
+          onClick={(e) => e.stopPropagation()}
+          className="qh-sticker-shadow absolute top-full right-0 z-30 mt-1.5 w-64 rounded-xl border-2 border-[#4A3525] bg-[#FFF8EE] p-3 text-left text-xs font-bold leading-snug text-[#4A3525]"
         >
-          <p className="mb-1 font-black text-[#4A3525]">巷口擴充功能</p>
-          <p className="text-[#8C5E35]">成就系統・排行榜・聲音設定（敬請期待）</p>
+          <div className="mb-2.5 flex items-center justify-between border-b border-[#C89B6E]/50 pb-1.5">
+            <span className="text-sm font-black text-[#4A3525]">聲音與手感設定</span>
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playSfx('sfx_ui_click');
+                setShowMoreDrawer(false);
+              }}
+              className="cursor-pointer rounded-md border border-[#4A3525] bg-[#E8D5BE] px-2 py-0.5 text-xs font-black text-[#4A3525]"
+            >
+              關閉
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#4A3525]">總聲音開關</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = audioManager.setSettings({ muted: !audioSettings.muted });
+                  setAudioSettings(next);
+                  if (!next.muted) audioManager.playSfx('sfx_ui_click');
+                }}
+                className={`min-h-8 cursor-pointer rounded-lg border-2 border-[#4A3525] px-2.5 text-xs font-black ${
+                  audioSettings.muted
+                    ? 'bg-[#E85D4A] text-[#FFF8EE]'
+                    : 'bg-[#D8E8C8] text-[#4A3525]'
+                }`}
+              >
+                {audioSettings.muted ? '已靜音' : '開啟中'}
+              </button>
+            </div>
+
+            <label className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-xs font-bold text-[#4A3525]">
+                <span>背景音樂</span>
+                <span className="tabular-nums text-[#8C5E35]">
+                  {Math.round(audioSettings.bgmVolume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(audioSettings.bgmVolume * 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value) / 100;
+                  setAudioSettings(audioManager.setSettings({ bgmVolume: val }));
+                }}
+                className="h-2 w-full cursor-pointer accent-[#8C5E35]"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-xs font-bold text-[#4A3525]">
+                <span>互動音效</span>
+                <span className="tabular-nums text-[#8C5E35]">
+                  {Math.round(audioSettings.sfxVolume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(audioSettings.sfxVolume * 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value) / 100;
+                  setAudioSettings(audioManager.setSettings({ sfxVolume: val }));
+                }}
+                onPointerUp={() => audioManager.playSfx('sfx_ui_click')}
+                onKeyUp={() => audioManager.playSfx('sfx_ui_click')}
+                className="h-2 w-full cursor-pointer accent-[#8C5E35]"
+              />
+            </label>
+
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-xs font-bold text-[#4A3525]">觸覺震動回饋</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !hapticsEnabled;
+                  setHapticsEnabled(next);
+                  setAudioSettings(audioManager.getSettings());
+                  audioManager.playSfx('sfx_ui_click');
+                }}
+                className={`min-h-8 cursor-pointer rounded-lg border-2 border-[#4A3525] px-2.5 text-xs font-black ${
+                  hapticsEnabled
+                    ? 'bg-[#D8E8C8] text-[#4A3525]'
+                    : 'bg-[#E8D5BE] text-[#8C5E35]'
+                }`}
+              >
+                {hapticsEnabled ? '開啟中' : '已關閉'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
