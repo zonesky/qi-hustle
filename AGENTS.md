@@ -41,6 +41,10 @@
 - **灰盒先行與 Art Gate**：執行任何美術任務前必讀 `ART_GATE_STATUS.json`；`batchUnlocked: false` 時嚴禁批量產出正式角色圖、盤面網格、場景切件或扭蛋配件，主遊戲一律經由 `src/data/assetsManifest.ts` 讀取並回退灰盒佔位。
 - **世界觀與美術鎖定**：女性（`她`）=`bobo`（波波）、`dandan`（旦旦）、`mimi`（米米）；男性（`他`）=`ahong`（阿宏）、`danny`（丹尼）。對話每句 `<= 35` 中文字、禁文言文。全局描邊 `#4A3525`（嚴禁純黑 `#000000`）。
 
+### Debug 快速跳轉規範（Debug Jump-to-Section Rule）
+- 凡開發新玩法階段、模式、彈窗或需人工／自動化驗證之功能區段（如無盡模式、商店、扭蛋衣櫃、日結算、Fever 等），**必須同步於 `src/types/debug.ts`、`src/components/debug/debugJumpRegistry.ts` 與 `src/store/slices/debugSlice.ts`（`debugJumpSection`）註冊一鍵跳轉目標**，維持 `DebugDrawer` UI 按鈕、`window.__qiGame.sendAction('jumpSection', '<id>')` 與 `?debug=1&jump=<id>` 三軌同步。
+- 跳轉實作須清除衝突中的臨時彈窗與覆蓋層，並自動補齊「立即可測」的預設資源／狀態（例如商店補金、扭蛋補券），且不得將玩家／測試中既有的較高資源往下覆蓋（一律採 `Math.max(...)`）。
+
 ### Swarm 檔案寫入邊界與規格書按需讀取
 嚴禁跨區修改非自身負責路徑；型別契約變更須回報 Orchestrator 由 Agent A 統一修改。
 
@@ -82,3 +86,4 @@
 3. `npx tsx tools/balance_sim.ts --runs=1000 --starter=all` — 死局率 `0.0%`，Day 1～3 通關率 `> 90%`。
 4. `.venv/bin/python -c "import PIL, numpy, rembg, pydub; print('ASSET_TOOLS_OK')"` 與 `.venv/bin/python tools/asset_pipeline.py --self-test` — 皆輸出 OK。
 5. `npm run qa:playtest` — `390×844` / `1280×800` / `800×600` 全過（零 error、`runSelfTests()` 全過、快照還原通過、Runtime UI Audit 全過），並檢視 `qa_output/playtest_contact_sheet.png`。
+6. **Debug 快速跳轉同步** — 新增任何玩法階段、模式、彈窗或可驗證區段時，須確認已註冊至 `DEBUG_JUMP_TARGETS`、實作 `debugJumpSection` 預設補齊狀態，且可透過 `DebugDrawer`、`window.__qiGame.sendAction('jumpSection', '<id>')` 與 `?debug=1&jump=<id>` 直接抵達驗證。

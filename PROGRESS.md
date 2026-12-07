@@ -75,6 +75,12 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-07（`feat/debug-section-jump-rule`：訂立 Debug 快速跳轉開發規範並補齊全區段一鍵跳轉）**：
+  - 新增 `src/types/debug.ts` 與宣告式註冊表 `src/components/debug/debugJumpRegistry.ts`，涵蓋流程（`title`、`starter_select`、`stage_settle_win`、`stage_settle_lose`、`shop`）、玩法（`day_1`、`day_7_boss`、`endless`、`fever`）與功能頁（`gacha`、`recipe_book`、`day_guide`、`art_sandbox`）共 13 個跳轉目標。
+  - 於 `src/store/slices/debugSlice.ts` 實作 `debugJumpSection`：自動清除衝突彈窗／覆蓋層，補齊「立即可測」預設資源（如商店補 500 金、扭蛋補 10 券）且以 `Math.max` 保留既有較高資源。
+  - 升級 `src/components/debug/DebugDrawer.tsx`（分類快速跳轉按鈕、點擊後自動收合、支援 `?debug=1&jump=<id>` 開頁直達）與 `src/components/debug/qiGameBridge.ts`（`getJumpTargets`、`sendAction('jumpSection', '<id>')` 及 `debug_jump_registry_valid` 自檢）。
+  - 將「Debug 快速跳轉規範」寫入 `AGENTS.md`（Section 2 與 Section 4 DoD）、`src/components/AGENTS.md` 與 `.agents/skills/qi-qa-verify/SKILL.md`，並通過 `qa:ui`、`build` 與 `qa:playtest`。
+
 - **2026-12-07（`polish/clean-sfx-and-cozy-bgm`：消除 SFX 削波破音並重編 16 小節耐聽主 BGM）**：
   - 於 `tools/audio_pipeline.py` 移除 `tanh` 非線性削波改為純線性峰值保護（`peak_limit=0.84`），調整目標響度為 SFX `-14 dBFS` / BGM `-17 dBFS`，並移除 `ui_click`、`item_pickup`、`item_drop`、`merge_pop`、`ice_crack`、`web_break` 與 Karplus 撥弦的刺耳高頻白噪音。
   - 將 `bgm_shop_day` 重編為 **16 小節（86 BPM、約 44.6 秒無縫循環）** A–A'–B–C 四段式編曲，加入溫潤 Rhodes 電鋼琴和弦、留白竹笛與稀疏古箏點綴；全部 52 筆音檔重新匯出（`2.4M`），通過 `--self-test`。

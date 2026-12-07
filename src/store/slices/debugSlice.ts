@@ -5,12 +5,25 @@ import {
   STORAGE_KEY,
   type GameSliceCreator,
   type GameStoreState,
+  saveMetaRetention,
   writeAtomicSnapshot,
 } from '../storeHelpers';
+
+const CLEAR_TRANSIENT_OVERLAYS = {
+  showStarterSelect: false,
+  showRecipeBook: false,
+  showGachaDressing: false,
+  activeEpisode: null,
+  activeDayGuideDay: null,
+  settlement: null,
+  inspectedTarget: null,
+  softlockWarning: false,
+} as const;
 
 export type DebugSlice = Pick<
   GameStoreState,
   | 'debugJumpDay'
+  | 'debugJumpSection'
   | 'debugSpawnItem'
   | 'debugSetObstacle'
   | 'debugAddJoker'
@@ -25,12 +38,181 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
     const targetDay = Math.max(1, Math.floor(day));
     get().startNewRun(get().starterId, targetDay);
     set({
+      ...CLEAR_TRANSIENT_OVERLAYS,
       phase: 'IDLE',
-      activeEpisode: null,
       activeDayGuideDay: hasGuidesForDay(targetDay) ? targetDay : null,
       unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(7, targetDay)),
     });
     writeAtomicSnapshot(get());
+  },
+
+  debugJumpSection: (targetId) => {
+    const ensureRunBoard = (preferredDay?: number) => {
+      const cur = get();
+      if (cur.board.length === 0) {
+        cur.startNewRun(cur.starterId, preferredDay ?? Math.max(1, cur.day));
+      }
+      return get();
+    };
+
+    switch (targetId) {
+      case 'title': {
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'TITLE_LOCKED',
+          lastActionToast: 'Debug 跳轉：標題鐵捲門',
+        });
+        return true;
+      }
+
+      case 'starter_select': {
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'IDLE',
+          showStarterSelect: true,
+          lastActionToast: 'Debug 跳轉：開局選流派',
+        });
+        return true;
+      }
+
+      case 'stage_settle_win':
+      case 'stage_settle_lose': {
+        const s = ensureRunBoard();
+        const won = targetId === 'stage_settle_win';
+        const stageScore = won
+          ? Math.max(s.stageScore, s.targetScore + 150)
+          : Math.floor(s.targetScore * 0.6);
+        const baseSalary = won ? 30 + s.day * 5 : 10;
+        const stepBonus = won ? Math.max(0, s.stepsLeft) * 2 : 0;
+        const interestBonus = won ? Math.min(25, Math.floor(s.shopGold / 10)) : 0;
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'STAGE_SETTLE',
+          stageScore,
+          unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(7, s.day)),
+          settlement: {
+            won,
+            day: s.day,
+            stageScore,
+            targetScore: s.targetScore,
+            baseSalary,
+            stepBonus,
+            interestBonus,
+            overdraftStepsUsed: 0,
+            overdraftPenalty: 0,
+            overdraftInterest: 0,
+            totalGoldEarned: baseSalary + stepBonus + interestBonus,
+          },
+          lastActionToast: won ? 'Debug 跳轉：日結算通關' : 'Debug 跳轉：日結算失敗',
+        });
+        return true;
+      }
+
+      case 'shop': {
+        const s = ensureRunBoard();
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          shopGold: Math.max(s.shopGold, 500),
+          unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(8, s.day)),
+        });
+        get().proceedToShop();
+        set({ lastActionToast: 'Debug 跳轉：購買商店（已補 500 金）' });
+        return true;
+      }
+
+      case 'day_1':
+      case 'day_7_boss':
+      case 'endless': {
+        const targetDay = targetId === 'day_1' ? 1 : targetId === 'day_7_boss' ? 7 : 8;
+        get().startNewRun(get().starterId, targetDay);
+        const next = get();
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'IDLE',
+          stepsLeft: targetId === 'endless' ? Math.max(next.stepsLeft, 25) : next.stepsLeft,
+          unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(7, targetDay)),
+          lastActionToast:
+            targetId === 'endless'
+              ? 'Debug 跳轉：無盡模式 Day 8'
+              : `Debug 跳轉：Day ${targetDay}`,
+        });
+        writeAtomicSnapshot(get());
+        return true;
+      }
+
+      case 'fever': {
+        ensureRunBoard();
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'IDLE',
+          feverCharge: 100,
+        });
+        get().activateFever();
+        set({ lastActionToast: 'Debug 跳轉：Fever 爆氣' });
+        return true;
+      }
+
+      case 'gacha': {
+        const s = get();
+        const nextTickets = Math.max(s.gachaTickets, 10);
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: s.phase === 'TITLE_LOCKED' ? 'IDLE' : s.phase,
+          gachaTickets: nextTickets,
+          unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(8, s.day)),
+        });
+        const updated = get();
+        saveMetaRetention({
+          unlockedDifficultyTier: updated.unlockedDifficultyTier,
+          selectedDifficultyTier: updated.selectedDifficultyTier,
+          gachaTickets: updated.gachaTickets,
+          ownedCosmeticIds: updated.ownedCosmeticIds,
+          characterLoadouts: updated.characterLoadouts,
+          shopRenovations: updated.shopRenovations,
+        });
+        get().setShowGachaDressing(true);
+        set({ lastActionToast: 'Debug 跳轉：扭蛋衣櫃（已補 10 券）' });
+        return true;
+      }
+
+      case 'recipe_book': {
+        const s = get();
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: s.phase === 'TITLE_LOCKED' ? 'IDLE' : s.phase,
+        });
+        get().setShowRecipeBook(true);
+        set({ lastActionToast: 'Debug 跳轉：食譜圖鑑' });
+        return true;
+      }
+
+      case 'day_guide': {
+        const s = ensureRunBoard();
+        const guideDay = hasGuidesForDay(s.day) ? s.day : 2;
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'IDLE',
+          activeDayGuideDay: guideDay,
+          lastActionToast: `Debug 跳轉：Day ${guideDay} 新手引導`,
+        });
+        return true;
+      }
+
+      case 'art_sandbox': {
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          lastActionToast: 'Debug 跳轉：美術沙盒',
+        });
+        if (typeof window !== 'undefined') {
+          window.history.pushState({}, '', '/art-sandbox');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }
+        return true;
+      }
+
+      default:
+        return false;
+    }
   },
 
   debugSpawnItem: (itemId) => {

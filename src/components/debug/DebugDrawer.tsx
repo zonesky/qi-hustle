@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import {
   JOKERS,
@@ -9,12 +9,20 @@ import {
   subscribeTuning,
   type TuningConfig,
 } from '../../data';
+import type { DebugJumpTargetId } from '../../types/debug';
+import {
+  DEBUG_JUMP_CATEGORY_LABELS,
+  DEBUG_JUMP_CATEGORY_ORDER,
+  DEBUG_JUMP_TARGETS,
+  isDebugJumpTargetId,
+} from './debugJumpRegistry';
 import { installQiGameBridge } from './qiGameBridge';
 
 export function DebugDrawer() {
   const [open, setOpen] = useState(false);
   const [tuningOpen, setTuningOpen] = useState(false);
   const [tuning, setTuningState] = useState<TuningConfig>(() => getTuning());
+  const didInitialJump = useRef(false);
 
   useEffect(() => {
     const uninstall = installQiGameBridge();
@@ -28,12 +36,29 @@ export function DebugDrawer() {
   const day = useGameStore((s) => s.day);
   const phase = useGameStore((s) => s.phase);
   const debugJumpDay = useGameStore((s) => s.debugJumpDay);
+  const debugJumpSection = useGameStore((s) => s.debugJumpSection);
   const debugSpawnItem = useGameStore((s) => s.debugSpawnItem);
   const debugAddJoker = useGameStore((s) => s.debugAddJoker);
   const debugAddResources = useGameStore((s) => s.debugAddResources);
   const debugTriggerDialogue = useGameStore((s) => s.debugTriggerDialogue);
   const debugTriggerSoftlock = useGameStore((s) => s.debugTriggerSoftlock);
   const debugClearSave = useGameStore((s) => s.debugClearSave);
+
+  useEffect(() => {
+    if (didInitialJump.current || typeof window === 'undefined') return;
+    const rawJump = new URLSearchParams(window.location.search).get('jump');
+    if (!rawJump || !isDebugJumpTargetId(rawJump)) return;
+    didInitialJump.current = true;
+    const rafId = window.requestAnimationFrame(() => {
+      debugJumpSection(rawJump);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [debugJumpSection]);
+
+  const handleJumpSection = (targetId: DebugJumpTargetId) => {
+    debugJumpSection(targetId);
+    setOpen(false);
+  };
 
   return (
     <div className="fixed right-2 bottom-2 z-50">
@@ -61,6 +86,35 @@ export function DebugDrawer() {
           </div>
 
           <div className="mt-2.5 space-y-2.5">
+            <div className="rounded-lg border border-[#C89B6E] bg-[#F7EFE2] p-2">
+              <p className="text-xs font-black text-[#8C5E35] lg:text-sm">快速跳轉區段</p>
+              <div className="mt-1.5 space-y-1.5">
+                {DEBUG_JUMP_CATEGORY_ORDER.map((category) => {
+                  const targets = DEBUG_JUMP_TARGETS.filter((t) => t.category === category);
+                  return (
+                    <div key={category}>
+                      <p className="text-xs font-bold text-[#8C5E35]">
+                        {DEBUG_JUMP_CATEGORY_LABELS[category]}
+                      </p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {targets.map((target) => (
+                          <button
+                            key={target.id}
+                            type="button"
+                            title={target.description}
+                            onClick={() => handleJumpSection(target.id)}
+                            className="rounded border border-[#4A3525] bg-[#FFF8EE] px-2 py-1 text-xs font-bold text-[#4A3525] hover:bg-[#F4B942]/45"
+                          >
+                            {target.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div>
               <p className="text-xs font-black text-[#8C5E35] lg:text-sm">跳轉天數</p>
               <div className="mt-1 grid grid-cols-7 gap-1.5">
