@@ -26,6 +26,7 @@ import { createLifecycleSlice } from './slices/lifecycleSlice';
 import { createBoardSlice } from './slices/boardSlice';
 import { createEconomySlice } from './slices/economySlice';
 import { createDebugSlice } from './slices/debugSlice';
+import { audioManager } from '../audio/audioManager';
 
 export type { GameStoreState, InspectTarget, SettlementSummary };
 export { computeBoardHint };
@@ -118,7 +119,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   lastActionToast: null,
   lastMergeFx: null,
   audioUnlocked: false,
-  hapticsEnabled: true,
+  hapticsEnabled: audioManager.getSettings().hapticsEnabled,
 
   ...createLifecycleSlice(...args),
   ...createBoardSlice(...args),

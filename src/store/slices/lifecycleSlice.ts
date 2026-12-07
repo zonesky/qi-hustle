@@ -415,7 +415,10 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
   },
 
   setHintPair: (pair) => set({ hintPair: pair }),
-  setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
+  setHapticsEnabled: (enabled) => {
+    audioManager.setSettings({ hapticsEnabled: enabled });
+    set({ hapticsEnabled: enabled });
+  },
   setHighlightedSpawnerId: (id) => set({ highlightedSpawnerId: id }),
   setDragHoveredOrderId: (orderId) => set({ dragHoveredOrderId: orderId }),
   setSelectedOrderId: (orderId) => set({ selectedOrderId: orderId }),
