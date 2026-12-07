@@ -953,6 +953,7 @@ export function triggerMergeGroupCluster(params: {
   allowToppings?: boolean;
   stepRefundsThisStage?: number;
   requestedMode?: '3_TO_1' | '5_TO_2';
+  selectedCoords?: readonly GridCoord[];
 }): TriggerMergeGroupResult {
   const {
     board,
@@ -965,6 +966,7 @@ export function triggerMergeGroupCluster(params: {
     allowToppings = true,
     stepRefundsThisStage = 0,
     requestedMode,
+    selectedCoords,
   } = params;
   const anchor: GridCoord = { row: anchorRow, col: anchorCol };
   const currentComboMult = getComboMultiplier(comboCount, jokers);
@@ -1017,7 +1019,27 @@ export function triggerMergeGroupCluster(params: {
         : fullCluster.length >= 5
           ? 5
           : 3;
-  const consumedCoords = selectMergeGroupConsumedCells(fullCluster, anchor, mergeGroupSize);
+
+  let consumedCoords: GridCoord[];
+  if (selectedCoords && selectedCoords.length > 0) {
+    const clusterKeySet = new Set(fullCluster.map((c) => `${c.row},${c.col}`));
+    const seen = new Set<string>();
+    const deduped: GridCoord[] = [];
+    for (const c of selectedCoords) {
+      const k = `${c.row},${c.col}`;
+      if (!clusterKeySet.has(k) || seen.has(k)) {
+        return { ...noopBase, reason: 'INVALID_CELL' };
+      }
+      seen.add(k);
+      deduped.push({ row: c.row, col: c.col });
+    }
+    if (deduped.length !== mergeGroupSize) {
+      return { ...noopBase, reason: 'INVALID_CELL' };
+    }
+    consumedCoords = deduped;
+  } else {
+    consumedCoords = selectMergeGroupConsumedCells(fullCluster, anchor, mergeGroupSize);
+  }
   const extraResultCoord: GridCoord | null =
     mergeGroupSize === 5 ? consumedCoords[1] ?? null : null;
 

@@ -568,14 +568,20 @@ export function installQiGameBridge(): () => void {
       const merge5Choose3Res = triggerMergeGroupCluster({
         board: g5,
         anchorRow: 0,
-        anchorCol: 2,
+        anchorCol: 4,
         prng: testPrng,
         requestedMode: '3_TO_1',
+        selectedCoords: [
+          { row: 0, col: 4 },
+          { row: 0, col: 3 },
+          { row: 0, col: 2 },
+        ],
       });
       const merge5Outputs = merge5Res.board[0].filter((c) => c.itemId !== null).length;
       const merge5Choose3RemainingTea1 = merge5Choose3Res.board[0].filter(
         (c) => c.itemId === 'tea_1'
       ).length;
+      const customAnchorHit = merge5Choose3Res.board[0][4].itemId === 'tea_2';
       checks.push({
         name: 'p2_group_merge_toppings',
         passed:
@@ -590,8 +596,9 @@ export function installQiGameBridge(): () => void {
           merge5Outputs === 2 &&
           merge5Choose3Res.success &&
           merge5Choose3Res.mergeGroupSize === 3 &&
-          merge5Choose3RemainingTea1 === 2,
-        detail: `dragSize=${dragOnly2Res.mergeGroupSize}, m3Size=${merge3Res.mergeGroupSize}, m3Toppings=${merge3Res.board[0][1].toppings?.length ?? 0}, m5Outputs=${merge5Outputs}, m5Choose3Rem=${merge5Choose3RemainingTea1}`,
+          merge5Choose3RemainingTea1 === 2 &&
+          customAnchorHit,
+        detail: `dragSize=${dragOnly2Res.mergeGroupSize}, m3Size=${merge3Res.mergeGroupSize}, m3Toppings=${merge3Res.board[0][1].toppings?.length ?? 0}, m5Outputs=${merge5Outputs}, m5Choose3Rem=${merge5Choose3RemainingTea1}, customAnchor=${customAnchorHit}`,
       });
 
       // P2-2: Special terrain cooldown = 3 & tickBoardTerrainCooldowns decrement

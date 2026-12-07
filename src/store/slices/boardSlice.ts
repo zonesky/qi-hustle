@@ -500,17 +500,18 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     get().flushPendingQueue();
   },
 
-  triggerGroupMerge: (row, col, mode) => {
+  triggerGroupMerge: (row, col, mode, selectedCoords) => {
     const state = get();
     if (state.phase !== 'IDLE') return;
     const dayFeatures = getUnlockedFeaturesForDay(state.day);
     if (!dayFeatures.includes('group_merge_3_5')) return;
 
+    const effectiveAnchor = selectedCoords?.[0] ?? { row, col };
     const allowToppings = dayFeatures.includes('toppings_system');
     const res = triggerMergeGroupCluster({
       board: state.board,
-      anchorRow: row,
-      anchorCol: col,
+      anchorRow: effectiveAnchor.row,
+      anchorCol: effectiveAnchor.col,
       prng: state.prngState,
       comboCount: state.comboCount,
       jokers: state.jokers,
@@ -518,6 +519,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       allowToppings,
       stepRefundsThisStage: state.stepRefundsThisStage,
       requestedMode: mode,
+      selectedCoords,
     });
     if (!res.success) return;
 
