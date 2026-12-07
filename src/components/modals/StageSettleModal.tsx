@@ -114,6 +114,10 @@ export function StageSettleModal() {
               <span>存款利息（每 5 金 +1）</span>
               <span className="font-mono tabular-nums">+{settlement.interestBonus} 金</span>
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <span>超額業績分紅（每超 25% +1，上限 +5）</span>
+              <span className="font-mono tabular-nums">+{settlement.overTargetBonus} 金</span>
+            </div>
             {(settlement.overdraftPenalty > 0 || settlement.overdraftInterest > 0) && (
               <>
                 <div className="flex items-center justify-between gap-3 text-[#B83A2A]">

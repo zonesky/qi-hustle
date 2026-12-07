@@ -383,6 +383,7 @@ export function tapSpawner(params: {
   prdByproductMisses: number;
   starterId: StarterId;
   maxOverdraftSteps?: number;
+  freeSpawn?: boolean;
 }): TapSpawnerResult {
   const {
     board,
@@ -393,6 +394,7 @@ export function tapSpawner(params: {
     prdByproductMisses,
     starterId,
     maxOverdraftSteps = 0,
+    freeSpawn = false,
   } = params;
 
   if (!isValidCoord(board, row, col)) {
@@ -441,7 +443,7 @@ export function tapSpawner(params: {
     };
   }
 
-  if (stepsLeft <= -maxOverdraftSteps) {
+  if (!freeSpawn && stepsLeft <= -maxOverdraftSteps) {
     return {
       success: false,
       reason: 'NO_STEPS',
@@ -489,12 +491,12 @@ export function tapSpawner(params: {
   const nextBoard = cloneBoard(board);
   nextBoard[targetCell.row][targetCell.col].itemId = spawnedItemId;
 
-  const usedOverdraft = stepsLeft <= 0;
+  const usedOverdraft = !freeSpawn && stepsLeft <= 0;
 
   return {
     success: true,
     board: nextBoard,
-    stepsLeft: stepsLeft - 1,
+    stepsLeft: freeSpawn ? stepsLeft : stepsLeft - 1,
     spawnedItemId,
     spawnedAt: { row: targetCell.row, col: targetCell.col },
     isByproduct,
@@ -795,12 +797,14 @@ export function mergeOrSwapCells(params: {
 
     // Quench SCORCHED terrain if tea item is merged onto it
     let quenchedScorched = false;
-    let feverDelta = mergeCheck.isDarkCuisine ? 15 : 10;
+    let feverDelta = feverActive ? 0 : mergeCheck.isDarkCuisine ? 15 : 10;
     const finalItem = ITEMS_BY_ID[finalResultId];
     if (nextBoard[toRow][toCol].terrain === 'SCORCHED' && finalItem?.line === 'tea') {
       nextBoard[toRow][toCol].terrain = 'NORMAL';
       quenchedScorched = true;
-      feverDelta += 15;
+      if (!feverActive) {
+        feverDelta += 15;
+      }
     }
 
     // Combo score delta

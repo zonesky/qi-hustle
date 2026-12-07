@@ -8,6 +8,7 @@ import {
   getRecipeUpgradeCost,
 } from '../src/data';
 import {
+  FEVER_CONFIG,
   applyAutoMerge,
   applyThunderStrike,
   calculateOrderScore,
@@ -342,6 +343,8 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
     let stepRefundsThisStage = 0;
     let maxComboThisStage = 0;
     let feverCharge = 0;
+    let feverFreeSpawnsLeft = 0;
+    let feverActionsLeft = 0;
     let flipTableUsed = false;
     let stepsTaken = 0;
     let safetyIter = 0;
@@ -349,7 +352,12 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
 
     while (safetyIter < 500) {
       safetyIter++;
-      const isFeverActive = feverCharge >= 100;
+      if (feverActionsLeft <= 0 && feverCharge >= 100) {
+        feverCharge = 0;
+        feverFreeSpawnsLeft = FEVER_CONFIG.maxFreeSpawns;
+        feverActionsLeft = 14;
+      }
+      const isFeverActive = feverActionsLeft > 0;
       const emptyCount = getEmptyPlayableCells(board).length;
       const currentComboMult = getComboMultiplier(comboCount, jokers);
 
@@ -359,7 +367,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       const readyMergesCount = comboCount === 0 ? findValidMerges(board).length : 0;
       const shouldStockBeforeChain =
         comboCount === 0 &&
-        stepsLeft > 2 &&
+        (stepsLeft > 2 || feverFreeSpawnsLeft > 0) &&
         (stage.targetScore >= 30000
           ? emptyCount > 3
           : readyMergesCount < 3 && emptyCount > 2);
@@ -412,7 +420,11 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
             stageScore += res.breakdown.finalScore;
             comboCount += getOrderComboIncrement(jokers);
             if (comboCount > maxComboThisStage) maxComboThisStage = comboCount;
-            if (isFeverActive) feverCharge = 0;
+            if (isFeverActive) {
+              feverActionsLeft = Math.max(0, feverActionsLeft - 1);
+            } else {
+              feverCharge = Math.min(100, feverCharge + 20);
+            }
             continue;
           }
         }
@@ -442,7 +454,11 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
             stageMergeScore += res.mergeScoreDelta;
             stepsLeft += res.stepRefunded;
             stepRefundsThisStage += res.stepRefunded;
-            feverCharge = Math.min(100, feverCharge + res.feverDelta);
+            if (isFeverActive) {
+              feverActionsLeft = Math.max(0, feverActionsLeft - 1);
+            } else {
+              feverCharge = Math.min(100, feverCharge + res.feverDelta);
+            }
             continue;
           }
         }
@@ -498,14 +514,18 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         };
       }
 
-      if (softlock.shouldSettleStage || stepsLeft <= 0) {
+      if (
+        (softlock.shouldSettleStage || stepsLeft <= 0) &&
+        !(isFeverActive && feverFreeSpawnsLeft > 0 && emptyCount > 0)
+      ) {
         break;
       }
 
-      // 4. Tap best spawner (-1 step)
+      // 4. Tap best spawner (-1 step, or free during Fever)
       const spawnerCoord = chooseBestSpawner(board, orders, effectiveSpawners);
       if (!spawnerCoord) break;
 
+      const useFreeFeverSpawn = isFeverActive && feverFreeSpawnsLeft > 0;
       const tapRes = tapSpawner({
         board,
         row: spawnerCoord.row,
@@ -514,6 +534,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
         prng,
         prdByproductMisses,
         starterId,
+        freeSpawn: useFreeFeverSpawn,
       });
 
       if (!tapRes.success) {
@@ -535,13 +556,19 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       board = tapRes.board;
       stepsLeft = tapRes.stepsLeft;
       prdByproductMisses = tapRes.prdByproductMisses;
-      const comboTapRes = resolveSpawnerTapCombo({
-        currentCombo: comboCount,
-        jokers,
-        prng: tapRes.prng,
-      });
-      comboCount = comboTapRes.nextComboCount;
-      prng = comboTapRes.prng;
+      if (useFreeFeverSpawn) {
+        feverFreeSpawnsLeft--;
+        feverActionsLeft = Math.max(0, feverActionsLeft - 1);
+        prng = tapRes.prng;
+      } else {
+        const comboTapRes = resolveSpawnerTapCombo({
+          currentCombo: comboCount,
+          jokers,
+          prng: tapRes.prng,
+        });
+        comboCount = comboTapRes.nextComboCount;
+        prng = comboTapRes.prng;
+      }
       stepsTaken++;
       rearrangesSinceStep = 0;
 
@@ -598,6 +625,8 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
       const goldRes = calculateStageSettleGold({
         currentGold: shopGold,
         stepsLeft,
+        stageScore,
+        targetScore: stage.targetScore,
       });
       shopGold = goldRes.nextShopGold;
 

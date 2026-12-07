@@ -156,7 +156,10 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         teaBrickCharges: nextTeaBrickCharges,
         comboCount: nextComboCount,
         stageScore: state.stageScore + breakdown.finalScore,
-        feverCharge: Math.min(100, state.feverCharge + 20),
+        feverCharge:
+          state.feverRemainingMs > 0
+            ? state.feverCharge
+            : Math.min(100, state.feverCharge + 20),
         resolvingBreakdown: null,
         lastScoreBreakdown: breakdown,
         pendingStageScoreDelta: 0,
@@ -181,7 +184,10 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       prngState: res.prng,
       teaBrickCharges: nextTeaBrickCharges,
       comboCount: nextComboCount,
-      feverCharge: Math.min(100, state.feverCharge + 20),
+      feverCharge:
+        state.feverRemainingMs > 0
+          ? state.feverCharge
+          : Math.min(100, state.feverCharge + 20),
       resolvingBreakdown: breakdown,
       lastScoreBreakdown: null,
       pendingStageScoreDelta: breakdown.finalScore,
@@ -452,6 +458,8 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       overdraftStepsUsed: 0,
       comboCount: 0,
       stepRefundsThisStage: 0,
+      feverRemainingMs: 0,
+      feverFreeSpawnsLeft: 0,
       lastMergeFx: null,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,

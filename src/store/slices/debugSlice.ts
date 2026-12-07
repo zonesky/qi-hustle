@@ -85,6 +85,10 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
         const baseSalary = won ? 30 + s.day * 5 : 10;
         const stepBonus = won ? Math.max(0, s.stepsLeft) * 2 : 0;
         const interestBonus = won ? Math.min(25, Math.floor(s.shopGold / 10)) : 0;
+        const overTargetBonus =
+          won && s.targetScore > 0 && stageScore > s.targetScore
+            ? Math.min(5, Math.floor(((stageScore - s.targetScore) / s.targetScore) / 0.25))
+            : 0;
         set({
           ...CLEAR_TRANSIENT_OVERLAYS,
           phase: 'STAGE_SETTLE',
@@ -98,10 +102,11 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
             baseSalary,
             stepBonus,
             interestBonus,
+            overTargetBonus,
             overdraftStepsUsed: 0,
             overdraftPenalty: 0,
             overdraftInterest: 0,
-            totalGoldEarned: baseSalary + stepBonus + interestBonus,
+            totalGoldEarned: baseSalary + stepBonus + interestBonus + overTargetBonus,
           },
           lastActionToast: won ? 'Debug 跳轉：日結算通關' : 'Debug 跳轉：日結算失敗',
         });
@@ -145,10 +150,12 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
         set({
           ...CLEAR_TRANSIENT_OVERLAYS,
           phase: 'IDLE',
+          feverRemainingMs: 0,
+          feverFreeSpawnsLeft: 0,
           feverCharge: 100,
         });
         get().activateFever();
-        set({ lastActionToast: 'Debug 跳轉：Fever 爆氣' });
+        set({ lastActionToast: 'Debug 跳轉：Fever 爆氣（8秒 / 8次免步保連）' });
         return true;
       }
 

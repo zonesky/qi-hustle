@@ -52,6 +52,7 @@ export {
 } from './softlock';
 
 export {
+  FEVER_CONFIG,
   COMBO_SCORING_CONFIG,
   getNextComboCount,
   getComboMultiplier,

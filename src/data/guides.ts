@@ -87,7 +87,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'system',
     icon: '🥤',
     title: '瘋狂雪克狂熱',
-    description: '集滿 100% 開搖，8 秒內全業績 ×2',
+    description: '集滿 100% 開搖，8 秒內最多 8 次點工作台免步保連，且全業績 ×1.5',
   },
 
   // Day 4

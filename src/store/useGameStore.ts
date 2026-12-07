@@ -115,6 +115,7 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   showGachaDressing: false,
   lastGachaPull: null,
   feverRemainingMs: 0,
+  feverFreeSpawnsLeft: 0,
   stepTickCount: 0,
   lastActionToast: null,
   lastMergeFx: null,

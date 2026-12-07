@@ -323,6 +323,7 @@ export interface ActiveRunSnapshot {
   overdraftStepsUsed?: number;
   comboCount?: number;
   stepRefundsThisStage?: number;
+  feverFreeSpawnsLeft?: number;
   phase: GamePhase;
   updatedAt: number;
 }

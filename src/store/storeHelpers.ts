@@ -27,6 +27,7 @@ import {
 } from '../data';
 import {
   calculateStageSettleGold,
+  countEmptyPlayableCells,
   detectSoftlock,
   findValidMerges,
   getOverdraftConfig,
@@ -178,6 +179,7 @@ export interface SettlementSummary {
   baseSalary: number;
   stepBonus: number;
   interestBonus: number;
+  overTargetBonus: number;
   overdraftStepsUsed: number;
   overdraftPenalty: number;
   overdraftInterest: number;
@@ -253,6 +255,7 @@ export interface GameStoreState {
   showGachaDressing: boolean;
   lastGachaPull: { item: CosmeticItem; isDuplicate: boolean; refundCoins: number } | null;
   feverRemainingMs: number;
+  feverFreeSpawnsLeft: number;
   stepTickCount: number;
   lastActionToast: string | null;
   lastMergeFx: {
@@ -290,7 +293,7 @@ export interface GameStoreState {
 
   // Fever Actions
   activateFever: () => void;
-  feverTapCell: (row: number, col: number) => void;
+  tickFever: (deltaMs: number) => void;
   endFever: () => void;
 
   // Shop & Settlement Actions
@@ -371,6 +374,7 @@ export function writeAtomicSnapshot(state: GameStoreState): void {
       overdraftStepsUsed: state.overdraftStepsUsed,
       comboCount: state.comboCount,
       stepRefundsThisStage: state.stepRefundsThisStage,
+      feverFreeSpawnsLeft: state.feverFreeSpawnsLeft,
       phase: 'IDLE',
       updatedAt: Date.now(),
     };
@@ -469,6 +473,8 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
     overdraftStepsUsed: cur.overdraftStepsUsed,
     overdraftPenaltyPerStep: overdraftCfg.penaltyPerStep,
     overdraftInterestFlat: overdraftCfg.interestFlat,
+    stageScore: cur.stageScore,
+    targetScore: cur.targetScore,
   });
   const earned = won ? settle.totalEarned : 0;
 
@@ -512,6 +518,8 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
     shopGold: won ? settle.nextShopGold : cur.shopGold,
     unlockedDifficultyTier: nextUnlockedTier,
     gachaTickets: nextGachaTickets,
+    feverRemainingMs: 0,
+    feverFreeSpawnsLeft: 0,
     settlement: {
       won,
       day: cur.day,
@@ -520,6 +528,7 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
       baseSalary: won ? settle.basePay : 0,
       stepBonus: won ? settle.stepsBonus : 0,
       interestBonus: won ? settle.interest : 0,
+      overTargetBonus: won ? settle.overTargetBonus : 0,
       overdraftStepsUsed: cur.overdraftStepsUsed,
       overdraftPenalty: settle.overdraftPenalty,
       overdraftInterest: settle.overdraftInterest,
@@ -536,6 +545,14 @@ export function buildSettlementPatch(cur: GameStoreState, won: boolean): Partial
 export function checkImmediateSettlement(cur: GameStoreState): Partial<GameStoreState> | null {
   const won = cur.stageScore >= cur.targetScore;
   if (!won && cur.stepsLeft <= 0 && cur.activeInsuranceSteps > 0) {
+    return null;
+  }
+  if (
+    !won &&
+    cur.feverRemainingMs > 0 &&
+    cur.feverFreeSpawnsLeft > 0 &&
+    countEmptyPlayableCells(cur.board) > 0
+  ) {
     return null;
   }
   const overdraftCfg = getOverdraftConfig(cur.jokers);
