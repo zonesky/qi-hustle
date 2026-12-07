@@ -7,7 +7,7 @@
 ## 0. 總目標與當前基線
 
 - **當前里程碑**：`v1.9 Papercraft 立體紙雕轉向與 99% 還原實機貼圖工程`
-- **主開發分支**：`feat/papercraft-art-direction`（最新基底 commit：`a8ca460`）
+- **主開發分支**：`main`（已合併 PR #40 / #41，最新基底 commit：`cb885c5`）
 - **Art Gate 狀態**：`ART_GATE_STATUS.json` → `GATE_3_GOLDEN_LOCK`（`batchUnlocked: true`、`approvedByHuman: true`，主錨點 `A-teashop-afternoon.jpg` → `raw_assets/golden_style_ref.png`）
 - **核心參考檔**：
   - 美術／HUD 靜態決策：`docs/PAPERCRAFT_MIGRATION_HANDOFF.md`
@@ -23,7 +23,7 @@
 
 | Session / 負責人 | 任務類型 | 分支 / Worktree | 鎖定檔案路徑 | 狀態 | 最後更新 |
 |---|---|---|---|---|---|
-| 排程 Timer (`task-215`) | 類型 A（A1：Wave 4 `K`/`L`） | `feat/papercraft-art-direction` | `raw_assets/explore/papercraft/` | `DONE — 待人工檢視簽核` | 2026-12-06 |
+| _目前無進行中認領_ | — | — | — | — | — |
 
 ---
 
@@ -59,7 +59,7 @@
 ### 類型 F｜自動化驗收與 Git 流程（專屬：`src/data/assetsManifest.ts`, QA 指令）
 - [x] **F1 `[Asset]`**：更新 `src/data/assetsManifest.ts` 將全數簽核紙雕資產設為 `approved`。
 - [x] **F2 `[Feature]`**：執行全套 `AGENTS.md` DoD 驗收（`qa:ui`、`build`、`balance_sim.ts`、Python 自測、`qa:playtest` 與 `playtest_contact_sheet.png` 目視檢查）全數通過。
-- [ ] **F3 `[Refactor]`**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`。
+- [x] **F3 `[Refactor]`**：透過 PR/MR 合併 `feat/papercraft-art-direction` 回 `main`（已透過 PR #40 與 PR #41 合併完成）。
 
 ---
 
@@ -69,7 +69,7 @@
 
 | 編號 | 任務類型 | 發現來源 | 簡述與影響範圍 | 狀態 |
 |---|---|---|---|---|
-| _待新增_ | — | — | — | — |
+| `P1` | `[Asset]` | 2026-12-07 盤點 | 補齊 `src/data/assetsManifest.ts` 剩餘 28 張紙雕 Placeholder（`starter_*` ×4、`booster_*`/`shop_slot_unlock` ×3、`joker_loan_shark_abacus` ×1、`void_*` ×4、`guide_*` ×4、`bubble_*` ×6、`char_*_base` ×5、`outfit_bobo_nightmarket` ×1）。因 `image-generator` 配額耗盡（HTTP 429，預計 2026-12-09 02:18 +08:00 重置），待重置後以 4 張精靈表批次補齊。 | `OPEN` |
 
 ---
 
