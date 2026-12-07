@@ -75,6 +75,10 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-07（`polish/papercraft-warm-audio-synth`：升級 `$0` 音色為台味手作紙雕立體聲暖音）**：
+  - 於 `tools/audio_pipeline.py` 新增立體聲暖木早期反射（`add_warm_room_stereo`）、Karplus-Strong 撥弦合成（`synth_karplus_plucked`）與紙卡翻摺摩擦質感（`synth_paper_rustle`）。
+  - 通過 `--self-test`（`AUDIO_PIPELINE_SELF_TEST_OK`）並重新匯出全部 52 筆 `.webm`/`.mp3`（共 `1,483.5 KB`，`1.6M`）。
+
 - **2026-12-07（`feat/audio-system-wiring-and-settings`：音效系統全曲/全 SFX 接線、預載、競態修復與聲音設定面板）**：
   - 於 `src/audio/audioManager.ts` 新增 `bgmStopTimers` 修正快速切曲誤停 Bug，於 `unlock()` 預載全部 20 筆 SFX 消除首次退回合成音突變，並匯出 `resolveStageBgm`。
   - 於 `src/App.tsx`、`src/components/modals/ShutterOverlay.tsx` 與 `src/store/slices/boardSlice.ts` 接入全 6 首 BGM（`bgm_title`、`bgm_shop_day`、`bgm_boss_day7`、`bgm_night_endless`、`bgm_fever_shaker`、`bgm_gacha`）與結算 `duckBgm`。
