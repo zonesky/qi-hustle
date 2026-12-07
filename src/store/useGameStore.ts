@@ -19,6 +19,7 @@ import {
   computeBoardHint,
   extractBoardItemIds,
   getEffectiveSpawners,
+  loadCoachCompletedDays,
   loadMetaRetention,
   mergeDiscoveredItems,
 } from './storeHelpers';
@@ -122,6 +123,9 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   lastMergeFx: null,
   audioUnlocked: false,
   hapticsEnabled: audioManager.getSettings().hapticsEnabled,
+  coachCompletedDays: loadCoachCompletedDays(),
+  coachCurrentStep: 0,
+  coachDismissedForRun: false,
 
   ...createLifecycleSlice(...args),
   ...createBoardSlice(...args),

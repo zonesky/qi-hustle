@@ -4,6 +4,7 @@ import {
   STARTERS_BY_ID,
   getStageForDay,
   getTuning,
+  getUnlockedFeaturesForDay,
 } from '../../data';
 import {
   FEVER_CONFIG,
@@ -19,6 +20,7 @@ import {
   tapSpawner,
   tickBoardTerrainCooldowns,
   tickOrderRushTimers,
+  triggerMergeGroupCluster,
 } from '../../engine';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
 import { audioManager, resolveStageBgm } from '../../audio/audioManager';
@@ -132,6 +134,7 @@ export type BoardSlice = Pick<
   | 'tapCell'
   | 'clearInspection'
   | 'dropItem'
+  | 'triggerGroupMerge'
   | 'recycleItem'
   | 'drinkSpecialBrew'
   | 'activateFever'
@@ -315,6 +318,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       });
 
       writeAtomicSnapshot(get());
+      get().advanceCoachEvent(isFreeFeverSpawn ? 'fever_free_spawn' : 'spawn');
       const settlePatch = checkImmediateSettlement(get());
       if (settlePatch) {
         set(settlePatch);
@@ -337,6 +341,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     if (state.phase !== 'DRAGGING' && state.phase !== 'IDLE') return;
 
     const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+    const allowToppings = getUnlockedFeaturesForDay(state.day).includes('toppings_system');
     const res = mergeOrSwapCells({
       board: state.board,
       fromRow,
@@ -352,6 +357,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       freeMovesLeft: state.freeMovesLeft,
       stepsLeft: state.stepsLeft,
       maxOverdraftSteps,
+      allowToppings,
     });
 
     if (!res.success) {
@@ -479,6 +485,104 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       phase: 'IDLE',
     });
 
+    if (isMergeAction) {
+      get().advanceCoachEvent(res.action === 'DARK_MERGE' ? 'special_brew' : 'merge_2');
+    }
+
+    const settlePatch = checkImmediateSettlement(get());
+    if (settlePatch) {
+      set(settlePatch);
+      writeAtomicSnapshot(get());
+      return;
+    }
+
+    writeAtomicSnapshot(get());
+    get().flushPendingQueue();
+  },
+
+  triggerGroupMerge: (row, col) => {
+    const state = get();
+    if (state.phase !== 'IDLE') return;
+    const dayFeatures = getUnlockedFeaturesForDay(state.day);
+    if (!dayFeatures.includes('group_merge_3_5')) return;
+
+    const allowToppings = dayFeatures.includes('toppings_system');
+    const res = triggerMergeGroupCluster({
+      board: state.board,
+      anchorRow: row,
+      anchorCol: col,
+      prng: state.prngState,
+      comboCount: state.comboCount,
+      jokers: state.jokers,
+      feverActive: state.feverRemainingMs > 0,
+      allowToppings,
+      stepRefundsThisStage: state.stepRefundsThisStage,
+    });
+    if (!res.success) return;
+
+    audioManager.playSfx('sfx_merge_pop', { comboStep: res.nextComboCount });
+    if (state.hapticsEnabled) {
+      audioManager.triggerHaptic(getTuning().hapticPulseMs);
+    }
+    if (res.clearedObstacles.some((o) => o.obstacle === 'ICE')) {
+      audioManager.playSfx('sfx_ice_crack');
+    }
+    if (res.clearedObstacles.some((o) => o.obstacle === 'WEB')) {
+      audioManager.playSfx('sfx_web_break');
+    }
+
+    const { maxOverdraftSteps } = getOverdraftConfig(state.jokers);
+    const nextStepsLeft = state.stepsLeft + res.stepRefunded;
+    const sl = applySoftlockCheck(
+      res.board,
+      state.orders,
+      nextStepsLeft,
+      state.flipTableUsed,
+      maxOverdraftSteps
+    );
+
+    const mergeBadge =
+      res.stepRefunded > 0
+        ? `退 +${res.stepRefunded} 步!`
+        : res.mergeGroupSize >= 5
+          ? '5合2!'
+          : '3合1!';
+
+    const toast =
+      sl.toast ??
+      (res.mergeGroupSize >= 5
+        ? '✨ 5合2 群組暴擊！產出 2 件並各獲詞條！'
+        : '🫧 3合1 群組強化！獲得新詞條！');
+
+    set({
+      board: sl.board,
+      prngState: res.prng,
+      stageScore: state.stageScore + res.mergeScoreDelta,
+      stepsLeft: nextStepsLeft,
+      comboCount: res.nextComboCount,
+      stepRefundsThisStage: state.stepRefundsThisStage + res.stepRefunded,
+      feverCharge: Math.min(100, state.feverCharge + res.feverDelta),
+      discoveredItemIds: mergeDiscoveredItems(state.discoveredItemIds, [res.resultItemId]),
+      lastMergeFx: {
+        id: mergeFxSeq++,
+        row: res.anchor.row,
+        col: res.anchor.col,
+        score: res.mergeScoreDelta,
+        comboCount: res.nextComboCount,
+        comboMult: res.comboMult,
+        badgeText: mergeBadge,
+      },
+      flipTableUsed: sl.flipTableUsed,
+      softlockWarning: sl.softlockWarning,
+      inspectedTarget: null,
+      highlightedSpawnerId: null,
+      hintPair: null,
+      lastActionToast: toast,
+      phase: 'IDLE',
+    });
+
+    get().advanceCoachEvent('group_merge');
+
     const settlePatch = checkImmediateSettlement(get());
     if (settlePatch) {
       set(settlePatch);
@@ -541,6 +645,9 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
   drinkSpecialBrew: (row, col) => {
     const state = get();
     if (state.phase !== 'IDLE') return false;
+    if (!getUnlockedFeaturesForDay(state.day).includes('special_brew_skills')) {
+      return false;
+    }
     const res = consumeSpecialBrewSkill({
       board: state.board,
       row,
@@ -593,6 +700,8 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       lastActionToast: sl.toast ?? skillToast,
       phase: 'IDLE',
     });
+
+    get().advanceCoachEvent('special_brew');
 
     const settlePatch = checkImmediateSettlement(get());
     if (settlePatch) {

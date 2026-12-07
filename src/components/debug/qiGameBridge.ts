@@ -15,6 +15,7 @@ import {
   resolveSpawnerTapCombo,
   tapSpawner,
   tickBoardTerrainCooldowns,
+  triggerMergeGroupCluster,
 } from '../../engine';
 import { computeBoardHint, useGameStore } from '../../store/useGameStore';
 import type { BoardCell, PrngState, StarterId } from '../../types/board';
@@ -541,7 +542,7 @@ export function installQiGameBridge(): () => void {
       g3[0][0].itemId = 'tea_1';
       g3[0][1].itemId = 'tea_1';
       g3[0][2].itemId = 'tea_1';
-      const merge3Res = mergeOrSwapCells({
+      const dragOnly2Res = mergeOrSwapCells({
         board: g3,
         fromRow: 0,
         fromCol: 0,
@@ -550,28 +551,34 @@ export function installQiGameBridge(): () => void {
         prng: testPrng,
         starterId: 'starter_boba_king',
       });
+      const merge3Res = triggerMergeGroupCluster({
+        board: g3,
+        anchorRow: 0,
+        anchorCol: 1,
+        prng: testPrng,
+      });
       const g5 = makeEmptyGrid(3, 5);
       for (let c = 0; c < 5; c++) g5[0][c].itemId = 'tea_1';
-      const merge5Res = mergeOrSwapCells({
+      const merge5Res = triggerMergeGroupCluster({
         board: g5,
-        fromRow: 0,
-        fromCol: 0,
-        toRow: 0,
-        toCol: 2,
+        anchorRow: 0,
+        anchorCol: 2,
         prng: testPrng,
-        starterId: 'starter_boba_king',
       });
       const merge5Outputs = merge5Res.board[0].filter((c) => c.itemId !== null).length;
       checks.push({
         name: 'p2_group_merge_toppings',
         passed:
+          dragOnly2Res.success &&
+          dragOnly2Res.mergeGroupSize === 2 &&
+          dragOnly2Res.board[0][2].itemId === 'tea_1' &&
           merge3Res.success &&
           merge3Res.mergeGroupSize === 3 &&
           (merge3Res.board[0][1].toppings?.length ?? 0) >= 1 &&
           merge5Res.success &&
           merge5Res.mergeGroupSize === 5 &&
           merge5Outputs === 2,
-        detail: `m3Size=${merge3Res.mergeGroupSize}, m3Toppings=${merge3Res.board[0][1].toppings?.length ?? 0}, m5Outputs=${merge5Outputs}`,
+        detail: `dragSize=${dragOnly2Res.mergeGroupSize}, m3Size=${merge3Res.mergeGroupSize}, m3Toppings=${merge3Res.board[0][1].toppings?.length ?? 0}, m5Outputs=${merge5Outputs}`,
       });
 
       // P2-2: Special terrain cooldown = 3 & tickBoardTerrainCooldowns decrement

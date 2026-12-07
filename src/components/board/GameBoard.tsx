@@ -13,6 +13,7 @@ import {
 import { audioManager } from '../../audio/audioManager';
 import {
   DARK_RECIPES_BY_RESULT_ID,
+  DAY_COACH_MISSIONS,
   ITEMS_BY_ID,
   JOKERS_BY_ID,
   LAYOUTS_BY_ID,
@@ -24,6 +25,7 @@ import {
   getAssetEntry,
   getStageForDay,
   getTuning,
+  getUnlockedFeaturesForDay,
   shouldRenderRealAsset,
   subscribeTuning,
   type InspectableObstacle,
@@ -257,14 +259,19 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const feverFreeSpawnsLeft = useGameStore((s) => s.feverFreeSpawnsLeft);
   const freeMovesLeft = useGameStore((s) => s.freeMovesLeft);
   const lastMergeFx = useGameStore((s) => s.lastMergeFx);
+  const coachCompletedDays = useGameStore((s) => s.coachCompletedDays);
+  const coachCurrentStep = useGameStore((s) => s.coachCurrentStep);
+  const coachDismissedForRun = useGameStore((s) => s.coachDismissedForRun);
 
   const startDragging = useGameStore((s) => s.startDragging);
   const endDragging = useGameStore((s) => s.endDragging);
   const tapCell = useGameStore((s) => s.tapCell);
   const clearInspection = useGameStore((s) => s.clearInspection);
   const dropItem = useGameStore((s) => s.dropItem);
+  const triggerGroupMerge = useGameStore((s) => s.triggerGroupMerge);
   const recycleItem = useGameStore((s) => s.recycleItem);
   const drinkSpecialBrew = useGameStore((s) => s.drinkSpecialBrew);
+  const dismissCoach = useGameStore((s) => s.dismissCoach);
   const submitOrder = useGameStore((s) => s.submitOrder);
   const skipScoreAnimation = useGameStore((s) => s.skipScoreAnimation);
   const setDragHoveredOrderId = useGameStore((s) => s.setDragHoveredOrderId);
@@ -737,23 +744,30 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     dropItem(start.row, start.col, start.row, start.col);
   };
 
+  const dayFeatures = useMemo(() => getUnlockedFeaturesForDay(day), [day]);
+  const canGroupMerge = dayFeatures.includes('group_merge_3_5');
+  const canSpecialBrewSkill = dayFeatures.includes('special_brew_skills');
+
   const inspectedSpecialRecipe =
-    inspectedTarget && inspectedTarget.itemId
+    inspectedTarget && inspectedTarget.itemId && canSpecialBrewSkill
       ? DARK_RECIPES_BY_RESULT_ID[inspectedTarget.itemId] ?? null
       : null;
 
   const mergeGroupMap = useMemo(() => {
-    const map = new Map<string, { label: string; isFive: boolean }>();
+    const map = new Map<string, { label: string; isFive: boolean; isAnchor: boolean }>();
+    if (!canGroupMerge) return map;
     const clusters = findMergeGroupClusters(board);
     for (const cluster of clusters) {
-      const label = cluster.groupKind === '5_TO_2' ? '5合2' : '3合';
+      const label = cluster.groupKind === '5_TO_2' ? '5合2' : '3合1';
       const isFive = cluster.groupKind === '5_TO_2';
       for (const coord of cluster.cells) {
-        map.set(`${coord.row},${coord.col}`, { label, isFive });
+        const isAnchor =
+          coord.row === cluster.anchor.row && coord.col === cluster.anchor.col;
+        map.set(`${coord.row},${coord.col}`, { label, isFive, isAnchor });
       }
     }
     return map;
-  }, [board]);
+  }, [board, canGroupMerge]);
 
   const inspectedCell = inspectedTarget
     ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
@@ -924,8 +938,24 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
     return 'spawn' as const;
   }, [day, stageScore, phase, board, orders]);
 
+  const activeCoachMission = useMemo(() => {
+    if (phase !== 'IDLE' || coachDismissedForRun || coachCompletedDays.includes(day)) {
+      return null;
+    }
+    const mission = DAY_COACH_MISSIONS[day];
+    if (!mission || coachCurrentStep >= mission.steps.length) return null;
+    const step = mission.steps[coachCurrentStep];
+    if (!step) return null;
+    return {
+      day,
+      stepNumber: coachCurrentStep + 1,
+      totalSteps: mission.steps.length,
+      prompt: step.prompt,
+    };
+  }, [phase, coachDismissedForRun, coachCompletedDays, day, coachCurrentStep]);
+
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-start gap-2 overflow-hidden lg:gap-2.5">
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-start gap-1.5 overflow-hidden lg:gap-2">
       {/* 單一固定高度狀態提示 ＋ 連擊整合條 */}
       <div
         className={`flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] px-2.5 shadow-[0_2px_0_#C8AD8D,0_4px_0_#4A3525] lg:h-9 lg:px-3 ${
@@ -1092,6 +1122,25 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
           )}
         </div>
       </div>
+
+      {/* 非阻斷式波波實戰小教練條 */}
+      {activeCoachMission && (
+        <div className="flex w-full shrink-0 items-center justify-between gap-2 rounded-xl border-2 border-[#4A3525] bg-[#FFF3C4] px-2.5 py-1 text-xs font-black text-[#4A3525] shadow-[0_2px_0_#4A3525] lg:px-3">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className="shrink-0 rounded-md border border-[#4A3525] bg-[#F4B942] px-1.5 py-0.5 leading-none tabular-nums">
+              Day {activeCoachMission.day} 教學 ({activeCoachMission.stepNumber}/{activeCoachMission.totalSteps})
+            </span>
+            <span className="truncate font-bold">{activeCoachMission.prompt}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismissCoach}
+            className="qh-sticker-press shrink-0 cursor-pointer rounded-md border border-[#4A3525] bg-[#FFF8EE] px-2 py-0.5 text-xs font-black leading-none text-[#6E4726]"
+          >
+            跳過
+          </button>
+        </div>
+      )}
 
       {/* 高解析三層立體紙雕木盤面（外木框 → 斜角鑲邊 → 刀模凹槽內襯） */}
       <div
@@ -1275,7 +1324,7 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                       onPointerUp={handleCellPointerUp}
                       onPointerCancel={handleCellPointerCancel}
                       onDoubleClick={() => {
-                        if (isSpecialBrewCell) {
+                        if (isSpecialBrewCell && canSpecialBrewSkill) {
                           drinkSpecialBrew(cell.row, cell.col);
                         }
                       }}
@@ -1531,15 +1580,23 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     </div>
                   )}
 
-                  {/* 3合/5合2 群組預覽角標 */}
-                  {mergeGroupInfo && cell.itemId && !isBeingDragged && (
-                    <span
-                      className={`qh-type-tag pointer-events-none absolute bottom-0.5 left-0.5 z-10 rounded border border-[#4A3525] px-1 py-0 font-black leading-none text-[#FFF8EE] ${
-                        mergeGroupInfo.isFive ? 'bg-[#E85D4A]' : 'bg-[#5C8D4A]'
+                  {/* 3合1 / 5合2 群組確認按鈕（浮於 anchor 格上方） */}
+                  {mergeGroupInfo?.isAnchor && cell.itemId && !isBeingDragged && phase === 'IDLE' && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerGroupMerge(cell.row, cell.col);
+                      }}
+                      className={`qh-sticker-press absolute -top-3 left-1/2 z-30 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] ${
+                        mergeGroupInfo.isFive
+                          ? 'bg-[#E85D4A] hover:bg-[#D94D3B]'
+                          : 'bg-[#2F6B3D] hover:bg-[#255731]'
                       }`}
                     >
-                      {mergeGroupInfo.label}
-                    </span>
+                      {mergeGroupInfo.isFive ? '✨ 5合2' : '✨ 3合1'}
+                    </button>
                   )}
 
                   {/* 通道受阻徽章 */}

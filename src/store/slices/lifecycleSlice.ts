@@ -1,5 +1,6 @@
 import type { ActiveRunSnapshot } from '../../types/board';
 import {
+  DAY_COACH_MISSIONS,
   DEFAULT_MAX_JOKER_SLOTS,
   EPISODES_BY_ID,
   LAYOUTS_BY_ID,
@@ -31,6 +32,7 @@ import {
   loadMetaRetention,
   loadMetaUnlocked,
   mergeDiscoveredItems,
+  saveCoachCompletedDays,
   saveMetaRetention,
   writeAtomicSnapshot,
 } from '../storeHelpers';
@@ -57,6 +59,8 @@ export type LifecycleSlice = Pick<
   | 'selectDifficultyTier'
   | 'triggerStreetEventReward'
   | 'dismissDayGuide'
+  | 'advanceCoachEvent'
+  | 'dismissCoach'
 >;
 
 export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get) => ({
@@ -200,6 +204,8 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       feverRemainingMs: 0,
       feverFreeSpawnsLeft: 0,
       freeMovesLeft: 3,
+      coachCurrentStep: 0,
+      coachDismissedForRun: false,
       stepTickCount: 0,
       flipTableUsed: false,
       prdByproductMisses: 0,
@@ -485,5 +491,31 @@ export const createLifecycleSlice: GameSliceCreator<LifecycleSlice> = (set, get)
       : [...state.seenGuideDays, guideDay];
     set({ activeDayGuideDay: null, seenGuideDays: nextSeen });
     writeAtomicSnapshot(get());
+  },
+  advanceCoachEvent: (eventType) => {
+    const state = get();
+    const mission = DAY_COACH_MISSIONS[state.day];
+    if (!mission || state.coachDismissedForRun || state.coachCompletedDays.includes(state.day)) {
+      return;
+    }
+    const currentStep = mission.steps[state.coachCurrentStep];
+    if (!currentStep || currentStep.event !== eventType) {
+      return;
+    }
+    const nextStep = state.coachCurrentStep + 1;
+    if (nextStep >= mission.steps.length) {
+      const nextCompleted = [...state.coachCompletedDays, state.day];
+      saveCoachCompletedDays(nextCompleted);
+      set({
+        coachCompletedDays: nextCompleted,
+        coachCurrentStep: nextStep,
+        lastActionToast: mission.completionToast,
+      });
+    } else {
+      set({ coachCurrentStep: nextStep });
+    }
+  },
+  dismissCoach: () => {
+    set({ coachDismissedForRun: true });
   },
 });

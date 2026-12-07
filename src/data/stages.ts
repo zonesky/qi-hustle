@@ -128,6 +128,8 @@ const DAY_1_FEATURES: UiFeatureFlag[] = [
 
 const DAY_2_FEATURES: UiFeatureFlag[] = [
   ...DAY_1_FEATURES,
+  'group_merge_3_5',
+  'toppings_system',
   'joker_bar_5slot',
   'starter_select',
   'wholesale_shop',
@@ -143,6 +145,7 @@ const DAY_4_FEATURES: UiFeatureFlag[] = [
   ...DAY_3_FEATURES,
   'dark_recipe_book',
   'prank_delivery_btn',
+  'special_brew_skills',
 ];
 
 const DAY_6_FEATURES: UiFeatureFlag[] = [

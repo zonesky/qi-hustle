@@ -76,6 +76,11 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-08（`feat/group-merge-confirm-and-daily-coach`：分離 `2合1` 與 `3合1 / 5合2` 確認按鈕＋Day 1–4 漸進式解鎖與實戰小教練條）**：
+  - 於 `src/types/board.ts`、`src/data/stages.ts` 與 `src/data/guides.ts` 新增 `group_merge_3_5`、`toppings_system`、`special_brew_skills` 功能旗標，調整 Day 1–4 漸進式解鎖順序與 `DAY_GUIDES`（含 `visualFormula` 步驟公式），並新增 `DAY_COACH_MISSIONS` 實戰任務。
+  - 於 `src/engine/board.ts` 與 `src/engine/index.ts` 將 `mergeOrSwapCells` 改為精準 `2合1`（含 `allowToppings` 門檻），新增 `triggerMergeGroupCluster` 專責 `3合1` / `5合2` 群組大合成，並於 `findMergeGroupClusters` 計算 `anchor` 格位。
+  - 於 `src/store/*`、`GameBoard.tsx`、`DayGuideModal.tsx`、`qiGameBridge.ts` 與 `tools/balance_sim.ts` 實作 `triggerGroupMerge`、`✨ 3合1` / `✨ 5合2` 浮動確認按鈕、非阻斷式 `Board Coach Banner`（持久化於 `qi_hustle_coach_v1`、可跳過）、特調技能解鎖門檻與自檢／平衡模擬。
+
 - **2026-12-08（`P2` 核心合成玩法深化：`3合1/5合2`、加料詞條與許願、雙模式特調、地形冷卻與免費整理次數）**：
   - 於 `src/types/board.ts`、`src/data/toppings.ts`、`src/data/recipes.ts`、`src/data/guides.ts` 新增 `ItemTopping`（`boba`/`iced`/`thunder`/`herbal`）、`SpecialBrewSkillId`（`clear_obstacles`/`restore_steps`/`thunder_enchant`）、`terrainCooldown`、`freeMovesLeft` 與詞條計分欄位。
   - 於 `src/engine/board.ts`、`src/engine/scoring.ts`、`src/engine/orders.ts` 實作 `findMergeGroupClusters`（3合1 賦予詞條 `×1.35` / 5合2 雙產出 `×1.6`）、單件上限 2 詞條向上繼承與地形／融冰沾染、特殊地形 3 步冷卻與 `tickBoardTerrainCooldowns` 遞減、`consumeSpecialBrewSkill` 3 種盤面技能、Day >= 2 訂單 45% 許願詞條（`×1.4 +1金`）以及免費整理 3 次後改扣 1 步。

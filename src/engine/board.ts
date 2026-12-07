@@ -557,7 +557,28 @@ export interface MergeGroupCluster {
   itemId: string;
   size: number;
   groupKind: '3_TO_1' | '5_TO_2';
+  anchor: GridCoord;
   cells: GridCoord[];
+}
+
+function pickClusterAnchor(cells: GridCoord[]): GridCoord {
+  const avgRow = cells.reduce((acc, c) => acc + c.row, 0) / cells.length;
+  const avgCol = cells.reduce((acc, c) => acc + c.col, 0) / cells.length;
+  let best = cells[0];
+  let bestDist = Math.abs(best.row - avgRow) + Math.abs(best.col - avgCol);
+  for (let i = 1; i < cells.length; i++) {
+    const c = cells[i];
+    const dist = Math.abs(c.row - avgRow) + Math.abs(c.col - avgCol);
+    if (
+      dist < bestDist - 1e-9 ||
+      (Math.abs(dist - bestDist) <= 1e-9 &&
+        (c.row < best.row || (c.row === best.row && c.col < best.col)))
+    ) {
+      best = c;
+      bestDist = dist;
+    }
+  }
+  return best;
 }
 
 function getConnectedSameItemCluster(
@@ -640,6 +661,7 @@ export function findMergeGroupClusters(board: BoardCell[][]): MergeGroupCluster[
           itemId: cell.itemId,
           size: group.length,
           groupKind: group.length >= 5 ? '5_TO_2' : '3_TO_1',
+          anchor: pickClusterAnchor(group),
           cells: group,
         });
       }
@@ -847,9 +869,281 @@ function getTerrainTopping(terrain: CellTerrain): ItemTopping | null {
   }
 }
 
+function clearObstaclesAroundOrigins(
+  board: BoardCell[][],
+  origins: readonly GridCoord[]
+): Array<{ row: number; col: number; obstacle: CellObstacle }> {
+  const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
+  const clearedCoordKeys = new Set<string>();
+  for (const origin of origins) {
+    for (const neighbor of getNeighbors(board, origin.row, origin.col)) {
+      const nKey = `${neighbor.row},${neighbor.col}`;
+      if (neighbor.obstacle !== 'NONE' && !clearedCoordKeys.has(nKey)) {
+        clearedCoordKeys.add(nKey);
+        clearedObstacles.push({
+          row: neighbor.row,
+          col: neighbor.col,
+          obstacle: neighbor.obstacle,
+        });
+        board[neighbor.row][neighbor.col].obstacle = 'NONE';
+        board[neighbor.row][neighbor.col].isLocked = false;
+      }
+    }
+  }
+  return clearedObstacles;
+}
+
+export interface TriggerMergeGroupResult {
+  success: boolean;
+  reason?: 'INVALID_CELL' | 'CLUSTER_TOO_SMALL';
+  board: BoardCell[][];
+  resultItemId: string | null;
+  mergeGroupSize: number;
+  anchor: GridCoord;
+  extraResultCoord: GridCoord | null;
+  clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }>;
+  quenchedScorched: boolean;
+  spiritInfused: boolean;
+  grantedToppings: ItemTopping[];
+  feverDelta: number;
+  nextComboCount: number;
+  comboMult: number;
+  mergeScoreDelta: number;
+  stepRefunded: number;
+  prng: PrngState;
+}
+
+/**
+ * Trigger a 3-to-1 or 5-to-2 group merge on a connected same-item cluster anchored at (anchorRow, anchorCol).
+ */
+export function triggerMergeGroupCluster(params: {
+  board: BoardCell[][];
+  anchorRow: number;
+  anchorCol: number;
+  prng: PrngState;
+  comboCount?: number;
+  jokers?: readonly string[];
+  feverActive?: boolean;
+  allowToppings?: boolean;
+  stepRefundsThisStage?: number;
+}): TriggerMergeGroupResult {
+  const {
+    board,
+    anchorRow,
+    anchorCol,
+    prng,
+    comboCount = 0,
+    jokers = [],
+    feverActive = false,
+    allowToppings = true,
+    stepRefundsThisStage = 0,
+  } = params;
+  const anchor: GridCoord = { row: anchorRow, col: anchorCol };
+  const currentComboMult = getComboMultiplier(comboCount, jokers);
+  const noopBase: TriggerMergeGroupResult = {
+    success: false,
+    reason: 'INVALID_CELL',
+    board,
+    resultItemId: null,
+    mergeGroupSize: 0,
+    anchor,
+    extraResultCoord: null,
+    clearedObstacles: [],
+    quenchedScorched: false,
+    spiritInfused: false,
+    grantedToppings: [],
+    feverDelta: 0,
+    nextComboCount: comboCount,
+    comboMult: currentComboMult,
+    mergeScoreDelta: 0,
+    stepRefunded: 0,
+    prng,
+  };
+
+  if (!isValidCoord(board, anchorRow, anchorCol)) return noopBase;
+  const anchorCell = board[anchorRow][anchorCol];
+  if (
+    !anchorCell ||
+    anchorCell.terrain === 'VOID' ||
+    anchorCell.isLocked ||
+    anchorCell.obstacle !== 'NONE' ||
+    !anchorCell.itemId ||
+    SPAWNERS_BY_ID[anchorCell.itemId]
+  ) {
+    return noopBase;
+  }
+
+  const nextItemId = getNextMergeItemId(anchorCell.itemId);
+  if (!nextItemId) return noopBase;
+
+  const fullCluster = getConnectedSameItemCluster(board, anchorRow, anchorCol, anchorCell.itemId);
+  if (fullCluster.length < 3) {
+    return { ...noopBase, reason: 'CLUSTER_TOO_SMALL' };
+  }
+
+  const others = fullCluster
+    .filter((c) => !(c.row === anchorRow && c.col === anchorCol))
+    .sort((a, b) => {
+      const da = Math.abs(a.row - anchorRow) + Math.abs(a.col - anchorCol);
+      const db = Math.abs(b.row - anchorRow) + Math.abs(b.col - anchorCol);
+      if (da !== db) return da - db;
+      if (a.row !== b.row) return a.row - b.row;
+      return a.col - b.col;
+    });
+
+  const mergeGroupSize = fullCluster.length >= 5 ? 5 : 3;
+  const consumedOthers = others.slice(0, mergeGroupSize - 1);
+  const consumedCoords: GridCoord[] = [anchor, ...consumedOthers];
+  const extraResultCoord: GridCoord | null = mergeGroupSize === 5 ? consumedOthers[0] ?? null : null;
+
+  const nextBoard = cloneBoard(board);
+  let currentPrng = prng;
+  const nextComboCount = getNextComboCount(comboCount, jokers);
+  const anchorTerrainReady = (anchorCell.terrainCooldown ?? 0) === 0;
+  const consumedInfused = consumedCoords.some((c) => Boolean(board[c.row][c.col].spiritInfused));
+  const infused = Boolean(
+    consumedInfused || (anchorCell.terrain === 'SPIRIT_VEIN' && anchorTerrainReady)
+  );
+
+  let inheritedToppings: ItemTopping[] = [];
+  if (allowToppings) {
+    for (const coord of consumedCoords) {
+      const cellToppings = board[coord.row][coord.col].toppings ?? [];
+      inheritedToppings = appendUniqueToppings(inheritedToppings, cellToppings);
+    }
+  }
+
+  for (const coord of consumedCoords) {
+    nextBoard[coord.row][coord.col].itemId = null;
+    nextBoard[coord.row][coord.col].spiritInfused = false;
+    nextBoard[coord.row][coord.col].toppings = undefined;
+  }
+
+  const obstacleOrigins: GridCoord[] = extraResultCoord ? [anchor, extraResultCoord] : [anchor];
+  const clearedObstacles = clearObstaclesAroundOrigins(nextBoard, obstacleOrigins);
+  const meltedIce = clearedObstacles.some((o) => o.obstacle === 'ICE');
+  const grantedToppings: ItemTopping[] = [];
+
+  let primaryToppings = [...inheritedToppings];
+  if (allowToppings) {
+    const available = ALL_TOPPING_IDS.filter((t) => !primaryToppings.includes(t));
+    if (available.length > 0) {
+      const picked = pickOne(currentPrng, available);
+      currentPrng = picked.nextPrng;
+      if (picked.item) {
+        primaryToppings = appendUniqueToppings(primaryToppings, [picked.item]);
+        grantedToppings.push(picked.item);
+      }
+    }
+    const terrainTopping = anchorTerrainReady ? getTerrainTopping(anchorCell.terrain) : null;
+    if (terrainTopping) {
+      primaryToppings = appendUniqueToppings(primaryToppings, [terrainTopping]);
+      nextBoard[anchorRow][anchorCol].terrainCooldown = 3;
+    }
+    if (meltedIce) {
+      primaryToppings = appendUniqueToppings(primaryToppings, ['iced']);
+    }
+  }
+
+  nextBoard[anchorRow][anchorCol].itemId = nextItemId;
+  nextBoard[anchorRow][anchorCol].spiritInfused = infused;
+  nextBoard[anchorRow][anchorCol].toppings =
+    primaryToppings.length > 0 ? primaryToppings : undefined;
+
+  let secondaryToppings: ItemTopping[] = [];
+  if (mergeGroupSize === 5 && extraResultCoord) {
+    if (allowToppings) {
+      secondaryToppings = [...inheritedToppings];
+      const available2 = ALL_TOPPING_IDS.filter((t) => !secondaryToppings.includes(t));
+      if (available2.length > 0) {
+        const picked2 = pickOne(currentPrng, available2);
+        currentPrng = picked2.nextPrng;
+        if (picked2.item) {
+          secondaryToppings = appendUniqueToppings(secondaryToppings, [picked2.item]);
+          if (!grantedToppings.includes(picked2.item)) {
+            grantedToppings.push(picked2.item);
+          }
+        }
+      }
+      if (meltedIce) {
+        secondaryToppings = appendUniqueToppings(secondaryToppings, ['iced']);
+      }
+    }
+    nextBoard[extraResultCoord.row][extraResultCoord.col].itemId = nextItemId;
+    nextBoard[extraResultCoord.row][extraResultCoord.col].spiritInfused = infused;
+    nextBoard[extraResultCoord.row][extraResultCoord.col].toppings =
+      secondaryToppings.length > 0 ? secondaryToppings : undefined;
+  }
+
+  let quenchedScorched = false;
+  let feverDelta = feverActive ? 0 : 10;
+  const finalItem = ITEMS_BY_ID[nextItemId];
+  if (nextBoard[anchorRow][anchorCol].terrain === 'SCORCHED' && finalItem?.line === 'tea') {
+    nextBoard[anchorRow][anchorCol].terrain = 'NORMAL';
+    nextBoard[anchorRow][anchorCol].terrainCooldown = 0;
+    quenchedScorched = true;
+    if (!feverActive) {
+      feverDelta += 15;
+    }
+  }
+
+  if (
+    !feverActive &&
+    (primaryToppings.includes('thunder') || secondaryToppings.includes('thunder'))
+  ) {
+    feverDelta += 15;
+  }
+
+  const groupMergeMult = mergeGroupSize >= 5 ? 1.6 : 1.35;
+  const mergeScoreRes = calculateMergeComboScore({
+    resultItemId: nextItemId,
+    comboCount: nextComboCount,
+    spiritInfused: infused,
+    feverActive,
+    jokers,
+    toppings: primaryToppings,
+    groupMergeMult,
+  });
+
+  let stepRefunded = 0;
+  let totalRefunds = stepRefundsThisStage;
+  for (const jId of jokers) {
+    const rule = JOKERS_BY_ID[jId]?.comboRule;
+    if (
+      rule?.kind === 'combo_step_refund' &&
+      nextComboCount > 0 &&
+      nextComboCount % rule.everyCombo === 0 &&
+      totalRefunds < rule.maxRefundPerStage
+    ) {
+      stepRefunded += 1;
+      totalRefunds += 1;
+    }
+  }
+
+  return {
+    success: true,
+    board: nextBoard,
+    resultItemId: nextItemId,
+    mergeGroupSize,
+    anchor,
+    extraResultCoord,
+    clearedObstacles,
+    quenchedScorched,
+    spiritInfused: infused,
+    grantedToppings,
+    feverDelta,
+    nextComboCount,
+    comboMult: mergeScoreRes.comboMult,
+    mergeScoreDelta: mergeScoreRes.score,
+    stepRefunded,
+    prng: currentPrng,
+  };
+}
+
 /**
  * Move, merge, dark-merge, or swap two cells.
- * Direct merges cost 0 steps; pure move/swap uses freeMovesLeft first, then 1 step.
+ * Dragging onto a mergeable cell always performs an exact 2-merge (0 steps).
+ * Pure move/swap uses freeMovesLeft first, then 1 step.
  */
 export function mergeOrSwapCells(params: {
   board: BoardCell[][];
@@ -866,6 +1160,7 @@ export function mergeOrSwapCells(params: {
   freeMovesLeft?: number;
   stepsLeft?: number;
   maxOverdraftSteps?: number;
+  allowToppings?: boolean;
 }): MergeOrSwapResult {
   const {
     board,
@@ -882,6 +1177,7 @@ export function mergeOrSwapCells(params: {
     freeMovesLeft = 3,
     stepsLeft = 999,
     maxOverdraftSteps = 0,
+    allowToppings = true,
   } = params;
   const currentComboMult = getComboMultiplier(comboCount, jokers);
   const comboNoopFields = {
@@ -1104,40 +1400,13 @@ export function mergeOrSwapCells(params: {
       }
     }
 
-    // Detect 3-to-1 / 5-to-2 same-item cluster
-    let mergeGroupSize = 2;
+    // Drag-and-drop merge is always an exact 2-merge (3-to-1 / 5-to-2 is triggered explicitly)
+    const mergeGroupSize = 2;
     const consumedCoords: GridCoord[] = [
       { row: fromRow, col: fromCol },
       { row: toRow, col: toCol },
     ];
-    let extraResultCoord: GridCoord | null = null;
-
-    if (!mergeCheck.isDarkCuisine && fromCell.itemId === toCell.itemId) {
-      const bfsCluster = getConnectedSameItemCluster(board, toRow, toCol, toCell.itemId);
-      const otherNeighbors = bfsCluster
-        .filter(
-          (c) =>
-            !(c.row === fromRow && c.col === fromCol) &&
-            !(c.row === toRow && c.col === toCol)
-        )
-        .sort((a, b) => {
-          const da = Math.abs(a.row - toRow) + Math.abs(a.col - toCol);
-          const db = Math.abs(b.row - toRow) + Math.abs(b.col - toCol);
-          if (da !== db) return da - db;
-          if (a.row !== b.row) return a.row - b.row;
-          return a.col - b.col;
-        });
-      const totalAvailable = 2 + otherNeighbors.length;
-      if (totalAvailable >= 5) {
-        mergeGroupSize = 5;
-        const extras = otherNeighbors.slice(0, 3);
-        consumedCoords.push(...extras);
-        extraResultCoord = extras[0] ?? { row: fromRow, col: fromCol };
-      } else if (totalAvailable >= 3) {
-        mergeGroupSize = 3;
-        consumedCoords.push(otherNeighbors[0]);
-      }
-    }
+    const extraResultCoord: GridCoord | null = null;
 
     const toTerrainReady = (toCell.terrainCooldown ?? 0) === 0;
     const consumedInfused = consumedCoords.some((c) => Boolean(board[c.row][c.col].spiritInfused));
@@ -1145,11 +1414,13 @@ export function mergeOrSwapCells(params: {
       consumedInfused || (toCell.terrain === 'SPIRIT_VEIN' && toTerrainReady)
     );
 
-    // Inherit toppings from all consumed cells (deduped, max 2)
+    // Inherit toppings from consumed cells (deduped, max 2) when toppings are unlocked
     let inheritedToppings: ItemTopping[] = [];
-    for (const coord of consumedCoords) {
-      const cellToppings = board[coord.row][coord.col].toppings ?? [];
-      inheritedToppings = appendUniqueToppings(inheritedToppings, cellToppings);
+    if (allowToppings) {
+      for (const coord of consumedCoords) {
+        const cellToppings = board[coord.row][coord.col].toppings ?? [];
+        inheritedToppings = appendUniqueToppings(inheritedToppings, cellToppings);
+      }
     }
 
     // Clear all consumed cells first
@@ -1159,83 +1430,28 @@ export function mergeOrSwapCells(params: {
       nextBoard[coord.row][coord.col].toppings = undefined;
     }
 
-    // Clear orthogonal obstacles around merge target (and extra output if 5-merge-2)
-    const clearedObstacles: Array<{ row: number; col: number; obstacle: CellObstacle }> = [];
-    const clearedCoordKeys = new Set<string>();
-    const obstacleCheckOrigins: GridCoord[] = extraResultCoord
-      ? [{ row: toRow, col: toCol }, extraResultCoord]
-      : [{ row: toRow, col: toCol }];
-
-    for (const origin of obstacleCheckOrigins) {
-      for (const neighbor of getNeighbors(nextBoard, origin.row, origin.col)) {
-        const nKey = `${neighbor.row},${neighbor.col}`;
-        if (neighbor.obstacle !== 'NONE' && !clearedCoordKeys.has(nKey)) {
-          clearedCoordKeys.add(nKey);
-          clearedObstacles.push({
-            row: neighbor.row,
-            col: neighbor.col,
-            obstacle: neighbor.obstacle,
-          });
-          nextBoard[neighbor.row][neighbor.col].obstacle = 'NONE';
-          nextBoard[neighbor.row][neighbor.col].isLocked = false;
-        }
-      }
-    }
+    // Clear orthogonal obstacles around merge target
+    const clearedObstacles = clearObstaclesAroundOrigins(nextBoard, [{ row: toRow, col: toCol }]);
 
     const meltedIce = clearedObstacles.some((o) => o.obstacle === 'ICE');
     const grantedToppings: ItemTopping[] = [];
 
     // Primary output toppings
     let primaryToppings = [...inheritedToppings];
-    if (mergeGroupSize >= 3) {
-      const available = ALL_TOPPING_IDS.filter((t) => !primaryToppings.includes(t));
-      if (available.length > 0) {
-        const picked = pickOne(currentPrng, available);
-        currentPrng = picked.nextPrng;
-        if (picked.item) {
-          primaryToppings = appendUniqueToppings(primaryToppings, [picked.item]);
-          grantedToppings.push(picked.item);
-        }
+    if (allowToppings) {
+      const terrainTopping = toTerrainReady ? getTerrainTopping(toCell.terrain) : null;
+      if (terrainTopping) {
+        primaryToppings = appendUniqueToppings(primaryToppings, [terrainTopping]);
+        nextBoard[toRow][toCol].terrainCooldown = 3;
       }
-    }
-
-    // Terrain topping & cooldown on target cell
-    const terrainTopping = toTerrainReady ? getTerrainTopping(toCell.terrain) : null;
-    if (terrainTopping) {
-      primaryToppings = appendUniqueToppings(primaryToppings, [terrainTopping]);
-      nextBoard[toRow][toCol].terrainCooldown = 3;
-    }
-    if (meltedIce) {
-      primaryToppings = appendUniqueToppings(primaryToppings, ['iced']);
+      if (meltedIce) {
+        primaryToppings = appendUniqueToppings(primaryToppings, ['iced']);
+      }
     }
 
     nextBoard[toRow][toCol].itemId = finalResultId;
     nextBoard[toRow][toCol].spiritInfused = infused;
     nextBoard[toRow][toCol].toppings = primaryToppings.length > 0 ? primaryToppings : undefined;
-
-    // 5-merge-2 second output
-    let secondaryToppings: ItemTopping[] = [];
-    if (mergeGroupSize === 5 && extraResultCoord) {
-      secondaryToppings = [...inheritedToppings];
-      const available2 = ALL_TOPPING_IDS.filter((t) => !secondaryToppings.includes(t));
-      if (available2.length > 0) {
-        const picked2 = pickOne(currentPrng, available2);
-        currentPrng = picked2.nextPrng;
-        if (picked2.item) {
-          secondaryToppings = appendUniqueToppings(secondaryToppings, [picked2.item]);
-          if (!grantedToppings.includes(picked2.item)) {
-            grantedToppings.push(picked2.item);
-          }
-        }
-      }
-      if (meltedIce) {
-        secondaryToppings = appendUniqueToppings(secondaryToppings, ['iced']);
-      }
-      nextBoard[extraResultCoord.row][extraResultCoord.col].itemId = finalResultId;
-      nextBoard[extraResultCoord.row][extraResultCoord.col].spiritInfused = infused;
-      nextBoard[extraResultCoord.row][extraResultCoord.col].toppings =
-        secondaryToppings.length > 0 ? secondaryToppings : undefined;
-    }
 
     // Quench SCORCHED terrain if tea item is merged onto it
     let quenchedScorched = false;
@@ -1251,11 +1467,11 @@ export function mergeOrSwapCells(params: {
     }
 
     // Thunder topping grants +15% fever charge on merge (outside Fever)
-    if (!feverActive && (primaryToppings.includes('thunder') || secondaryToppings.includes('thunder'))) {
+    if (!feverActive && primaryToppings.includes('thunder')) {
       feverDelta += 15;
     }
 
-    const groupMergeMult = mergeGroupSize >= 5 ? 1.6 : mergeGroupSize >= 3 ? 1.35 : 1.0;
+    const groupMergeMult = 1.0;
 
     // Combo score delta
     const mergeScoreRes = calculateMergeComboScore({
