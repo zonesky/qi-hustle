@@ -4,6 +4,7 @@ import type {
   BoardCell,
   CellObstacle,
   CellTerrain,
+  CoachEventType,
   CustomerOrder,
   GamePhase,
   GridCoord,
@@ -37,7 +38,30 @@ import {
 export const STORAGE_KEY = 'qi_hustle_active_run_v1';
 export const META_UNLOCKED_KEY = 'qi_hustle_meta_unlocked_v1';
 export const META_RETENTION_KEY = 'qi_hustle_meta_retention_v1';
+export const COACH_STORAGE_KEY = 'qi_hustle_coach_v1';
 export const SCHEMA_VERSION = 1;
+
+export function loadCoachCompletedDays(): number[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(COACH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((d): d is number => typeof d === 'number' && Number.isFinite(d));
+  } catch {
+    return [];
+  }
+}
+
+export function saveCoachCompletedDays(days: number[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(COACH_STORAGE_KEY, JSON.stringify(days));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 export const DEFAULT_DISCOVERED_ITEMS: string[] = ['tea_1', 'alchemy_1'];
 export const MAX_DAILY_STREET_EVENTS = 2;
 
@@ -270,6 +294,9 @@ export interface GameStoreState {
   } | null;
   audioUnlocked: boolean;
   hapticsEnabled: boolean;
+  coachCompletedDays: number[];
+  coachCurrentStep: number;
+  coachDismissedForRun: boolean;
 
   // Lifecycle & FSM Actions
   hydrateFromStorage: () => void;
@@ -285,6 +312,7 @@ export interface GameStoreState {
   tapCell: (row: number, col: number) => void;
   clearInspection: () => void;
   dropItem: (fromRow: number, fromCol: number, toRow: number, toCol: number) => void;
+  triggerGroupMerge: (row: number, col: number) => void;
   recycleItem: (row: number, col: number) => void;
   drinkSpecialBrew: (row: number, col: number) => boolean;
 
@@ -321,6 +349,8 @@ export interface GameStoreState {
   setShowRecipeBook: (open: boolean) => void;
   setShowGachaDressing: (open: boolean) => void;
   dismissDayGuide: () => void;
+  advanceCoachEvent: (eventType: CoachEventType) => void;
+  dismissCoach: () => void;
 
   // Phase 2 Retention Actions
   selectDifficultyTier: (tier: number) => void;

@@ -182,6 +182,7 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
         set({ lastScoreBreakdown: null });
       });
       finishResolution();
+      get().advanceCoachEvent('submit_order');
       return;
     }
 
@@ -206,6 +207,8 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       activeJokerHighlightIndex: null,
       activeJokerStepIndex: null,
     });
+
+    get().advanceCoachEvent('submit_order');
 
     const { jokerHighlightStepMs, jokerSettleDelayMs } = getTuning();
     const baseDurationMs = 350;
@@ -467,6 +470,8 @@ export const createEconomySlice: GameSliceCreator<EconomySlice> = (set, get) => 
       feverRemainingMs: 0,
       feverFreeSpawnsLeft: 0,
       freeMovesLeft: 3,
+      coachCurrentStep: 0,
+      coachDismissedForRun: false,
       lastMergeFx: null,
       lastActionToast: boosterToast,
       unlockedUiFeatures: features,

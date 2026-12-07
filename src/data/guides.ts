@@ -1,4 +1,4 @@
-import type { CellObstacle, CellTerrain } from '../types/board';
+import type { CellObstacle, CellTerrain, DayCoachConfig } from '../types/board';
 
 export type GuideCategory = 'terrain' | 'obstacle' | 'system' | 'layout';
 
@@ -9,6 +9,7 @@ export interface GuideEntry {
   icon: string;
   title: string;
   description: string;
+  visualFormula?: string;
 }
 
 export const DAY_GUIDES: GuideEntry[] = [
@@ -19,32 +20,36 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'obstacle',
     icon: '🕸️',
     title: '蜘蛛網障礙',
-    description: '在相鄰 4 格合成即可破除',
+    visualFormula: '🍃+🍃 (鄰格合成) ➔ 🕸️ 破除解鎖',
+    description: '在相鄰 4 格完成合成即可破除',
   },
   {
     id: 'system_corridor',
     day: 1,
     category: 'system',
     icon: '🧭',
-    title: '空格通道路線與免費整理',
-    description: '每輪有 3 次免費純移動／互換（點工作台重置），超過每移 1 次扣 1 步；直接疊放合成永遠 0 步',
-  },
-  {
-    id: 'system_group_merge',
-    day: 1,
-    category: 'system',
-    icon: '🫧',
-    title: '3合1 / 5合2 群組合成',
-    description: '相鄰同階連通達 3 格或 5 格時疊放自動吸附：3合1 賦予 1 詞條且 ×1.35、5合2 產 2 件並 ×1.6',
+    title: '免費整理 3 次與 2合1',
+    visualFormula: '🍃 拖疊 🍃 ➔ 🍵 (0步) ｜ 純搬移前 3 次免費',
+    description: '拖曳疊放永遠精準做 2合1（0 步）；純移動／互換每輪前 3 次免費（點工作台重置），超過扣 1 步',
   },
 
   // Day 2
+  {
+    id: 'system_group_merge',
+    day: 2,
+    category: 'system',
+    icon: '🫧',
+    title: '3合1 / 5合2 群組合成',
+    visualFormula: '🍃+🍃+🍃 相鄰 ➔ 點「✨ 3合1」➔ 🍵+🫧詞條',
+    description: '把 3/5 格同階排相鄰 → 點擊浮出的 ✨ 3合1 / 5合2 按鈕（3合 ×1.35、5合產 2 件 ×1.6）；拖曳疊放永遠只做 2合1',
+  },
   {
     id: 'system_toppings',
     day: 2,
     category: 'system',
     icon: '🧊',
     title: '客製加料詞條與許願',
+    visualFormula: '🍵+🫧 交給許願客 ➔ 靈石 ×1.4 +1 金',
     description: '單件上限 2 詞條且向上合成繼承；符合顧客許願詞條可享 ×1.4 靈石＋1 金，不卡死普通交單',
   },
   {
@@ -87,6 +92,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'terrain',
     icon: '🔥',
     title: '雷劫焦土格',
+    visualFormula: '🍵 合成落於 🔥 ➔ 澆熄 +15% 狂熱',
     description: '拖曳茶飲到此格合成可澆熄並大幅充能雪克條',
   },
   {
@@ -95,6 +101,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'obstacle',
     icon: '❄️',
     title: '寒冰障礙',
+    visualFormula: '鄰格合成 ➔ ❄️ 融化 + 🧊 沁涼詞條',
     description: '在相鄰 4 格合成即可融化破除',
   },
   {
@@ -103,6 +110,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'system',
     icon: '🥤',
     title: '瘋狂雪克狂熱',
+    visualFormula: '100% 開搖 ➔ 8 次免步生料 + 業績 ×1.5',
     description: '集滿 100% 開搖，8 秒內最多 8 次點工作台免步保連，且全業績 ×1.5',
   },
 
@@ -121,6 +129,7 @@ export const DAY_GUIDES: GuideEntry[] = [
     category: 'system',
     icon: '🍹',
     title: '跨產線特調雙模式',
+    visualFormula: '🍵+🧪 ➔ 🍹 特調（交單賺靈石 ／ 雙擊喝掉發技能）',
     description: '茶飲與煉丹跨產線合成特調：可交單賺靈石，亦可雙擊或點檢視按鈕喝掉發動盤面技能',
   },
 
@@ -193,4 +202,46 @@ export const OBSTACLE_GUIDE_BY_ID: Record<InspectableObstacle, GuideEntry> = {
   WEB: byId.obstacle_web,
   ICE: byId.obstacle_ice,
   RUBBLE: byId.obstacle_rubble,
+};
+
+export const DAY_COACH_MISSIONS: Record<number, DayCoachConfig> = {
+  1: {
+    day: 1,
+    steps: [
+      { event: 'spawn', prompt: '點一下閃亮的工作台，產出材料' },
+      { event: 'merge_2', prompt: '拖曳兩個相同道具疊放，完成 2合1' },
+      { event: 'submit_order', prompt: '點擊上方顧客訂單「交單」賺靈石' },
+    ],
+    completionToast: '🎉 Day 1 基礎開張教學完成！',
+  },
+  2: {
+    day: 2,
+    steps: [
+      {
+        event: 'group_merge',
+        prompt: '把 3 個同階道具排成相鄰，點擊浮出的「✨ 3合1」按鈕',
+      },
+    ],
+    completionToast: '✨ Day 2 群組 3合/5合教學完成！',
+  },
+  3: {
+    day: 3,
+    steps: [
+      {
+        event: 'fever_free_spawn',
+        prompt: '集滿狂熱條點擊「開搖」，趁免步點工作台生料',
+      },
+    ],
+    completionToast: '🥤 Day 3 瘋狂雪克教學完成！',
+  },
+  4: {
+    day: 4,
+    steps: [
+      {
+        event: 'special_brew',
+        prompt: '將茶飲與煉丹跨產線合成特調，交單或雙擊喝掉發動技能',
+      },
+    ],
+    completionToast: '🍹 Day 4 特調雙模式教學完成！',
+  },
 };

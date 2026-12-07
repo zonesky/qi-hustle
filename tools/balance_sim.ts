@@ -20,6 +20,7 @@ import {
   detectSoftlock,
   findCorridorPath,
   findFulfillableOrderIds,
+  findMergeGroupClusters,
   findValidMerges,
   formatCompactNumber,
   fulfillOrder,
@@ -39,6 +40,7 @@ import {
   tapSpawner,
   tickBoardTerrainCooldowns,
   triggerAhongFlipTable,
+  triggerMergeGroupCluster,
   mergeOrSwapCells,
 } from '../src/engine';
 import type { BoardCell, CustomerOrder, PrngState, StarterId } from '../src/types/board';
@@ -449,6 +451,41 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
           }
         }
 
+        // 1.5. On Day >= 2, trigger 3/5-group merge button if a cluster is formed
+        if (day >= 2) {
+          const clusters = findMergeGroupClusters(board);
+          if (clusters.length > 0) {
+            const targetCluster = clusters[0];
+            const gRes = triggerMergeGroupCluster({
+              board,
+              anchorRow: targetCluster.anchor.row,
+              anchorCol: targetCluster.anchor.col,
+              prng,
+              comboCount,
+              jokers,
+              feverActive: isFeverActive,
+              allowToppings: true,
+              stepRefundsThisStage,
+            });
+            if (gRes.success) {
+              board = gRes.board;
+              prng = gRes.prng;
+              comboCount = gRes.nextComboCount;
+              if (comboCount > maxComboThisStage) maxComboThisStage = comboCount;
+              stageScore += gRes.mergeScoreDelta;
+              stageMergeScore += gRes.mergeScoreDelta;
+              stepsLeft += gRes.stepRefunded;
+              stepRefundsThisStage += gRes.stepRefunded;
+              if (isFeverActive) {
+                feverActionsLeft = Math.max(0, feverActionsLeft - 1);
+              } else {
+                feverCharge = Math.min(100, feverCharge + gRes.feverDelta);
+              }
+              continue;
+            }
+          }
+        }
+
         // 2. Merge best pair (0 steps, builds combo & scores directly)
         const bestMerge = chooseBestMerge(board, orders, starterId);
         if (bestMerge) {
@@ -466,6 +503,7 @@ function simulateRun(seed: string, starterId: StarterId, maxDay: number): SimRun
             feverActive: isFeverActive,
             freeMovesLeft,
             stepsLeft,
+            allowToppings: day >= 2,
           });
           if (res.success) {
             board = res.board;

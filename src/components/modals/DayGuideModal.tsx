@@ -73,6 +73,11 @@ export function DayGuideModal() {
                   <h3 className="text-sm font-black text-[#4A3525] lg:text-base">
                     {entry.title}
                   </h3>
+                  {entry.visualFormula && (
+                    <div className="mt-1 inline-block rounded-lg border border-[#4A3525] bg-[#FFF3C4] px-2 py-0.5 text-xs font-black text-[#4A3525]">
+                      {entry.visualFormula}
+                    </div>
+                  )}
                   <p className="mt-0.5 text-xs font-bold leading-relaxed text-[#8C5E35] lg:text-sm">
                     {entry.description}
                   </p>

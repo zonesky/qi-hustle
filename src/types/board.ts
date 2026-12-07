@@ -74,6 +74,8 @@ export type UiFeatureFlag =
   | 'orders_3slot'
   | 'recycle_bin'
   | 'shop_diorama'
+  | 'group_merge_3_5'
+  | 'toppings_system'
   | 'joker_bar_5slot'
   | 'starter_select'
   | 'wholesale_shop'
@@ -81,10 +83,30 @@ export type UiFeatureFlag =
   | 'street_events'
   | 'dark_recipe_book'
   | 'prank_delivery_btn'
+  | 'special_brew_skills'
   | 'coop_sword_slot'
   | 'endless_mode'
   | 'difficulty_tiers'
   | 'gacha_machine';
+
+export type CoachEventType =
+  | 'spawn'
+  | 'merge_2'
+  | 'submit_order'
+  | 'group_merge'
+  | 'fever_free_spawn'
+  | 'special_brew';
+
+export interface CoachMissionStep {
+  event: CoachEventType;
+  prompt: string;
+}
+
+export interface DayCoachConfig {
+  day: number;
+  steps: CoachMissionStep[];
+  completionToast: string;
+}
 
 export interface PrngState {
   seed: string;
