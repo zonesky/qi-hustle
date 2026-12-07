@@ -559,6 +559,28 @@ export interface MergeGroupCluster {
   groupKind: '3_TO_1' | '5_TO_2';
   anchor: GridCoord;
   cells: GridCoord[];
+  consumedCells3: GridCoord[];
+  consumedCells5: GridCoord[];
+}
+
+/**
+ * Deterministically select the exact `count` cells (including `anchor`) that will be consumed.
+ */
+export function selectMergeGroupConsumedCells(
+  cells: readonly GridCoord[],
+  anchor: GridCoord,
+  count: number
+): GridCoord[] {
+  const others = cells
+    .filter((c) => !(c.row === anchor.row && c.col === anchor.col))
+    .sort((a, b) => {
+      const da = Math.abs(a.row - anchor.row) + Math.abs(a.col - anchor.col);
+      const db = Math.abs(b.row - anchor.row) + Math.abs(b.col - anchor.col);
+      if (da !== db) return da - db;
+      if (a.row !== b.row) return a.row - b.row;
+      return a.col - b.col;
+    });
+  return [anchor, ...others.slice(0, Math.max(0, count - 1))];
 }
 
 function pickClusterAnchor(cells: GridCoord[]): GridCoord {
@@ -657,12 +679,16 @@ export function findMergeGroupClusters(board: BoardCell[][]): MergeGroupCluster[
         visited.add(`${coord.row},${coord.col}`);
       }
       if (group.length >= 3) {
+        const anchor = pickClusterAnchor(group);
         clusters.push({
           itemId: cell.itemId,
           size: group.length,
           groupKind: group.length >= 5 ? '5_TO_2' : '3_TO_1',
-          anchor: pickClusterAnchor(group),
+          anchor,
           cells: group,
+          consumedCells3: selectMergeGroupConsumedCells(group, anchor, 3),
+          consumedCells5:
+            group.length >= 5 ? selectMergeGroupConsumedCells(group, anchor, 5) : [],
         });
       }
     }
@@ -926,6 +952,7 @@ export function triggerMergeGroupCluster(params: {
   feverActive?: boolean;
   allowToppings?: boolean;
   stepRefundsThisStage?: number;
+  requestedMode?: '3_TO_1' | '5_TO_2';
 }): TriggerMergeGroupResult {
   const {
     board,
@@ -937,6 +964,7 @@ export function triggerMergeGroupCluster(params: {
     feverActive = false,
     allowToppings = true,
     stepRefundsThisStage = 0,
+    requestedMode,
   } = params;
   const anchor: GridCoord = { row: anchorRow, col: anchorCol };
   const currentComboMult = getComboMultiplier(comboCount, jokers);
@@ -981,20 +1009,17 @@ export function triggerMergeGroupCluster(params: {
     return { ...noopBase, reason: 'CLUSTER_TOO_SMALL' };
   }
 
-  const others = fullCluster
-    .filter((c) => !(c.row === anchorRow && c.col === anchorCol))
-    .sort((a, b) => {
-      const da = Math.abs(a.row - anchorRow) + Math.abs(a.col - anchorCol);
-      const db = Math.abs(b.row - anchorRow) + Math.abs(b.col - anchorCol);
-      if (da !== db) return da - db;
-      if (a.row !== b.row) return a.row - b.row;
-      return a.col - b.col;
-    });
-
-  const mergeGroupSize = fullCluster.length >= 5 ? 5 : 3;
-  const consumedOthers = others.slice(0, mergeGroupSize - 1);
-  const consumedCoords: GridCoord[] = [anchor, ...consumedOthers];
-  const extraResultCoord: GridCoord | null = mergeGroupSize === 5 ? consumedOthers[0] ?? null : null;
+  const mergeGroupSize =
+    requestedMode === '3_TO_1'
+      ? 3
+      : requestedMode === '5_TO_2' && fullCluster.length >= 5
+        ? 5
+        : fullCluster.length >= 5
+          ? 5
+          : 3;
+  const consumedCoords = selectMergeGroupConsumedCells(fullCluster, anchor, mergeGroupSize);
+  const extraResultCoord: GridCoord | null =
+    mergeGroupSize === 5 ? consumedCoords[1] ?? null : null;
 
   const nextBoard = cloneBoard(board);
   let currentPrng = prng;

@@ -296,6 +296,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
   const [activeMergeFx, setActiveMergeFx] = useState<typeof lastMergeFx>(null);
   const [boardShake, setBoardShake] = useState(false);
   const [idleHintDelayMs, setIdleHintDelayMs] = useState(() => getTuning().idleHintDelayMs);
+  const [hoveredClusterAction, setHoveredClusterAction] = useState<{
+    anchorKey: string;
+    mode: '3_TO_1' | '5_TO_2';
+  } | null>(null);
 
   // Clean up all per-cell juice timers on unmount
   useEffect(() => {
@@ -754,20 +758,36 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
       : null;
 
   const mergeGroupMap = useMemo(() => {
-    const map = new Map<string, { label: string; isFive: boolean; isAnchor: boolean }>();
+    const map = new Map<
+      string,
+      { isFive: boolean; isAnchor: boolean; canChooseFive: boolean; willConsume: boolean }
+    >();
     if (!canGroupMerge) return map;
     const clusters = findMergeGroupClusters(board);
     for (const cluster of clusters) {
-      const label = cluster.groupKind === '5_TO_2' ? '5合2' : '3合1';
-      const isFive = cluster.groupKind === '5_TO_2';
+      const anchorKey = `${cluster.anchor.row},${cluster.anchor.col}`;
+      const activeMode =
+        hoveredClusterAction?.anchorKey === anchorKey
+          ? hoveredClusterAction.mode
+          : cluster.groupKind;
+      const isFive = activeMode === '5_TO_2' && cluster.size >= 5;
+      const consumedList = isFive ? cluster.consumedCells5 : cluster.consumedCells3;
+      const consumedSet = new Set(consumedList.map((c) => `${c.row},${c.col}`));
       for (const coord of cluster.cells) {
-        const isAnchor =
-          coord.row === cluster.anchor.row && coord.col === cluster.anchor.col;
-        map.set(`${coord.row},${coord.col}`, { label, isFive, isAnchor });
+        const key = `${coord.row},${coord.col}`;
+        const isAnchor = key === anchorKey;
+        const willConsume = consumedSet.has(key);
+        if (!willConsume && !isAnchor) continue;
+        map.set(key, {
+          isFive,
+          isAnchor,
+          canChooseFive: cluster.size >= 5,
+          willConsume,
+        });
       }
     }
     return map;
-  }, [board, canGroupMerge]);
+  }, [board, canGroupMerge, hoveredClusterAction]);
 
   const inspectedCell = inspectedTarget
     ? board[inspectedTarget.row]?.[inspectedTarget.col] ?? null
@@ -1370,10 +1390,10 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                               ? 'ring-2 ring-[#F4B942]'
                               : isTapMoveTarget
                                 ? 'ring-2 ring-[#2F6B3D]/55'
-                                : mergeGroupInfo
+                                : mergeGroupInfo?.willConsume
                                   ? mergeGroupInfo.isFive
-                                    ? 'ring-2 ring-[#E85D4A]/80 shadow-[0_0_8px_rgba(232,93,74,0.45)]'
-                                    : 'ring-2 ring-[#5C8D4A]/75 shadow-[0_0_6px_rgba(92,141,74,0.4)]'
+                                    ? 'ring-2 ring-[#E85D4A]/85 shadow-[0_0_8px_rgba(232,93,74,0.48)]'
+                                    : 'ring-2 ring-[#5C8D4A]/85 shadow-[0_0_7px_rgba(92,141,74,0.45)]'
                                   : ''
                       }`}
                     >
@@ -1586,23 +1606,48 @@ export function GameBoard({ isLandscape = false, compactLevel = 0 }: GameBoardPr
                     </div>
                   )}
 
-                  {/* 3合1 / 5合2 群組確認按鈕（浮於 anchor 格上方） */}
+                  {/* 3合1 / 5合2 群組確認按鈕（浮於 anchor 格上方；5 格以上同時提供 5合2 與 3合1 選擇） */}
                   {mergeGroupInfo?.isAnchor && cell.itemId && !isBeingDragged && phase === 'IDLE' && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        triggerGroupMerge(cell.row, cell.col);
-                      }}
-                      className={`qh-sticker-press absolute -top-3 left-1/2 z-30 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] ${
-                        mergeGroupInfo.isFive
-                          ? 'bg-[#E85D4A] hover:bg-[#D94D3B]'
-                          : 'bg-[#2F6B3D] hover:bg-[#255731]'
+                    <div
+                      className={`absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 ${
+                        cell.row === 0 ? 'top-0.5' : '-top-3'
                       }`}
                     >
-                      {mergeGroupInfo.isFive ? '✨ 5合2' : '✨ 3合1'}
-                    </button>
+                      {mergeGroupInfo.canChooseFive && (
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseEnter={() =>
+                            setHoveredClusterAction({ anchorKey: cellKey, mode: '5_TO_2' })
+                          }
+                          onMouseLeave={() => setHoveredClusterAction(null)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHoveredClusterAction(null);
+                            triggerGroupMerge(cell.row, cell.col, '5_TO_2');
+                          }}
+                          className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#E85D4A] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#D94D3B]"
+                        >
+                          ✨ 5合2
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onMouseEnter={() =>
+                          setHoveredClusterAction({ anchorKey: cellKey, mode: '3_TO_1' })
+                        }
+                        onMouseLeave={() => setHoveredClusterAction(null)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setHoveredClusterAction(null);
+                          triggerGroupMerge(cell.row, cell.col, '3_TO_1');
+                        }}
+                        className="qh-sticker-press cursor-pointer whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#2F6B3D] px-2 py-0.5 text-xs font-black leading-none text-[#FFF8EE] shadow-[0_2px_0_#4A3525] hover:bg-[#255731]"
+                      >
+                        ✨ 3合1
+                      </button>
+                    </div>
                   )}
 
                   {/* 通道受阻徽章 */}

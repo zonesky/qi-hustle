@@ -76,6 +76,10 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-08（`feat/group-merge-preview-and-dual-choice`：精準預覽群組消耗格＋5 格以上提供 `5合2` / `3合1` 雙選擇）**：
+  - 於 `src/engine/board.ts` 抽共用 `selectMergeGroupConsumedCells`，讓 `findMergeGroupClusters`（`consumedCells3` / `consumedCells5`）與 `triggerMergeGroupCluster`（新增 `requestedMode?: '3_TO_1' | '5_TO_2'`）100% 同步。
+  - 於 `src/store/*` 與 `src/components/board/GameBoard.tsx` 實作：僅高亮實際會被消耗的 3 格或 5 格；相鄰達 5 格以上時於代表格並排顯示 `✨ 5合2` 與 `✨ 3合1` 雙按鈕，懸停即時切換預覽該模式會消耗的格子。
+
 - **2026-12-08（`fix/board-resize-on-drag`：修復拖曳材料時實戰小教練條卸載導致盤面跳動變大）**：
   - 於 `src/components/board/GameBoard.tsx` 將 `activeCoachMission` 顯示條件從 `phase === 'IDLE'` 放寬為所有盤面遊玩階段（`IDLE` / `DRAGGING` / `RESOLVING_MERGE` / `ENV_TICK` / `FEVER_ACTIVE`），消除拖曳與合併期間 `containerRef` 高度變化觸發的盤面縮放跳動，通過 `qa:ui`、`build` 與 `qa:playtest`。
 

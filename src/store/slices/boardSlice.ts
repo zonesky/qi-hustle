@@ -500,7 +500,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
     get().flushPendingQueue();
   },
 
-  triggerGroupMerge: (row, col) => {
+  triggerGroupMerge: (row, col, mode) => {
     const state = get();
     if (state.phase !== 'IDLE') return;
     const dayFeatures = getUnlockedFeaturesForDay(state.day);
@@ -517,6 +517,7 @@ export const createBoardSlice: GameSliceCreator<BoardSlice> = (set, get) => ({
       feverActive: state.feverRemainingMs > 0,
       allowToppings,
       stepRefundsThisStage: state.stepRefundsThisStage,
+      requestedMode: mode,
     });
     if (!res.success) return;
 
