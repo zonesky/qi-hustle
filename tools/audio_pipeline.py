@@ -103,13 +103,57 @@ def normalize_dbfs(
 
 
 def numpy_to_audio_segment(samples: np.ndarray, sr: int = SAMPLE_RATE) -> AudioSegment:
-    pcm = np.clip(samples * 32767.0, -32767.0, 32767.0).astype(np.int16)
+    arr = np.asarray(samples, dtype=np.float64)
+    if arr.ndim == 2 and arr.shape[1] == 2:
+        pcm = np.clip(arr * 32767.0, -32767.0, 32767.0).astype(np.int16)
+        return AudioSegment(
+            pcm.tobytes(),
+            frame_rate=sr,
+            sample_width=2,
+            channels=2,
+        )
+    pcm = np.clip(arr * 32767.0, -32767.0, 32767.0).astype(np.int16)
     return AudioSegment(
         pcm.tobytes(),
         frame_rate=sr,
         sample_width=2,
         channels=1,
     )
+
+
+def add_warm_room_stereo(
+    mono: np.ndarray,
+    width_ms: float = 18.0,
+    wet: float = 0.24,
+    is_loop: bool = False,
+    sr: int = SAMPLE_RATE,
+) -> np.ndarray:
+    """Turn mono signal into warm wooden-room stereo with lowpassed early reflections."""
+    sig = np.asarray(mono, dtype=np.float64)
+    if sig.ndim == 2:
+        return sig
+    n = len(sig)
+    if n == 0:
+        return np.zeros((0, 2), dtype=np.float64)
+
+    # Gentle moving-average lowpass so reflections feel like warm wood & paper
+    warm = np.convolve(sig, np.ones(11, dtype=np.float64) / 11.0, mode="same")
+    delay_l = max(1, int((width_ms * 0.62) * 0.001 * sr))
+    delay_r = max(1, int(width_ms * 0.001 * sr))
+    delay_tail = max(1, int((width_ms * 1.85) * 0.001 * sr))
+
+    if is_loop:
+        ref_l = np.roll(warm, delay_l)
+        ref_r = np.roll(warm, delay_r)
+        tail = np.roll(warm, delay_tail)
+    else:
+        ref_l = np.pad(warm[:-delay_l], (delay_l, 0)) if delay_l < n else np.zeros(n)
+        ref_r = np.pad(warm[:-delay_r], (delay_r, 0)) if delay_r < n else np.zeros(n)
+        tail = np.pad(warm[:-delay_tail], (delay_tail, 0)) if delay_tail < n else np.zeros(n)
+
+    left = sig + wet * (0.72 * ref_l - 0.18 * ref_r + 0.35 * tail)
+    right = sig + wet * (0.72 * ref_r - 0.18 * ref_l + 0.35 * tail)
+    return np.stack([left, right], axis=1)
 
 
 def export_dual_format(
@@ -180,17 +224,56 @@ def _place_linear(buf: np.ndarray, start_idx: int, clip: np.ndarray) -> None:
     buf[start_idx:end] += clip[: end - start_idx]
 
 
+def synth_karplus_plucked(
+    freq: float,
+    dur: float,
+    sr: int = SAMPLE_RATE,
+    damping: float = 0.995,
+    seed: int = 13,
+) -> np.ndarray:
+    """Karplus-Strong plucked string with warm wooden body resonance."""
+    n = max(1, int(dur * sr))
+    period = max(2, int(round(sr / max(freq, 40.0))))
+    rng = _rng(seed)
+    # Softened noise burst for warm nylon/silk string pluck
+    exc = rng.normal(0.0, 1.0, period)
+    exc = np.convolve(exc, np.array([0.25, 0.5, 0.25]), mode="same")
+    ring = exc.copy()
+    out = np.zeros(n, dtype=np.float64)
+    idx = 0
+    for i in range(n):
+        nxt = (idx + 1) % period
+        val = ring[idx]
+        out[i] = val
+        ring[idx] = damping * 0.5 * (val + ring[nxt])
+        idx = nxt
+    t = np.arange(n, dtype=np.float64) / sr
+    env = np.minimum(t / 0.003, 1.0) * np.exp(-t / max(dur * 0.72, 0.08))
+    return (out * env).astype(np.float64)
+
+
+def synth_paper_rustle(dur: float = 0.06, sr: int = SAMPLE_RATE, seed: int = 23) -> np.ndarray:
+    """Crisp cardstock flick / paper fold texture for papercraft UI."""
+    n = max(1, int(dur * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    noise = _rng(seed).normal(0.0, 1.0, n)
+    hp = np.diff(noise, prepend=noise[0])
+    bp = np.convolve(hp, np.array([0.2, 0.6, 0.2]), mode="same")
+    env = np.sin(np.pi * np.clip(t / max(dur, 1e-4), 0.0, 1.0)) ** 1.3
+    return (bp * env * 0.45).astype(np.float64)
+
+
 def synth_guzheng(freq: float, dur: float, sr: int = SAMPLE_RATE, bright: float = 0.6) -> np.ndarray:
     n = int(dur * sr)
     t = np.arange(n, dtype=np.float64) / sr
     env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / (0.18 + 0.25 * (260.0 / max(freq, 100.0))))
-    sig = (
-        0.65 * np.sin(2.0 * np.pi * freq * t)
-        + 0.28 * bright * np.sin(2.0 * np.pi * 2.0 * freq * t) * np.exp(-t / 0.14)
-        + 0.12 * bright * np.sin(2.0 * np.pi * 3.0 * freq * t) * np.exp(-t / 0.08)
-        + 0.06 * bright * np.sin(2.0 * np.pi * 4.0 * freq * t) * np.exp(-t / 0.04)
-    )
-    return (sig * env).astype(np.float64)
+    harmonic = (
+        0.55 * np.sin(2.0 * np.pi * freq * t)
+        + 0.24 * bright * np.sin(2.0 * np.pi * 2.0 * freq * t) * np.exp(-t / 0.14)
+        + 0.10 * bright * np.sin(2.0 * np.pi * 3.0 * freq * t) * np.exp(-t / 0.08)
+    ) * env
+    plucked = synth_karplus_plucked(freq, dur, sr=sr, damping=0.994 + 0.002 * bright, seed=int(freq))
+    return (0.58 * harmonic + 0.52 * plucked).astype(np.float64)
 
 
 def synth_bamboo_flute(
@@ -507,43 +590,49 @@ def build_sfx_shutter_open() -> np.ndarray:
 
 
 def build_sfx_ui_click() -> np.ndarray:
-    """溫潤木頭點擊聲: warm woodblock tap."""
-    sig = synth_woodblock(760.0, 0.065) + 0.3 * synth_woodblock(420.0, 0.065)
+    """溫潤木頭＋紙卡輕彈點擊聲: warm woodblock tap + cardstock flick."""
+    wood = synth_woodblock(720.0, 0.065) + 0.35 * synth_woodblock(400.0, 0.065)
+    paper = synth_paper_rustle(0.045, seed=31)
+    n = max(len(wood), len(paper))
+    sig = np.pad(wood, (0, n - len(wood))) + 0.45 * np.pad(paper, (0, n - len(paper)))
     return normalize_dbfs(sig, SFX_TARGET_DBFS)
 
 
 def build_sfx_item_pickup() -> np.ndarray:
-    """輕微氣泡吸起聲: light upward bubble chirp."""
+    """紙卡輕掀＋微氣泡吸起聲: cardstock lift + light upward bubble chirp."""
     dur = 0.095
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
     freq = 360.0 + 520.0 * (t / dur) ** 0.8
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
     env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.032)
-    return normalize_dbfs(np.sin(phase) * env, SFX_TARGET_DBFS)
+    paper = synth_paper_rustle(0.065, seed=41)
+    sig = np.sin(phase) * env + 0.4 * np.pad(paper, (0, n - len(paper)))
+    return normalize_dbfs(sig, SFX_TARGET_DBFS)
 
 
 def build_sfx_item_drop() -> np.ndarray:
-    """放回木盤悶敲聲: soft wooden thud."""
+    """紙卡放回木盤悶敲聲: soft wooden thud + cardstock settle."""
     dur = 0.11
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
     freq = 240.0 * np.exp(-t / 0.03) + 110.0
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
     env = np.exp(-t / 0.025)
-    sig = np.sin(phase) * env + 0.3 * synth_woodblock(480.0, dur)
+    paper = synth_paper_rustle(0.055, seed=51)
+    sig = np.sin(phase) * env + 0.35 * synth_woodblock(460.0, dur) + 0.3 * np.pad(paper, (0, n - len(paper)))
     return normalize_dbfs(sig, SFX_TARGET_DBFS)
 
 
 def build_sfx_merge_pop() -> np.ndarray:
-    """合併成功「啵！」(支援動態升調): crisp bubble pop + bright chime."""
-    dur = 0.18
+    """合併成功「啵！」(支援動態升調): warm wooden bubble pop + plucked chime."""
+    dur = 0.19
     n = int(dur * SAMPLE_RATE)
     t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
-    freq = 440.0 + 660.0 * (1.0 - np.exp(-t / 0.03))
+    freq = 420.0 + 640.0 * (1.0 - np.exp(-t / 0.03))
     phase = 2.0 * np.pi * np.cumsum(freq) / SAMPLE_RATE
     pop = np.sin(phase) * np.exp(-t / 0.045)
-    chime = synth_bell(1046.5, dur) * 0.45
+    chime = synth_bell(1046.5, dur) * 0.38 + synth_guzheng(1046.5, dur, bright=0.7) * 0.32
     return normalize_dbfs(pop + chime, SFX_TARGET_DBFS)
 
 
@@ -750,10 +839,11 @@ SFX_BUILDERS: Dict[str, Callable[[], np.ndarray]] = {
 
 
 def run_self_test() -> None:
-    """Synthesize a test clip, verify dual export (.webm & .mp3) and loudness."""
+    """Synthesize a test clip, verify dual stereo export (.webm & .mp3) and loudness."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        clip = build_sfx_store_chime()
+        mono = build_sfx_store_chime()
+        clip = normalize_dbfs(add_warm_room_stereo(mono, width_ms=16.0, wet=0.22, is_loop=False), SFX_TARGET_DBFS)
         db = measure_dbfs(clip)
         if abs(db - SFX_TARGET_DBFS) > 2.0:
             raise AssertionError(f"Expected ~{SFX_TARGET_DBFS} dBFS, got {db:.2f} dBFS")
@@ -779,13 +869,21 @@ def run_build_all(repo_root: Path) -> List[Path]:
     generated: List[Path] = []
 
     for bgm_id in BGM_IDS:
-        samples = BGM_BUILDERS[bgm_id]()
-        webm_p, mp3_p = export_dual_format(samples, bgm_dir, bgm_id, is_bgm=True)
+        mono = BGM_BUILDERS[bgm_id]()
+        stereo = normalize_dbfs(
+            add_warm_room_stereo(mono, width_ms=20.0, wet=0.26, is_loop=True),
+            BGM_TARGET_DBFS,
+        )
+        webm_p, mp3_p = export_dual_format(stereo, bgm_dir, bgm_id, is_bgm=True)
         generated.extend([webm_p, mp3_p])
 
     for sfx_id in SFX_IDS:
-        samples = SFX_BUILDERS[sfx_id]()
-        webm_p, mp3_p = export_dual_format(samples, sfx_dir, sfx_id, is_bgm=False)
+        mono = SFX_BUILDERS[sfx_id]()
+        stereo = normalize_dbfs(
+            add_warm_room_stereo(mono, width_ms=14.0, wet=0.18, is_loop=False),
+            SFX_TARGET_DBFS,
+        )
+        webm_p, mp3_p = export_dual_format(stereo, sfx_dir, sfx_id, is_bgm=False)
         generated.extend([webm_p, mp3_p])
 
     total_bytes = sum(p.stat().st_size for p in generated)
