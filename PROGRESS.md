@@ -76,6 +76,10 @@
 
 ## 3. 已完成紀錄（Completed）
 
+- **2026-12-09（`feat/three-25d-papercraft-diorama`：Three.js 2.5D 立體紙雕盒庭與互動盤面原型 `?mode=3d`）**：
+  - 安裝 `three` 與 `@types/three`，於 `src/components/three/` 新增 `papercraftMeshFactory.ts`（`assetsManifest.ts` 貼圖快取與單鍵熱替換介面、程式化 `#FFF8EE` 奶油紙板裁切厚邊與背板陰影）、`ThreeSceneController.ts`（低 FOV 30° 微縮透視相機、雙端響應式俯角構圖、`PCFSoftShadowMap` 柔光與暖色霧效、2.5D 波波與顧客立牌呼吸／微晃動畫、不規則 `VOID` 挖空、流派盤面 Skin、`ICE`/`WEB`/`RUBBLE` 障礙與地形、Raycaster 點擊／拖曳／懸停高亮／彈跳動畫、完整 `dispose()` 釋放）及 `ThreeDioramaBoard.tsx`（狀態檢視列、3D 對齊投影之加料詞條／地形冷卻／`✨ 3合1`・`✨ 5合2` 懸浮按鈕、WebGL 降級退回）。
+  - 於 `src/App.tsx` 透過 `React.lazy` 懶載入 `ThreeDioramaBoard` 避免膨脹預設 2D 主包；並於 `src/types/debug.ts`、`src/components/debug/debugJumpRegistry.ts`、`src/store/slices/debugSlice.ts`、`src/components/debug/DebugDrawer.tsx` 與 `src/components/debug/qiGameBridge.ts` 註冊 `diorama_3d` 跳轉目標、`?mode=3d` 初始化及 2D/3D 模式切換，通過 `qa:ui`、`build`、`qa:playtest` 與雙視口 Playwright 3D 實測。
+
 - **2026-12-08（`feat/group-merge-interactive-selection`：兩段式 `3合1 / 5合2` 點選選格與確認模式）**：
   - 於 `src/engine/board.ts`、`src/store/*` 與 `src/components/board/GameBoard.tsx` 實作：點擊 `✨ 3合1` / `✨ 5合2` 後進入明確選取模式（壓暗無關格、已選格標示 `★1` 產出落點與 `✓2..5`、同群組未選格標示虛線框 `+選`），可自由點擊增減替換要消耗的格子，並在固定高度狀態列點擊「確認合成」或「取消」。
 

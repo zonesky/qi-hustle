@@ -31,6 +31,7 @@ export type DebugSlice = Pick<
   | 'debugTriggerDialogue'
   | 'debugTriggerSoftlock'
   | 'debugClearSave'
+  | 'setIs3dMode'
 >;
 
 export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
@@ -217,6 +218,28 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
         return true;
       }
 
+      case 'diorama_3d': {
+        const cur = get();
+        const prevGold = cur.shopGold;
+        const prevTickets = cur.gachaTickets;
+        if (cur.board.length === 0 || cur.phase === 'TITLE_LOCKED' || cur.day !== 1) {
+          cur.startNewRun(cur.starterId, 1);
+        }
+        const next = get();
+        set({
+          ...CLEAR_TRANSIENT_OVERLAYS,
+          phase: 'IDLE',
+          is3dMode: true,
+          stepsLeft: Math.max(next.stepsLeft, 20),
+          shopGold: Math.max(next.shopGold, prevGold),
+          gachaTickets: Math.max(next.gachaTickets, prevTickets),
+          unlockedUiFeatures: getUnlockedFeaturesForDay(Math.max(7, next.day)),
+          lastActionToast: 'Debug 跳轉：3D 微縮紙雕模式',
+        });
+        writeAtomicSnapshot(get());
+        return true;
+      }
+
       default:
         return false;
     }
@@ -292,5 +315,12 @@ export const createDebugSlice: GameSliceCreator<DebugSlice> = (set, get) => ({
     }
     get().startNewRun('starter_boba_king', 1);
     set({ phase: 'TITLE_LOCKED' });
+  },
+
+  setIs3dMode: (enabled) => {
+    set({
+      is3dMode: enabled,
+      lastActionToast: enabled ? '已切換至 3D 微縮紙雕模式' : '已切回 2D 經典模式',
+    });
   },
 });

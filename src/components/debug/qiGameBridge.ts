@@ -53,6 +53,7 @@ export interface QiGameBridge {
     pendingQueueLength: number;
     activeDayGuideDay: number | null;
     seenGuideDays: number[];
+    is3dMode: boolean;
   };
   getStats: () => {
     fps: number;
@@ -137,6 +138,7 @@ export function installQiGameBridge(): () => void {
         pendingQueueLength: s.pendingQueue.length,
         activeDayGuideDay: s.activeDayGuideDay,
         seenGuideDays: [...s.seenGuideDays],
+        is3dMode: s.is3dMode,
       };
     },
 
@@ -241,6 +243,11 @@ export function installQiGameBridge(): () => void {
         case 'dismissDayGuide': {
           s.dismissDayGuide();
           return { ok: true };
+        }
+        case 'set3dMode': {
+          const enabled = typeof payload === 'boolean' ? payload : !s.is3dMode;
+          s.setIs3dMode(enabled);
+          return { ok: true, detail: `is3dMode=${enabled}` };
         }
         case 'jumpSection': {
           const rawTarget =
@@ -427,6 +434,7 @@ export function installQiGameBridge(): () => void {
         'gacha',
         'stage_settle_win',
         'fever',
+        'diorama_3d',
       ];
       const hasAllRequiredJumps = requiredJumpIds.every((id) => uniqueJumpIds.has(id));
       checks.push({

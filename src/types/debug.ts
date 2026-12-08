@@ -13,7 +13,8 @@ export type DebugJumpTargetId =
   | 'gacha'
   | 'recipe_book'
   | 'day_guide'
-  | 'art_sandbox';
+  | 'art_sandbox'
+  | 'diorama_3d';
 
 export interface DebugJumpTarget {
   id: DebugJumpTargetId;

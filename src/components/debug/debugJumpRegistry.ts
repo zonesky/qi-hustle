@@ -91,6 +91,12 @@ export const DEBUG_JUMP_TARGETS: readonly DebugJumpTarget[] = [
     category: 'feature',
     description: '切換至 /art-sandbox 紙雕資產測試頁',
   },
+  {
+    id: 'diorama_3d',
+    label: '3D 微縮紙雕',
+    category: 'feature',
+    description: '切換至 Three.js 2.5D 立體紙雕盒庭與互動盤面（Day 1 可玩狀態）',
+  },
 ];
 
 const DEBUG_JUMP_ID_SET = new Set<string>(DEBUG_JUMP_TARGETS.map((t) => t.id));

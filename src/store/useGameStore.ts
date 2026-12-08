@@ -126,6 +126,9 @@ export const useGameStore = create<GameStoreState>((...args) => ({
   coachCompletedDays: loadCoachCompletedDays(),
   coachCurrentStep: 0,
   coachDismissedForRun: false,
+  is3dMode:
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mode') === '3d',
 
   ...createLifecycleSlice(...args),
   ...createBoardSlice(...args),

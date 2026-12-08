@@ -34,6 +34,10 @@ const LazyDebugDrawer = IS_DEBUG_ENABLED
     )
   : null;
 
+const LazyThreeDioramaBoard = lazy(
+  () => import('./components/three/ThreeDioramaBoard')
+);
+
 export function App() {
   const [pathname, setPathname] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -49,6 +53,7 @@ export function App() {
     compactLevel === 2 ? (dioramaOverride === null ? true : !dioramaOverride) : false;
 
   const phase = useGameStore((s) => s.phase);
+  const is3dMode = useGameStore((s) => s.is3dMode);
   const feverRemainingMs = useGameStore((s) => s.feverRemainingMs);
   const isFeverActive = feverRemainingMs > 0;
   const day = useGameStore((s) => s.day);
@@ -143,46 +148,48 @@ export function App() {
         >
           <TopHud isLandscape={isLandscape} compactLevel={compactLevel} />
 
-          {/* 街角靈茶舖立體木框盒庭窗景 */}
-          <div
-            className={`flex flex-col overflow-hidden rounded-xl border-[5px] border-[#9E6B40] bg-[#F7EFE2] ring-2 ring-[#4A3525] shadow-[inset_0_4px_10px_rgba(74,53,37,0.45),0_4px_0_#4A3525,0_7px_12px_rgba(74,53,37,0.22)] ${
-              isFullDesktop ? 'min-h-0 flex-1 max-h-[280px]' : 'shrink-0'
-            }`}
-          >
-            {compactLevel === 2 && (
-              <div className="flex items-center justify-between border-b border-[#4A3525]/30 bg-[#FFF3C4] px-2 py-1">
-                <span className="qh-type-tag inline-flex items-center gap-1 truncate text-[#4A3525]">
-                  <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
-                  <span>巷口靈茶舖</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setDioramaOverride((prev) => (prev === null ? true : !prev))}
-                  className="qh-btn-3d qh-btn-wood qh-type-tag inline-flex min-h-7 cursor-pointer items-center justify-center rounded-md px-2 py-1"
-                >
-                  {isDioramaCollapsed ? '展開店面' : '收起店面'}
-                </button>
-              </div>
-            )}
+          {/* 街角靈茶舖立體木框盒庭窗景（3D 模式下整合進 ThreeDioramaBoard） */}
+          {!is3dMode && (
+            <div
+              className={`flex flex-col overflow-hidden rounded-xl border-[5px] border-[#9E6B40] bg-[#F7EFE2] ring-2 ring-[#4A3525] shadow-[inset_0_4px_10px_rgba(74,53,37,0.45),0_4px_0_#4A3525,0_7px_12px_rgba(74,53,37,0.22)] ${
+                isFullDesktop ? 'min-h-0 flex-1 max-h-[280px]' : 'shrink-0'
+              }`}
+            >
+              {compactLevel === 2 && (
+                <div className="flex items-center justify-between border-b border-[#4A3525]/30 bg-[#FFF3C4] px-2 py-1">
+                  <span className="qh-type-tag inline-flex items-center gap-1 truncate text-[#4A3525]">
+                    <AssetIcon assetKey="ui_recipe_tea_icon" className="h-4 w-4 shrink-0 object-contain" />
+                    <span>巷口靈茶舖</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDioramaOverride((prev) => (prev === null ? true : !prev))}
+                    className="qh-btn-3d qh-btn-wood qh-type-tag inline-flex min-h-7 cursor-pointer items-center justify-center rounded-md px-2 py-1"
+                  >
+                    {isDioramaCollapsed ? '展開店面' : '收起店面'}
+                  </button>
+                </div>
+              )}
 
-            {!isDioramaCollapsed && (
-              <div className={dioramaBoxClass}>
-                <TeaShopDiorama
-                  activeCharacterId={activeLine?.speakerId ?? 'bobo'}
-                  partnerCharacterId="ahong"
-                  expression={dioramaExpression}
-                  shutterOpen={phase !== 'TITLE_LOCKED'}
-                  className="h-full w-full"
-                  {...({
-                    characterLoadouts,
-                    shopRenovations,
-                    streetEventsDisabled: streetEventsTriggeredToday >= MAX_DAILY_STREET_EVENTS,
-                    onStreetEventTap: triggerStreetEventReward,
-                  } as Record<string, unknown>)}
-                />
-              </div>
-            )}
-          </div>
+              {!isDioramaCollapsed && (
+                <div className={dioramaBoxClass}>
+                  <TeaShopDiorama
+                    activeCharacterId={activeLine?.speakerId ?? 'bobo'}
+                    partnerCharacterId="ahong"
+                    expression={dioramaExpression}
+                    shutterOpen={phase !== 'TITLE_LOCKED'}
+                    className="h-full w-full"
+                    {...({
+                      characterLoadouts,
+                      shopRenovations,
+                      streetEventsDisabled: streetEventsTriggeredToday >= MAX_DAILY_STREET_EVENTS,
+                      onStreetEventTap: triggerStreetEventReward,
+                    } as Record<string, unknown>)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 掛在麻繩上的鋸齒紙條訂單 */}
           <OrderCards isLandscape={isLandscape} compactLevel={compactLevel} />
@@ -195,7 +202,19 @@ export function App() {
           } ${isFullDesktop ? 'lg:pt-2.5' : ''}`}
         >
           <JokerBar isLandscape={isLandscape} compactLevel={compactLevel} />
-          <GameBoard isLandscape={isLandscape} compactLevel={compactLevel} />
+          {is3dMode ? (
+            <Suspense
+              fallback={
+                <div className="flex min-h-0 flex-1 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#F5E6D3] text-sm font-black text-[#4A3525]">
+                  載入 3D 微縮紙雕中…
+                </div>
+              }
+            >
+              <LazyThreeDioramaBoard isLandscape={isLandscape} compactLevel={compactLevel} />
+            </Suspense>
+          ) : (
+            <GameBoard isLandscape={isLandscape} compactLevel={compactLevel} />
+          )}
         </div>
 
         {/* 兩階段鐵捲門與遊戲工藝彈窗層 */}
