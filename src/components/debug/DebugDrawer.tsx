@@ -35,6 +35,8 @@ export function DebugDrawer() {
 
   const day = useGameStore((s) => s.day);
   const phase = useGameStore((s) => s.phase);
+  const is3dMode = useGameStore((s) => s.is3dMode);
+  const setIs3dMode = useGameStore((s) => s.setIs3dMode);
   const debugJumpDay = useGameStore((s) => s.debugJumpDay);
   const debugJumpSection = useGameStore((s) => s.debugJumpSection);
   const debugSpawnItem = useGameStore((s) => s.debugSpawnItem);
@@ -87,7 +89,23 @@ export function DebugDrawer() {
 
           <div className="mt-2.5 space-y-2.5">
             <div className="rounded-lg border border-[#C89B6E] bg-[#F7EFE2] p-2">
-              <p className="text-xs font-black text-[#8C5E35] lg:text-sm">快速跳轉區段</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-black text-[#8C5E35] lg:text-sm">快速跳轉區段</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIs3dMode(!is3dMode);
+                    setOpen(false);
+                  }}
+                  className={`rounded border border-[#4A3525] px-2.5 py-1 text-xs font-black ${
+                    is3dMode
+                      ? 'bg-[#2F6B3D] text-[#FFF8EE]'
+                      : 'bg-[#FFF8EE] text-[#4A3525] hover:bg-[#F4B942]/45'
+                  }`}
+                >
+                  {is3dMode ? '🧊 3D 模式：開' : '🧊 切換 3D 紙雕'}
+                </button>
+              </div>
               <div className="mt-1.5 space-y-1.5">
                 {DEBUG_JUMP_CATEGORY_ORDER.map((category) => {
                   const targets = DEBUG_JUMP_TARGETS.filter((t) => t.category === category);

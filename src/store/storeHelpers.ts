@@ -297,6 +297,7 @@ export interface GameStoreState {
   coachCompletedDays: number[];
   coachCurrentStep: number;
   coachDismissedForRun: boolean;
+  is3dMode: boolean;
 
   // Lifecycle & FSM Actions
   hydrateFromStorage: () => void;
@@ -374,6 +375,7 @@ export interface GameStoreState {
   debugTriggerDialogue: (episodeId: string) => void;
   debugTriggerSoftlock: () => void;
   debugClearSave: () => void;
+  setIs3dMode: (enabled: boolean) => void;
 }
 
 export type GameSliceCreator<T> = StateCreator<GameStoreState, [], [], T>;
